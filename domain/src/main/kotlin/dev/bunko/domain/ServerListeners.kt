@@ -6,7 +6,6 @@
 
 package dev.bunko.domain
 
-import com.diamondedge.logging.logging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -117,9 +116,5 @@ class ServerListeners {
 
     fun updateSources() {
         sourcesListener.tryEmit(Unit)
-    }
-
-    companion object {
-        private val log = logging()
     }
 }

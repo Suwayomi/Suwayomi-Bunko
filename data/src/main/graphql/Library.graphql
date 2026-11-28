@@ -23,6 +23,9 @@ query GetReleaseSchedule($since: LongString!) {
       latestUploadedChapter {
         uploadDate
       }
+      source {
+        ...SourceFragment
+      }
       categories {
         nodes {
           id
@@ -93,6 +96,17 @@ query GetLibraryManga {
   mangas(condition: {inLibrary: true}) {
     nodes {
       ...MangaFragment
+      latestUploadedChapter {
+        uploadDate
+      }
+    }
+  }
+}
+
+query GetLibraryMangaWithTitle($title: String!) {
+  mangas(condition: {inLibrary: true}, filter: {title: {includesInsensitive: $title}}) {
+    nodes {
+      ...LibraryMangaFragment
     }
   }
 }

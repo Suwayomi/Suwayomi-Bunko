@@ -77,7 +77,6 @@
     <string name="scale_fit_screen">Adapter à l\'écran</string>
     <string name="action_move_to_bottom">Déplacer à la fin</string>
     <string name="group_downloader">Téléchargement</string>
-    <string name="group_updates_channel_ext">Mises à jour des extensions</string>
     <string name="categories_delete">Supprimer la catégorie</string>
     <string name="location_global_search">Recherche globale</string>
     <string name="location_more">Plus</string>

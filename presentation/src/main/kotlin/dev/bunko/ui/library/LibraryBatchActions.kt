@@ -16,7 +16,6 @@ import dev.bunko.domain.chapter.model.Chapter
 import dev.bunko.domain.download.interactor.BatchChapterDownload
 import me.tatarka.inject.annotations.Inject
 
-/** Chapter and category changes applied to several library entries at once. */
 @Inject
 class LibraryBatchActions(
     private val getChapters: GetChapters,
@@ -33,7 +32,7 @@ class LibraryBatchActions(
     ) {
         val chapters = chaptersOf(mangaIds, onError).filter { it.read != read }
         if (chapters.isEmpty()) return
-        updateChapter.await(chapters.map { it.id }, chapters.map { it.mangaId }.distinct(), read = read, onError = onError)
+        updateChapter.await(chapters, read = read, onError = onError)
     }
 
     suspend fun downloadUnread(
@@ -44,22 +43,34 @@ class LibraryBatchActions(
         if (ids.isNotEmpty()) batchChapterDownload.await(ids, onError)
     }
 
-    /** Leaves each entry in exactly [categories]; an empty list means the default category. */
+    suspend fun sharedCategories(
+        mangaIds: Set<Long>,
+        onError: suspend (Throwable) -> Unit,
+    ): List<Category>? =
+        mangaIds
+            .map { getMangaCategories.await(it, onError) ?: return null }
+            .reduceOrNull { shared, next -> shared.filter { category -> next.any { it.id == category.id } } }
+
     suspend fun setCategories(
         mangaIds: Set<Long>,
-        categories: List<Category>,
+        picked: List<Category>,
+        old: List<Category>,
         onError: suspend (Throwable) -> Unit,
     ) {
-        val wanted = categories.mapTo(HashSet()) { it.id }.ifEmpty { setOf(DEFAULT_CATEGORY) }
+        val pickedIds = picked.mapTo(HashSet()) { it.id }
+        val oldIds = old.mapTo(HashSet()) { it.id }
+        val added = pickedIds - oldIds
+        val removed = oldIds - pickedIds
+        if (added.isEmpty() && removed.isEmpty()) return
         mangaIds.forEach { mangaId ->
-            val current = getMangaCategories.await(mangaId, onError)
-                ?.mapTo(HashSet()) { it.id }
-                ?.ifEmpty { setOf(DEFAULT_CATEGORY) }
-                ?: return@forEach
-            (current - wanted).forEach { removeMangaFromCategory.await(mangaId, it, onError) }
-            (wanted - current).forEach { addMangaToCategory.await(mangaId, it, onError) }
+            val current = getMangaCategories.await(mangaId, onError)?.mapTo(HashSet()) { it.id } ?: return@forEach
+            val wanted = (current - removed + added).orDefault()
+            (current.orDefault() - wanted).forEach { removeMangaFromCategory.await(mangaId, it, onError) }
+            (wanted - current.orDefault()).forEach { addMangaToCategory.await(mangaId, it, onError) }
         }
     }
+
+    private fun Set<Long>.orDefault() = ifEmpty { setOf(DEFAULT_CATEGORY) }
 
     private suspend fun chaptersOf(
         mangaIds: Set<Long>,

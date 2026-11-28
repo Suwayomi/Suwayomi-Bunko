@@ -95,9 +95,9 @@ class ExtensionsScreenViewModel(
     }
 
     private suspend fun getExtensions() {
-        val extensionList = getExtensionList.await(onError = { toast(it.userMessage.toPlatformString()) }).orEmpty()
+        val extensionList = getExtensionList.await(onError = { toast(it.userMessage.toPlatformString()) })
         _state.update { current ->
-            current.copy(extensionList = extensionList)
+            current.copy(extensionList = extensionList ?: current.extensionList.orEmpty())
         }
     }
 
@@ -221,13 +221,7 @@ class ExtensionsScreenViewModel(
                     rest.sortedWith(compareBy<Extension> { !it.obsolete }.then(byName)),
                 ) +
                 notInstalled
-                    .groupBy(Extension::lang)
-                    .mapKeys { (key) ->
-                        when (key) {
-                            "all" -> all
-                            else -> Locale(key).displayName
-                        }
-                    }
+                    .groupBy { if (it.lang == "all") all else Locale(it.lang).displayName }
                     .toList()
                     .sortedWith(
                         compareBy<Pair<String, *>> { (key) ->

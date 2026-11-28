@@ -179,7 +179,6 @@
     <string name="socks_port">SOCKS-PORT</string>
     <string name="socks_proxy">SOCKS-Proxy</string>
     <string name="clear_cache_sub">Benutzt: %1$s</string>
-    <string name="group_updates_channel_ext">Erweiterungs-Aktualisierungen</string>
     <string name="confirm_exit_toast">Erneut zurück drücken zum beenden</string>
     <string name="display_list">Liste</string>
     <string name="page_padding">Seitenabstand</string>

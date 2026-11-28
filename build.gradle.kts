@@ -14,7 +14,7 @@ plugins {
 
 allprojects {
     group = "dev.bunko"
-    version = "1.1.3"
+    version = "1.2.0"
 
     dependencies {
         modules {

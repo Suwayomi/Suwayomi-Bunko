@@ -213,7 +213,7 @@ private fun CategoryRow(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = stringResource(MR.strings.categories_items, category.size),
+                        text = stringResource(MR.plurals.categories_items, category.size, category.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

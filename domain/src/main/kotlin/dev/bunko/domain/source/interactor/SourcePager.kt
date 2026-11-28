@@ -10,7 +10,6 @@ import dev.bunko.domain.ServerListeners
 import dev.bunko.domain.manga.interactor.GetManga
 import dev.bunko.domain.manga.model.Manga
 import dev.bunko.domain.source.model.MangaPage
-import com.diamondedge.logging.logging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -91,14 +90,10 @@ class SourcePager(
                         _pageFailed.value = true
                     }
                 } finally {
+                    _loading.value = false
                     sourceMutex.unlock()
                 }
             }
-            _loading.value = false
         }
-    }
-
-    companion object {
-        private val log = logging()
     }
 }

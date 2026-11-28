@@ -9,7 +9,6 @@ package dev.bunko.ui.downloads
 import dev.bunko.ui.base.userMessage
 import dev.bunko.domain.base.ServerSubscriptions
 import dev.bunko.domain.download.interactor.ClearDownloadQueue
-import dev.bunko.domain.download.interactor.QueueChapterDownload
 import dev.bunko.domain.download.interactor.ReorderChapterDownload
 import dev.bunko.domain.download.interactor.StartDownloading
 import dev.bunko.domain.download.interactor.StopChapterDownload
@@ -18,7 +17,6 @@ import dev.bunko.domain.download.model.DownloadChapter
 import dev.bunko.domain.download.service.DownloadService
 import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
-import com.diamondedge.logging.logging
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
@@ -38,7 +36,6 @@ class DownloadsScreenViewModel(
     private val startDownloading: StartDownloading,
     private val stopDownloading: StopDownloading,
     private val clearDownloadQueue: ClearDownloadQueue,
-    private val queueChapterDownload: QueueChapterDownload,
     private val stopChapterDownload: StopChapterDownload,
     private val reorderChapterDownload: ReorderChapterDownload,
     private val contextWrapper: ContextWrapper,
@@ -113,9 +110,5 @@ class DownloadsScreenViewModel(
     override fun onDispose() {
         super.onDispose()
         uiScope?.cancel()
-    }
-
-    private companion object {
-        private val log = logging()
     }
 }

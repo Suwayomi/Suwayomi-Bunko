@@ -6,9 +6,12 @@
 
 package dev.bunko.core.prefs
 
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.annotation.ChecksSdkIntAtLeast
+import androidx.annotation.RequiresApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,6 +53,10 @@ private const val KEY_ALIAS = "bunko_secrets"
 private const val IV_BYTES = 12
 private const val TAG_BITS = 128
 
+@ChecksSdkIntAtLeast(api = Build.VERSION_CODES.M)
+private fun keystoreAesSupported() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+
+@RequiresApi(Build.VERSION_CODES.M)
 private fun key(): SecretKey {
     val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
@@ -66,15 +73,19 @@ private fun key(): SecretKey {
 }
 
 internal fun encrypt(plain: String): String {
-    if (plain.isEmpty()) return ""
+    if (plain.isEmpty() || !keystoreAesSupported()) return plain
     val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
     return Base64.encodeToString(cipher.iv + cipher.doFinal(plain.toByteArray()), Base64.NO_WRAP)
 }
 
 internal fun decryptOrNull(stored: String): String? =
-    runCatching {
-        val bytes = Base64.decode(stored, Base64.NO_WRAP)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            .apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES)) }
-        String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES))
-    }.getOrNull()
+    if (!keystoreAesSupported()) {
+        stored
+    } else {
+        runCatching {
+            val bytes = Base64.decode(stored, Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                .apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES)) }
+            String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES))
+        }.getOrNull()
+    }

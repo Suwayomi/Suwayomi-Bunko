@@ -73,18 +73,15 @@ class SourceHomeScreenViewModel(
                 pinned.sortedWith(byName).map { SourceUI.SourceItem(it, isPinned = true) }
         }
         unpinned
-            .groupBy(Source::displayLang)
-            .mapValues {
-                it.value.sortedWith(byName)
-                    .map { source -> SourceUI.SourceItem(source) }
-            }
-            .mapKeys { (key) ->
-                when (key) {
+            .sortedWith(byName)
+            .groupBy {
+                when (val lang = it.displayLang) {
                     "all" -> all
                     "other" -> other
-                    else -> Locale(key).displayName
+                    else -> Locale(lang).displayName
                 }
             }
+            .mapValues { (_, sources) -> sources.map { SourceUI.SourceItem(it) } }
             .toList()
             .sortedWith(
                 compareBy<Pair<String, *>> { (key) ->

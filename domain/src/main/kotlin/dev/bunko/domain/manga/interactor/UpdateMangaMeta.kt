@@ -8,6 +8,7 @@ package dev.bunko.domain.manga.interactor
 
 import dev.bunko.domain.ServerListeners
 import dev.bunko.domain.manga.model.Manga
+import dev.bunko.domain.manga.model.MangaMeta
 import dev.bunko.domain.manga.service.MangaRepository
 import com.diamondedge.logging.logging
 import io.ktor.http.decodeURLQueryComponent
@@ -40,7 +41,7 @@ class UpdateMangaMeta(
         if (readerMode.encodeURLQueryComponent() != manga.meta.bunkoReaderMode) {
             mangaRepository.updateMangaMeta(
                 manga.id,
-                "@@bunkoReaderMode",
+                MangaMeta.READER_MODE_KEY,
                 readerMode,
             ).collect()
             serverListeners.updateManga(manga.id)

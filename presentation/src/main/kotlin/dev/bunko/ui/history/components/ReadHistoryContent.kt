@@ -7,7 +7,6 @@
 package dev.bunko.ui.history.components
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
@@ -53,7 +52,6 @@ import kotlinx.collections.immutable.persistentListOf
 
 @Composable
 fun ReadHistoryContent(
-    tabs: @Composable () -> Unit,
     state: State,
     onResume: (HistoryEntry) -> Unit,
     onOpenManga: (HistoryEntry) -> Unit,
@@ -70,18 +68,15 @@ fun ReadHistoryContent(
             WindowInsets.statusBars.add(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
         ),
         topBar = {
-            Column {
-                val clearName = stringResource(MR.strings.history_clear)
-                Toolbar(
-                    stringResource(MR.strings.location_history),
-                    actions = {
-                        remember(canClear, clearName) {
-                            persistentListOf(ActionItem(clearName, Icons.Rounded.DeleteSweep, enabled = canClear) { clearDialog.show() })
-                        }
-                    },
-                )
-                tabs()
-            }
+            val clearName = stringResource(MR.strings.history_clear)
+            Toolbar(
+                stringResource(MR.strings.location_history),
+                actions = {
+                    remember(canClear, clearName) {
+                        persistentListOf(ActionItem(clearName, Icons.Rounded.DeleteSweep, enabled = canClear) { clearDialog.show() })
+                    }
+                },
+            )
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {

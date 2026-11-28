@@ -48,6 +48,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +64,7 @@ import androidx.compose.ui.util.fastAny
 import dev.bunko.domain.category.model.Category
 import dev.bunko.domain.manga.model.Manga
 import dev.bunko.i18n.MR
+import dev.bunko.ui.base.category.CategorySelectDialog
 import dev.bunko.ui.base.chapter.ChapterDownloadItem
 import dev.bunko.ui.base.offline.OfflineState
 import dev.bunko.ui.base.chapter.ChapterDownloadState
@@ -94,11 +96,15 @@ import dev.bunko.uicore.icons.BunkoAssets
 import dev.bunko.uicore.icons.bunkoassets.DonePrev
 import dev.bunko.uicore.resources.stringResource
 import cafe.adriel.voyager.navigator.LocalNavigator
+import dev.bunko.ui.manga.MangaScreen
+import dev.bunko.ui.migration.DuplicateMangaDialog
 import dev.bunko.ui.migration.MigrationSearchScreen
 import androidx.compose.material.icons.rounded.SwapHoriz
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.first
 import kotlin.time.Instant
 import dev.bunko.ui.base.dialog.AppDialog
 import dev.bunko.ui.base.dialog.DialogButton
@@ -126,15 +132,19 @@ fun MangaScreenContent(
     resumeChapter: ChapterDownloadItem?,
     chapterSettingsActions: ChapterSettingsActions,
     dateTimeFormatter: (Instant) -> String,
-    categoriesExist: Boolean,
     chooseCategoriesFlowHolder: StableHolder<SharedFlow<Unit>>,
+    sourceMissingPromptHolder: StableHolder<Flow<Unit>>,
     availableCategories: ImmutableList<Category>,
     mangaCategories: ImmutableList<Category>,
     inActionMode: Boolean,
     selectedItems: ImmutableList<ChapterDownloadItem>,
     addFavorite: (List<Category>, List<Category>) -> Unit,
+    createCategory: suspend (String) -> Category?,
     setCategories: () -> Unit,
     toggleFavorite: () -> Unit,
+    duplicates: ImmutableList<Manga>,
+    addAnyway: () -> Unit,
+    dismissDuplicates: () -> Unit,
     refreshManga: () -> Unit,
     downloadNext: (Int) -> Unit,
     downloadUnread: () -> Unit,
@@ -171,6 +181,8 @@ fun MangaScreenContent(
             categoryDialogState.show()
         }
     }
+    val navigator = LocalNavigator.current
+    val migrate: (() -> Unit)? = manga?.let { { navigator?.push(MigrationSearchScreen(it.id, it.title)) } }
     val readerLauncher = rememberReaderLauncher()
 
     BackHandler(inActionMode) {
@@ -179,6 +191,13 @@ fun MangaScreenContent(
 
     var chapterSheetOpen by rememberSaveable { mutableStateOf(false) }
     val deleteDialogState = rememberDialogState()
+    val sourceMissingDialogState = rememberDialogState()
+    LaunchedEffect(Unit) {
+        sourceMissingPromptHolder.item.collect {
+            snapshotFlow { categoryDialogState.isShowing || deleteDialogState.isShowing }.first { !it }
+            sourceMissingDialogState.show()
+        }
+    }
     val uriHandler = LocalUriHandler.current
     val hasStarted = remember(chapters) {
         chapters.any { it.chapter.read || it.chapter.lastPageRead > 0 }
@@ -202,7 +221,6 @@ fun MangaScreenContent(
                 WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
             ),
         topBar = {
-            val navigator = LocalNavigator.current
             Toolbar(
                 name = if (inActionMode) selectedItems.size.toString() else manga?.title.orEmpty(),
                 isActionMode = inActionMode,
@@ -222,7 +240,7 @@ fun MangaScreenContent(
                             downloadUnread = downloadUnread,
                             downloadAll = downloadAll,
                             saveUnreadOffline = saveUnreadOffline,
-                            migrate = manga?.let { { navigator?.push(MigrationSearchScreen(it.id, it.title)) } },
+                            migrate = migrate,
                         )
                     }
                 },
@@ -276,7 +294,7 @@ fun MangaScreenContent(
                             item(key = "manga-header") {
                                 MangaItem(
                                     manga = manga,
-                                    categoriesVisible = categoriesExist && manga.inLibrary,
+                                    categoriesVisible = manga.inLibrary,
                                     favoriteEnabled = true,
                                     onToggleFavorite = toggleFavorite,
                                     onEditCategories = setCategories,
@@ -402,14 +420,32 @@ fun MangaScreenContent(
             }
         }
     }
-    CategorySelectDialog(categoryDialogState, availableCategories, mangaCategories, addFavorite)
+    CategorySelectDialog(categoryDialogState, availableCategories, mangaCategories, createCategory, addFavorite)
+    DuplicateMangaDialog(
+        title = manga?.title.orEmpty(),
+        duplicates = duplicates,
+        onAddAnyway = addAnyway,
+        onMigrate = { duplicate -> manga?.let { navigator?.push(MigrationSearchScreen(duplicate.id, duplicate.title, it.id)) } },
+        onOpen = { navigator?.push(MangaScreen(it.id)) },
+        onDismiss = dismissDuplicates,
+    )
     AppDialog(
         state = deleteDialogState,
         title = null,
         confirm = DialogButton(stringResource(MR.strings.action_delete)) { deleteDownload(null) },
         dismissText = stringResource(MR.strings.action_cancel),
     ) {
-        DialogMessage(stringResource(MR.strings.delete_downloads_confirm, selectedItems.size))
+        DialogMessage(stringResource(MR.plurals.delete_downloads_confirm, selectedItems.size, selectedItems.size))
+    }
+    if (manga != null && migrate != null) {
+        AppDialog(
+            state = sourceMissingDialogState,
+            title = stringResource(MR.strings.migrate_source_missing),
+            confirm = DialogButton(stringResource(MR.strings.action_migrate), onClick = migrate),
+            dismissText = stringResource(MR.strings.migrate_not_now),
+        ) {
+            DialogMessage(stringResource(MR.strings.migrate_source_missing_prompt, manga.title))
+        }
     }
     if (chapterSheetOpen) {
         ChapterSettingsSheet(
@@ -420,7 +456,6 @@ fun MangaScreenContent(
         )
     }
     if (trackingOpen && manga != null) {
-        val navigator = LocalNavigator.current
         TrackingSheet(
             state = tracking.state.collectAsState().value,
             search = tracking.search.collectAsState().value,

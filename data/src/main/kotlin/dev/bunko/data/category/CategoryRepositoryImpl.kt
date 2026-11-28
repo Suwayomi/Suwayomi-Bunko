@@ -23,14 +23,12 @@ import dev.bunko.data.util.toFlowWithCache
 import dev.bunko.domain.category.model.Category
 import dev.bunko.domain.category.service.CategoryRepository
 import dev.bunko.domain.manga.model.Manga
-import dev.bunko.domain.server.Http
 import com.apollographql.apollo.ApolloClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class CategoryRepositoryImpl(
     private val apolloAppClient: ApolloAppClient,
-    private val http: Http,
 ) : CategoryRepository {
     val apolloClient: ApolloClient
         get() = apolloAppClient.value
@@ -83,15 +81,12 @@ class CategoryRepositoryImpl(
                     .map { it.categoryFragment.toCategory() }
             }
 
-    override fun createCategory(name: String): Flow<Unit> =
+    override fun createCategory(name: String): Flow<Category> =
         apolloClient.mutation(
             CreateCategoryMutation(name),
         )
             .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                data.createCategory!!.clientMutationId
-            }
+            .map { it.dataAssertNoErrors.createCategory!!.category.categoryFragment.toCategory() }
 
     override fun modifyCategory(
         categoryId: Long,

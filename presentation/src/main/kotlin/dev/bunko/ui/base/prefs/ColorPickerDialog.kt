@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +48,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.toColorInt
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -220,8 +223,8 @@ fun ColorPalette(
     var selectedColor by remember { mutableStateOf(initialColor) }
     var textFieldHex by remember { mutableStateOf(initialColor.toHexString()) }
 
-    var hue by remember { mutableStateOf(initialColor.toHsv()[0]) }
-    var hueCursor by remember { mutableStateOf(0f) }
+    var hue by remember { mutableFloatStateOf(initialColor.toHsv()[0]) }
+    var hueCursor by remember { mutableFloatStateOf(0f) }
 
     var matrixSize by remember { mutableStateOf(IntSize(0, 0)) }
     var matrixCursor by remember { mutableStateOf(Offset(0f, 0f)) }
@@ -435,19 +438,14 @@ private val presetColors = listOf(
     Color(0xFF9E9E9E),
 ).toImmutableList()
 
-internal fun Color.toHsv(): FloatArray {
-    fun Float.toIntColor() = (this * 256).toInt()
-    val result = floatArrayOf(0f, 0f, 0f)
-    android.graphics.Color.RGBToHSV(red.toIntColor(), green.toIntColor(), blue.toIntColor(), result)
-    return result
-}
+internal fun Color.toHsv(): FloatArray = FloatArray(3).also { android.graphics.Color.colorToHSV(toArgb(), it) }
 
 internal fun hexStringToColor(hex: String): Color? =
     if (hex.isEmpty()) {
         null
     } else {
         try {
-            Color(android.graphics.Color.parseColor(hex))
+            Color(hex.toColorInt())
         } catch (e: IllegalArgumentException) {
             null
         }

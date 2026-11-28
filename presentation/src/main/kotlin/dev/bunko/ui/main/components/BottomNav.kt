@@ -50,7 +50,7 @@ import cafe.adriel.voyager.navigator.Navigator
 
 private val BottomNavHeight = 80.dp
 
-private val BottomNavHeightLocal = compositionLocalOf { 0.dp }
+private val LocalBottomNavHeight = compositionLocalOf { 0.dp }
 
 private class BottomNavHider {
     var hidden by mutableStateOf(false)
@@ -69,7 +69,7 @@ fun HideBottomNav(hidden: Boolean) {
 }
 
 val WindowInsets.Companion.bottomNav
-    @Composable get() = WindowInsets(bottom = BottomNavHeightLocal.current)
+    @Composable get() = WindowInsets(bottom = LocalBottomNavHeight.current)
 
 @Composable
 fun WithBottomNav(
@@ -80,7 +80,7 @@ fun WithBottomNav(
         val hider = remember { BottomNavHider() }
         val isBottomNavVisible = navigator.size <= 1 && !hider.hidden
         CompositionLocalProvider(
-            BottomNavHeightLocal provides if (isBottomNavVisible) BottomNavHeight else 0.dp,
+            LocalBottomNavHeight provides if (isBottomNavVisible) BottomNavHeight else 0.dp,
             LocalBottomNavHider provides hider,
             content = content,
         )

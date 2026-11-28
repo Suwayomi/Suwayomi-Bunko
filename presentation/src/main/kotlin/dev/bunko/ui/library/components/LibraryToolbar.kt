@@ -54,6 +54,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bunko.i18n.MR
 import androidx.activity.compose.BackHandler
+import dev.bunko.ui.base.navigation.toolbarTitleColor
+import dev.bunko.ui.base.navigation.toolbarTitleStyle
 import dev.bunko.uicore.resources.stringResource
 
 @Composable
@@ -125,6 +127,7 @@ private fun LibraryRegularToolbar(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = stringResource(MR.strings.location_library),
+                        style = toolbarTitleStyle(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, false),
@@ -186,6 +189,7 @@ private fun LibraryRegularToolbar(
                 onClickRestartLibraryUpdates = onClickRestartLibraryUpdates,
             )
         },
+        colors = TopAppBarDefaults.topAppBarColors(titleContentColor = toolbarTitleColor()),
     )
 }
 
@@ -266,7 +270,7 @@ private fun LibrarySelectionToolbar(
 ) {
     BackHandler { onClickUnselectAll() }
     TopAppBar(
-        title = { Text(selectedCount.toString()) },
+        title = { Text(selectedCount.toString(), style = toolbarTitleStyle()) },
         navigationIcon = {
             LabeledIconButton(stringResource(MR.strings.action_cancel), onClickUnselectAll) { Icon(Icons.Rounded.Close, contentDescription = null) }
         },

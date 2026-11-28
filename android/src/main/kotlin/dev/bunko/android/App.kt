@@ -26,6 +26,7 @@ import dev.bunko.domain.ui.model.ThemeMode
 import dev.bunko.i18n.MR
 import dev.icerock.moko.resources.desc.desc
 import dev.icerock.moko.resources.format
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.diamondedge.logging.logging
 import kotlinx.coroutines.flow.filter
@@ -43,7 +44,9 @@ class App :
             System.setProperty("kotlinx.coroutines.debug", "on")
         }
 
-        ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+        val processLifecycle = ProcessLifecycleOwner.get()
+        processLifecycle.lifecycle.addObserver(this)
+        val processScope = processLifecycle.lifecycleScope
 
         val appComponent = AppComponent.getInstance(this)
 
@@ -61,12 +64,12 @@ class App :
                     },
                 )
             }
-            .launchIn(ProcessLifecycleOwner.get().lifecycleScope)
+            .launchIn(processScope)
 
-        setupAppLanguage(appComponent.uiPreferences.language())
+        setupAppLanguage(appComponent.uiPreferences.language(), processScope)
 
         appComponent.discordPresence.start(
-            scope = ProcessLifecycleOwner.get().lifecycleScope,
+            scope = processScope,
             foreground = foreground,
             labels = PresenceLabels(
                 appName = MR.strings.app_name.desc().toString(this),
@@ -75,7 +78,6 @@ class App :
             ),
         )
 
-        val processScope = ProcessLifecycleOwner.get().lifecycleScope
         appComponent.offlineChapters.active
             .filter { it }
             .onEach { OfflineDownloadService.start(this) }
@@ -109,7 +111,10 @@ class App :
         }
     }
 
-    private fun setupAppLanguage(languagePref: Preference<String>) {
+    private fun setupAppLanguage(
+        languagePref: Preference<String>,
+        scope: CoroutineScope,
+    ) {
         languagePref
             .getAsFlow {
                 if (languagePref.isSet() && languagePref.defaultValue() != it) {
@@ -127,7 +132,7 @@ class App :
                     AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
                 }
             }
-            .launchIn(ProcessLifecycleOwner.get().lifecycleScope)
+            .launchIn(scope)
     }
 
     private companion object {

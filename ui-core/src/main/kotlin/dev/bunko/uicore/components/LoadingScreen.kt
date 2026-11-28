@@ -8,7 +8,7 @@ package dev.bunko.uicore.components
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ProgressIndicatorDefaults
@@ -29,7 +29,7 @@ fun LoadingScreen(
     retry: (() -> Unit)? = null,
 ) {
     Crossfade(isLoading, modifier) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize()) {
             if (it) {
                 if (progress != 0.0F && !progress.isNaN()) {
                     val animatedProgress by animateFloatAsState(

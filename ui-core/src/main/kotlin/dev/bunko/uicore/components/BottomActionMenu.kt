@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
@@ -80,14 +79,14 @@ fun BottomActionMenu(
         ) {
             val haptic = LocalHapticFeedback.current
             var confirm by remember { mutableStateOf<Int?>(null) }
-            var resetJob: Job? = remember { null }
+            var resetJob by remember { mutableStateOf<Job?>(null) }
             val onLongClickItem: (Int) -> Unit = { toConfirmIndex ->
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 confirm = toConfirmIndex
                 resetJob?.cancel()
                 resetJob = scope.launch {
                     delay(1.seconds)
-                    if (isActive) confirm = null
+                    confirm = null
                 }
             }
             Row(

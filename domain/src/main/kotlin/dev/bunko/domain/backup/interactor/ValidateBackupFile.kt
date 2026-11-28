@@ -11,9 +11,7 @@ import com.diamondedge.logging.logging
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.singleOrNull
 import me.tatarka.inject.annotations.Inject
-import okio.FileSystem
 import okio.Path
-import okio.SYSTEM
 
 @Inject
 class ValidateBackupFile(
@@ -29,7 +27,7 @@ class ValidateBackupFile(
         }
         .singleOrNull()
 
-    fun asFlow(file: Path) = backupRepository.validateBackup(FileSystem.SYSTEM.source(file))
+    fun asFlow(file: Path) = backupRepository.validateBackup(file)
 
     companion object {
         private val log = logging()

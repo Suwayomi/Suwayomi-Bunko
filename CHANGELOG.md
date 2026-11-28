@@ -2,6 +2,30 @@
 
 all notable changes to bunko, newest first.
 
+## 1.2.0
+
+updates in place over 1.1.3.
+
+### new
+
+- **recent releases.** schedule → recent shows when each title in your library last got a chapter, and which have gone quiet, so a source that stopped working stands out.
+- **delete after reading.** server downloads can be removed once you finish a chapter. turn it on in settings → library.
+- **compare before migrating.** the migrate dialog shows chapter counts and last uploads for both entries.
+- **batch migration.** migrate many titles at once, from the library or browse → migrate.
+- **duplicate and missing source warnings.** adding a title you already have from another source, or opening one whose extension is gone, offers to migrate.
+- **new category from the picker.** every category popup can create one.
+
+### fixed
+
+- **library category edits** no longer drop titles from categories you didn't re-tick.
+- **reader menu.** next and previous chapter no longer jump back.
+- **webtoon reader.** scrolling between chapters keeps your place.
+- **backup restore** reports failures instead of saying "done" right away.
+
+### polish
+
+- **theme colours.** screen titles and cover titles follow your theme.
+
 ## 1.1.3
 
 updates in place over 1.1.2.

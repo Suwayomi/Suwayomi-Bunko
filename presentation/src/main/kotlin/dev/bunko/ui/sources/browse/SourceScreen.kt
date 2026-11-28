@@ -46,7 +46,9 @@ class SourceScreen(
         val navigator = LocalNavigator.currentOrThrow
         val onMangaLongClick = rememberLibraryToggle(
             categories = sourceVM.categories.collectAsState().value,
+            findDuplicates = sourceVM::findDuplicates,
             onAdd = sourceVM::addToLibrary,
+            onCreateCategory = sourceVM::createCategory,
             onRemove = sourceVM::removeFromLibrary,
         )
         SourceScreenContent(

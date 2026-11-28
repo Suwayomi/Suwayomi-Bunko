@@ -19,11 +19,13 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import me.tatarka.inject.annotations.Assisted
 import me.tatarka.inject.annotations.Inject
 
@@ -55,19 +57,11 @@ class SourceFiltersViewModel(
     private val _showingFilters by savedStateHandle.getStateFlow { false }
     val showingFilters = _showingFilters.asStateFlow()
 
-    private val _filterButtonEnabled = MutableStateFlow(false)
-    val filterButtonEnabled = _filterButtonEnabled.asStateFlow()
+    val filterButtonEnabled = filters.map { it.isNotEmpty() }
+        .stateIn(scope, SharingStarted.Eagerly, false)
 
     init {
         getFilters()
-
-        filters.mapLatest { settings ->
-            _filterButtonEnabled.value = settings.isNotEmpty()
-        }
-            .catch {
-                log.warn(it) { "Error with filters" }
-            }
-            .launchIn(scope)
     }
 
     fun showingFilters(show: Boolean) {

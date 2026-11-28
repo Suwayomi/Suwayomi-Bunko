@@ -6,12 +6,9 @@
 
 package dev.bunko.domain.updates.service
 
-import dev.bunko.domain.updates.model.Updates
 import kotlinx.coroutines.flow.Flow
 
 interface UpdatesRepository {
-    fun getRecentUpdates(pageNum: Int): Flow<Updates>
-
     fun updateLibrary(): Flow<Unit>
 
     fun updateCategory(categoryId: Long): Flow<Unit>

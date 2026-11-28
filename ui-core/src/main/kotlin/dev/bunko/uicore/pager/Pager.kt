@@ -26,7 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
@@ -189,7 +189,7 @@ class PagerState(
 
     val lazyListState = LazyListState(firstVisibleItemIndex = currentPage)
 
-    private var _currentPage by mutableStateOf(currentPage)
+    private var _currentPage by mutableIntStateOf(currentPage)
 
     var currentPage: Int
         get() = _currentPage

@@ -23,7 +23,7 @@ class SetSettings(
     ) = asFlow(input)
         .catch {
             onError(it)
-            log.warn(it) { "Failed to check for server updates" }
+            log.warn(it) { "Failed to set server settings" }
         }
         .singleOrNull()
 

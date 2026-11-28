@@ -125,7 +125,6 @@ fun rememberVerticalScrollbarAdapter(
         LazyGridStateScrollbarAdapter(scrollState, gridCells, arrangement?.spacing ?: Dp.Hairline)
     }
 
-
 private fun Modifier.drawScrollbar(
     state: ScrollState,
     orientation: Orientation,
@@ -172,9 +171,9 @@ private fun Modifier.drawScrollbar(
         val viewportSize = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
         val items = layoutInfo.visibleItemsInfo
         val itemsSize = items.fastSumBy { it.size }
-        val showScrollbar = items.size < layoutInfo.totalItemsCount || itemsSize > viewportSize
         val estimatedItemSize = if (items.isEmpty()) 0f else itemsSize.toFloat() / items.size
         val totalSize = estimatedItemSize * layoutInfo.totalItemsCount
+        val showScrollbar = totalSize > 0f && (items.size < layoutInfo.totalItemsCount || itemsSize > viewportSize)
         val canvasSize = if (orientation == Orientation.Horizontal) size.width else size.height
         val thumbSize = viewportSize / totalSize * canvasSize
         val startOffset = if (items.isEmpty()) {
@@ -223,9 +222,9 @@ private fun Modifier.drawScrollbar(
                 calculateCrossAxisCellSizes(viewportSize, spacing.roundToPx()).size
             },
         ).sumOf { it.fastMaxBy { it.size.height }?.size?.height ?: 0 }
-        val showScrollbar = items.size < layoutInfo.totalItemsCount || itemsSize > viewportSize
         val estimatedItemSize = if (items.isEmpty()) 0f else itemsSize.toFloat() / items.size
         val totalSize = estimatedItemSize * layoutInfo.totalItemsCount
+        val showScrollbar = totalSize > 0f && (items.size < layoutInfo.totalItemsCount || itemsSize > viewportSize)
         val canvasSize = if (orientation == Orientation.Horizontal) size.width else size.height
         val thumbSize = viewportSize / totalSize * canvasSize
         val startOffset = if (items.isEmpty()) {

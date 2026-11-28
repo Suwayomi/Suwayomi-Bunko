@@ -12,6 +12,7 @@ import dev.bunko.domain.discord.service.DiscordPreferences
 import dev.bunko.core.CoreComponent
 import dev.bunko.core.di.AppScope
 import dev.bunko.domain.server.ServerReachability
+import dev.bunko.domain.download.service.DownloadPreferences
 import dev.bunko.domain.download.service.DownloadService
 import dev.bunko.domain.extension.service.ExtensionPreferences
 import dev.bunko.domain.library.service.LibraryPreferences
@@ -53,6 +54,8 @@ interface SharedDomainComponent : CoreComponent {
     val catalogPreferences: CatalogPreferences
 
     val libraryPreferences: LibraryPreferences
+
+    val downloadPreferences: DownloadPreferences
 
     val readerPreferences: ReaderPreferences
 
@@ -118,6 +121,11 @@ interface SharedDomainComponent : CoreComponent {
     @get:Provides
     val libraryPreferencesFactory: LibraryPreferences
         get() = LibraryPreferences(preferenceFactory.create("library"))
+
+    @get:AppScope
+    @get:Provides
+    val downloadPreferencesFactory: DownloadPreferences
+        get() = DownloadPreferences(preferenceFactory.create("download"))
 
     @get:AppScope
     @get:Provides

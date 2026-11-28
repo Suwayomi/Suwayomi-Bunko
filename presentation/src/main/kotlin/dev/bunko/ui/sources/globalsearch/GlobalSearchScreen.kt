@@ -28,7 +28,9 @@ class GlobalSearchScreen(
         val navigator = LocalNavigator.currentOrThrow
         val onMangaLongClick = rememberLibraryToggle(
             categories = vm.categories.collectAsState().value,
+            findDuplicates = vm::findDuplicates,
             onAdd = vm::addToLibrary,
+            onCreateCategory = vm::createCategory,
             onRemove = vm::removeFromLibrary,
         )
 

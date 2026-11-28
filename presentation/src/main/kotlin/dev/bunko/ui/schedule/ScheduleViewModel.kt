@@ -128,7 +128,7 @@ class ScheduleViewModel(
                 val shown = if (day == null) inCategory else inCategory.filter { it.expectedOn() == day }
                 State.Loaded(
                     sections = shown.toSections(now),
-                    categories = categoryChips(source.series, source.categories),
+                    categories = categoryChips(source.series.map { it.categoryIds }, source.categories),
                     selectedCategory = category,
                     week = inCategory.weekStrip(today()),
                     selectedDay = day,

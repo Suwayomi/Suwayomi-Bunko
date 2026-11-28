@@ -71,7 +71,6 @@
     <string name="host_basic_auth_username">Basit doğrulama kullanıcı ismi</string>
     <string name="host_download_as_cbz">"CBZ  olarak indir"</string>
     <string name="host_download_as_cbz_sub">Bölümleri CBZ arşivleri olarak indir</string>
-    <string name="group_updates_channel_ext">Eklenti güncellemeleri</string>
     <string name="channel_active">Aktif</string>
     <string name="group_downloader">İndirici</string>
     <string name="failed_manga_fetch">Manga yüklenemedi</string>

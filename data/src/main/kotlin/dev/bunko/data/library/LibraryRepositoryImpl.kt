@@ -3,6 +3,7 @@ package dev.bunko.data.library
 import dev.bunko.data.ApolloAppClient
 import dev.bunko.domain.manga.model.Manga
 import dev.bunko.data.graphql.GetLibraryMangaQuery
+import dev.bunko.data.graphql.GetLibraryMangaWithTitleQuery
 import dev.bunko.data.graphql.GetLibraryStatisticsQuery
 import dev.bunko.data.graphql.GetReleaseScheduleQuery
 import dev.bunko.data.graphql.type.IncludeOrExclude
@@ -12,6 +13,7 @@ import dev.bunko.domain.library.model.LibraryStatistics
 import dev.bunko.domain.source.model.Source.Companion.LOCAL_SOURCE_ID
 import dev.bunko.data.graphql.LibraryUpdateStatusChangedSubscription
 import dev.bunko.data.manga.MangaRepositoryImpl.Companion.toManga
+import dev.bunko.data.source.SourceRepositoryImpl.Companion.toSource
 import dev.bunko.domain.schedule.ReleaseHistory
 import dev.bunko.data.graphql.SetMangaInLibraryMutation
 import dev.bunko.data.graphql.SetMangasInLibraryMutation
@@ -22,7 +24,6 @@ import dev.bunko.domain.base.WebsocketService
 import dev.bunko.domain.library.model.UpdaterJobsInfo
 import dev.bunko.domain.library.service.LibraryRepository
 import dev.bunko.domain.library.service.LibraryUpdateService
-import dev.bunko.domain.server.Http
 import com.apollographql.apollo.ApolloClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -30,7 +31,6 @@ import kotlinx.coroutines.flow.update
 
 class LibraryRepositoryImpl(
     private val apolloAppClient: ApolloAppClient,
-    private val http: Http,
 ) : LibraryRepository {
     val apolloClient: ApolloClient
         get() = apolloAppClient.value
@@ -48,7 +48,16 @@ class LibraryRepositoryImpl(
     override fun getLibraryManga(): Flow<List<Manga>> =
         apolloClient.query(GetLibraryMangaQuery())
             .toFlow()
-            .map { response -> response.dataAssertNoErrors.mangas.nodes.map { it.mangaFragment.toManga() }.filter { it.inLibrary } }
+            .map { response ->
+                response.dataAssertNoErrors.mangas.nodes
+                    .map { it.mangaFragment.toManga().copy(latestUploadAt = it.latestUploadedChapter?.uploadDate) }
+                    .filter { it.inLibrary }
+            }
+
+    override fun getLibraryMangaWithTitle(title: String): Flow<List<Manga>> =
+        apolloClient.query(GetLibraryMangaWithTitleQuery(title))
+            .toFlow()
+            .map { response -> response.dataAssertNoErrors.mangas.nodes.map { it.libraryMangaFragment.toManga() } }
 
     override fun libraryUpdateSubscription(): Flow<UpdaterJobsInfo> =
         resilient(
@@ -68,7 +77,7 @@ class LibraryRepositoryImpl(
                 val uploads = data.chapters.nodes.groupBy({ it.mangaId.toLong() }, { it.uploadDate })
                 data.mangas.nodes.map { node ->
                     ReleaseHistory(
-                        manga = node.mangaFragment.toManga(),
+                        manga = node.mangaFragment.toManga(node.source?.sourceFragment?.toSource()),
                         uploadDates = uploads[node.mangaFragment.id.toLong()].orEmpty(),
                         latestUpload = node.latestUploadedChapter?.uploadDate?.takeIf { it > 0 },
                         aniListId = node.trackRecords.nodes.firstNotNullOfOrNull { aniListId(it.remoteId, it.remoteUrl) },

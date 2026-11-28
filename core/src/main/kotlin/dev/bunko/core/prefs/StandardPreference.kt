@@ -34,18 +34,23 @@ internal class StandardPreference<T>(
             defaultValue
         }
 
-    @OptIn(DelicateCoroutinesApi::class)
     override fun set(value: T) {
         adapter.set(key, value, preferences)
-        GlobalScope.launch {
-            listener.emit(key)
-        }
+        notifyChanged()
     }
 
     override fun isSet(): Boolean = adapter.isSet(preferences.keys, key)
 
     override fun delete() {
         preferences.remove(key)
+        notifyChanged()
+    }
+
+    @OptIn(DelicateCoroutinesApi::class)
+    private fun notifyChanged() {
+        GlobalScope.launch {
+            listener.emit(key)
+        }
     }
 
     override fun defaultValue(): T = defaultValue

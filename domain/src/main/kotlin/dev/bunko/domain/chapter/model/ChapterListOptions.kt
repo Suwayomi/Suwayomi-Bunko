@@ -21,12 +21,6 @@ data class ChapterListOptions(
     val descending: Boolean = true,
     val display: ChapterDisplay = ChapterDisplay.NAME,
 ) {
-    val isFiltered: Boolean
-        get() = unread != FilterState.IGNORED ||
-            downloaded != FilterState.IGNORED ||
-            bookmarked != FilterState.IGNORED ||
-            excludedScanlators.isNotEmpty()
-
     // scanlators are specific to one entry, so they never become part of a default
     fun asDefault(): ChapterListOptions = copy(excludedScanlators = emptySet())
 

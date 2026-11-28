@@ -10,8 +10,8 @@ import androidx.compose.runtime.Immutable
 import dev.bunko.ui.reader.model.Navigation
 
 @Immutable
-open class LNavigation : ViewerNavigation() {
-    override var regions: List<Region> = listOf(
+class LNavigation : ViewerNavigation() {
+    override val regions: List<Region> = listOf(
         Region(
             rect = Rect(0, 34, 33, 66),
             type = Navigation.PREV,

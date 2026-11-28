@@ -17,6 +17,7 @@ import dev.bunko.ui.library.settings.getLibraryDisplay
 import dev.bunko.ui.library.settings.getLibraryFilters
 import dev.bunko.ui.library.settings.getLibrarySort
 import dev.bunko.ui.manga.MangaScreen
+import dev.bunko.ui.migration.MigrationConfigScreen
 import dev.bunko.ui.reader.rememberReaderLauncher
 import dev.bunko.ui.sources.globalsearch.GlobalSearchScreen
 import dev.bunko.ui.stateViewModel
@@ -62,7 +63,10 @@ class LibraryScreen : BaseScreen() {
             onDeleteDownloadsClicked = vm::deleteDownloads,
             onSetRead = vm::setRead,
             onDownloadUnread = vm::downloadUnread,
+            onMigrate = { navigator push MigrationConfigScreen(it.toList()) },
+            categoriesOf = vm::categoriesOf,
             onSetCategories = vm::setCategories,
+            onCreateCategory = vm::createCategory,
             editableCategories = vm.editableCategories.collectAsState().value,
             isRefreshing = vm.isRefreshing.collectAsState().value,
             onRefreshCategory = vm::refreshCategory,

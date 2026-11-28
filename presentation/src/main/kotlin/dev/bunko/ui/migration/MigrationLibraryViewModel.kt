@@ -10,6 +10,7 @@ import androidx.compose.runtime.Immutable
 import dev.bunko.domain.ServerListeners
 import dev.bunko.domain.library.interactor.GetLibraryManga
 import dev.bunko.domain.manga.model.Manga
+import dev.bunko.domain.schedule.quietDays
 import dev.bunko.domain.source.interactor.GetSourceList
 import dev.bunko.domain.source.model.Source
 import dev.bunko.ui.base.userMessage
@@ -27,12 +28,14 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import me.tatarka.inject.annotations.Inject
+import kotlin.time.Clock
 
 @Immutable
 data class MigrationSource(
     val sourceId: Long,
     val source: Source?,
     val manga: ImmutableList<Manga>,
+    val quiet: Int,
 ) {
     val name: String get() = source?.displayName ?: sourceId.toString()
 }
@@ -76,7 +79,8 @@ class MigrationLibraryViewModel(
         loadJob = scope.launch {
             var error: Throwable? = null
             val library = getLibraryManga.await(onError = { error = it })
-            if (library == null) {
+            val sources = if (library != null) getSourceList.await(onError = { error = it })?.associateBy { it.id } else null
+            if (library == null || sources == null) {
                 if (!quiet || _state.value !is MigrationLibraryState.Loaded) {
                     _state.value = MigrationLibraryState.Failed(error ?: IllegalStateException())
                 } else {
@@ -84,11 +88,16 @@ class MigrationLibraryViewModel(
                 }
                 return@launch
             }
-            val sources = getSourceList.await().orEmpty().associateBy { it.id }
+            val now = Clock.System.now().toEpochMilliseconds()
             _state.value = MigrationLibraryState.Loaded(
                 library.groupBy { it.sourceId }
                     .map { (id, manga) ->
-                        MigrationSource(id, sources[id], manga.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }).toImmutableList())
+                        MigrationSource(
+                            sourceId = id,
+                            source = sources[id],
+                            manga = manga.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }).toImmutableList(),
+                            quiet = manga.count { it.quietDays(it.latestUploadAt, now) != null },
+                        )
                     }
                     .sortedWith(compareBy<MigrationSource> { it.source == null }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
                     .toImmutableList(),

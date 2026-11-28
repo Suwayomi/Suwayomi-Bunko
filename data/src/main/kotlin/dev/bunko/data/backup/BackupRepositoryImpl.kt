@@ -14,6 +14,7 @@ import dev.bunko.domain.backup.model.RestoreState
 import dev.bunko.domain.backup.model.RestoreStatus
 import dev.bunko.domain.backup.service.BackupRepository
 import dev.bunko.domain.server.Http
+import dev.bunko.domain.server.model.serverResource
 import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.DefaultUpload
 import io.ktor.client.request.HttpRequestBuilder
@@ -22,8 +23,9 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.Url
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import okio.FileSystem
+import okio.Path
 import okio.Source
-import okio.buffer
 
 class BackupRepositoryImpl(
     private val apolloAppClient: ApolloAppClient,
@@ -33,18 +35,9 @@ class BackupRepositoryImpl(
     val apolloClient: ApolloClient
         get() = apolloAppClient.value
 
-    override fun validateBackup(source: Source): Flow<BackupValidationResult> =
-        apolloClient.query(
-            ValidateBackupQuery(
-                DefaultUpload.Builder()
-                    .content {
-                        it.writeAll(source.buffer())
-                    }
-                    .fileName("backup.tachibk")
-                    .contentType("application/octet-stream")
-                    .build(),
-            ),
-        ).toFlow()
+    override fun validateBackup(file: Path): Flow<BackupValidationResult> =
+        apolloClient.query(ValidateBackupQuery(file.toUpload()))
+            .toFlow()
             .map {
                 BackupValidationResult(
                     missingSources = it.dataAssertNoErrors.validateBackup.missingSources.map { source ->
@@ -54,33 +47,18 @@ class BackupRepositoryImpl(
                 )
             }
 
-    override fun restoreBackup(source: Source): Flow<Pair<String, RestoreStatus>> =
-        apolloClient.mutation(
-            RestoreBackupMutation(
-                DefaultUpload.Builder()
-                    .content {
-                        it.writeAll(source.buffer())
-                    }
-                    .fileName("backup.tachibk")
-                    .contentType("application/octet-stream")
-                    .build(),
-            ),
-        ).toFlow()
+    override fun restoreBackup(file: Path): Flow<Pair<String, RestoreStatus?>> =
+        apolloClient.mutation(RestoreBackupMutation(file.toUpload()))
+            .toFlow()
             .map {
-                val data = it.dataAssertNoErrors
-                data.restoreBackup.id to data.restoreBackup.status!!
-                    .restoreStatusFragment
-                    .toRestoreStatus()
+                val restore = it.dataAssertNoErrors.restoreBackup
+                restore.id to restore.status?.restoreStatusFragment?.toRestoreStatus()
             }
 
-    override fun restoreStatus(id: String): Flow<RestoreStatus> =
-        apolloClient.query(
-            RestoreStatusQuery(id),
-        ).toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                data.restoreStatus!!.restoreStatusFragment.toRestoreStatus()
-            }
+    override fun restoreStatus(id: String): Flow<RestoreStatus?> =
+        apolloClient.query(RestoreStatusQuery(id))
+            .toFlow()
+            .map { it.dataAssertNoErrors.restoreStatus?.restoreStatusFragment?.toRestoreStatus() }
 
     override fun createBackup(
         includeCategories: Boolean,
@@ -94,13 +72,18 @@ class BackupRepositoryImpl(
             .toFlow()
             .map {
                 val url = it.dataAssertNoErrors.createBackup.url
-                val response = http.value.get(
-                    Url("${serverUrl.get()}$url"),
-                )
+                val response = http.value.get(serverResource(serverUrl.get().toString(), url), block)
                 backupFileName(response.headers["content-disposition"]) to response.bodyAsChannel().toSource()
             }
 
     companion object {
+        private fun Path.toUpload() =
+            DefaultUpload.Builder()
+                .content { sink -> FileSystem.SYSTEM.source(this).use(sink::writeAll) }
+                .fileName("backup.tachibk")
+                .contentType("application/octet-stream")
+                .build()
+
         private fun RestoreStatusFragment.toRestoreStatus() =
             RestoreStatus(
                 when (state) {

@@ -15,7 +15,6 @@ import dev.bunko.domain.updates.interactor.UpdateChecker.Update
 import dev.bunko.i18n.MR
 import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
-import com.diamondedge.logging.logging
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -67,8 +66,4 @@ class AboutViewModel(
     }
 
     private fun getFormattedDate(time: Instant): String = dateHandler.dateTimeFormat(time)
-
-    companion object {
-        private val log = logging()
-    }
 }

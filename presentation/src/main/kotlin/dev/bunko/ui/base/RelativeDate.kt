@@ -6,15 +6,23 @@
 
 package dev.bunko.ui.base
 
+import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.core.os.ConfigurationCompat
 import dev.bunko.i18n.MR
 import dev.bunko.uicore.resources.stringResource
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Instant
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 fun today(): LocalDate = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
 
@@ -29,10 +37,12 @@ fun relativeDate(date: LocalDate): String {
         -1 -> stringResource(MR.strings.updates_yesterday)
         1 -> stringResource(MR.strings.date_tomorrow)
         else -> {
-            val day = date.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
-            val month = date.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
-            val year = if (date.year != today.year) ", ${date.year}" else ""
-            "$day, $month ${date.day}$year"
+            val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
+            val skeleton = if (date.year != today.year) "EEEMMMdyyyy" else "EEEMMMd"
+            val format = remember(locale, skeleton) {
+                SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+            }
+            format.format(Date(date.atStartOfDayIn(TimeZone.currentSystemDefault()).toEpochMilliseconds()))
         }
     }
 }

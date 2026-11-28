@@ -28,7 +28,6 @@ import dev.bunko.domain.download.model.DownloadUpdateType
 import dev.bunko.domain.download.model.DownloadUpdates
 import dev.bunko.domain.download.model.DownloaderState
 import dev.bunko.domain.download.service.DownloadRepository
-import dev.bunko.domain.server.Http
 import dev.bunko.domain.download.service.DownloadService
 import dev.bunko.domain.base.WebsocketService
 import kotlinx.coroutines.flow.update
@@ -41,7 +40,6 @@ import dev.bunko.data.graphql.type.DownloaderState as GraphQLDownloaderState
 
 class DownloadRepositoryImpl(
     private val apolloAppClient: ApolloAppClient,
-    private val http: Http,
 ) : DownloadRepository {
     val apolloClient: ApolloClient
         get() = apolloAppClient.value

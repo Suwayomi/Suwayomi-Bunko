@@ -10,6 +10,8 @@ import androidx.compose.ui.text.intl.Locale
 import dev.bunko.core.prefs.Preference
 import dev.bunko.core.prefs.PreferenceStore
 import dev.bunko.domain.library.model.DisplayMode
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 
 class CatalogPreferences(
     private val preferenceStore: PreferenceStore,
@@ -26,7 +28,20 @@ class CatalogPreferences(
 
     fun migrateTracking(): Preference<Boolean> = preferenceStore.getBoolean("migrate_tracking", true)
 
+    fun migrateEntrySettings(): Preference<Boolean> = preferenceStore.getBoolean("migrate_entry_settings", true)
+
     fun migrateDeleteDownloads(): Preference<Boolean> = preferenceStore.getBoolean("migrate_delete_downloads", false)
+
+    fun migrationSources(): Preference<List<Long>> =
+        preferenceStore.getJsonObject("migration_sources", emptyList(), ListSerializer(Long.serializer()))
+
+    fun migrationKeywords(): Preference<String> = preferenceStore.getString("migration_keywords")
+
+    fun migrationHideUnmatched(): Preference<Boolean> = preferenceStore.getBoolean("migration_hide_unmatched", false)
+
+    fun migrationHideNotNewer(): Preference<Boolean> = preferenceStore.getBoolean("migration_hide_not_newer", false)
+
+    fun migrationByChapterNumber(): Preference<Boolean> = preferenceStore.getBoolean("migration_by_chapter_number", false)
 
     fun displayMode(): Preference<DisplayMode> =
         preferenceStore.getJsonObject(

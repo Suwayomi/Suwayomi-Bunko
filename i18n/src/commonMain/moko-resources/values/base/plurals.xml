@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ This Source Code Form is subject to the terms of the Mozilla Public
+  ~ License, v. 2.0. If a copy of the MPL was not distributed with this
+  ~ file, You can obtain one at https://mozilla.org/MPL/2.0/.
+  -->
+<resources>
+    <plural name="migrate_config_title">
+        <item quantity="one">Migrate %1$d entry</item>
+        <item quantity="other">Migrate %1$d entries</item>
+    </plural>
+    <plural name="migrate_all_confirm">
+        <item quantity="one">Migrate %1$d entry?</item>
+        <item quantity="other">Migrate %1$d entries?</item>
+    </plural>
+    <plural name="migrate_copy_all_confirm">
+        <item quantity="one">Copy %1$d entry?</item>
+        <item quantity="other">Copy %1$d entries?</item>
+    </plural>
+    <plural name="recent_chapters">
+        <item quantity="one">%1$d new chapter in 30 days</item>
+        <item quantity="other">%1$d new chapters in 30 days</item>
+    </plural>
+    <plural name="categories_items">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plural>
+    <plural name="downloads_chapters_queued">
+        <item quantity="one">%1$d chapter queued</item>
+        <item quantity="other">%1$d chapters queued</item>
+    </plural>
+    <plural name="manga_num_chapters">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plural>
+    <plural name="library_delete_downloads_confirm">
+        <item quantity="one">Delete every download of %1$d entry, on the server and this device?</item>
+        <item quantity="other">Delete every download of %1$d entries, on the server and this device?</item>
+    </plural>
+    <plural name="delete_downloads_confirm">
+        <item quantity="one">Delete the server download of %1$d chapter?</item>
+        <item quantity="other">Delete the server downloads of %1$d chapters?</item>
+    </plural>
+    <plural name="remove_from_library_confirm">
+        <item quantity="one">Remove %1$d entry from your library?</item>
+        <item quantity="other">Remove %1$d entries from your library?</item>
+    </plural>
+    <plural name="migrate_entry_chapters">
+        <item quantity="one">%1$d chapter · latest %2$s</item>
+        <item quantity="other">%1$d chapters · latest %2$s</item>
+    </plural>
+</resources>

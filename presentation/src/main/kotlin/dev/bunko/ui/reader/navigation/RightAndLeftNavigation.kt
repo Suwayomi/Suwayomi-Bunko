@@ -11,7 +11,7 @@ import dev.bunko.ui.reader.model.Navigation
 
 @Immutable
 class RightAndLeftNavigation : ViewerNavigation() {
-    override var regions: List<Region> = listOf(
+    override val regions: List<Region> = listOf(
         Region(
             rect = Rect(0, 0, 33, 100),
             type = Navigation.LEFT,

@@ -17,7 +17,26 @@ data class ViewerChapters(
         nextChapter?.recycle()
     }
 
-    fun movePrev(): ViewerChapters {
+    fun neighbour(moveTo: MoveTo): ReaderChapter? =
+        when (moveTo) {
+            MoveTo.Previous -> prevChapter
+            MoveTo.Next -> nextChapter
+        }
+
+    fun directionOf(chapter: ReaderChapter): MoveTo? =
+        when (chapter) {
+            prevChapter -> MoveTo.Previous
+            nextChapter -> MoveTo.Next
+            else -> null
+        }
+
+    fun move(moveTo: MoveTo): ViewerChapters =
+        when (moveTo) {
+            MoveTo.Previous -> movePrev()
+            MoveTo.Next -> moveNext()
+        }
+
+    private fun movePrev(): ViewerChapters {
         nextChapter?.recycle()
         return ViewerChapters(
             nextChapter = currChapter,
@@ -26,7 +45,7 @@ data class ViewerChapters(
         )
     }
 
-    fun moveNext(): ViewerChapters {
+    private fun moveNext(): ViewerChapters {
         prevChapter?.recycle()
         return ViewerChapters(
             prevChapter = currChapter,

@@ -203,7 +203,13 @@ class ReaderProgressSync(
     private suspend fun send(progress: ChapterProgress): Result<Unit> =
         runCatching {
             if (progress.read != null || progress.lastPageRead != null) {
-                updateChapter.asFlow(progress.chapterId, progress.mangaId, read = progress.read, lastPageRead = progress.lastPageRead).collect()
+                updateChapter.asFlow(
+                    progress.chapterId,
+                    progress.mangaId,
+                    read = progress.read,
+                    lastPageRead = progress.lastPageRead,
+                    fromReader = true,
+                ).collect()
             }
             if (progress.pageOffset != null) {
                 updateChapterMeta.asFlow(progress.chapterId, progress.mangaId, progress.pageOffset).collect()

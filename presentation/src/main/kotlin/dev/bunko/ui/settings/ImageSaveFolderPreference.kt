@@ -1,7 +1,7 @@
 package dev.bunko.ui.settings
 
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,7 +28,7 @@ fun ImageSaveFolderPreference(folder: MutableStateFlow<String>) {
     }
     PreferenceRow(
         title = stringResource(MR.strings.image_save_folder),
-        subtitle = value.takeIf { it.isNotEmpty() }?.let { DocumentsContract.getTreeDocumentId(Uri.parse(it)).replace(':', '/') }
+        subtitle = value.takeIf { it.isNotEmpty() }?.let { DocumentsContract.getTreeDocumentId(it.toUri()).replace(':', '/') }
             ?: stringResource(MR.strings.image_save_folder_default),
         onClick = { picker.launch(null) },
     )
@@ -36,7 +36,7 @@ fun ImageSaveFolderPreference(folder: MutableStateFlow<String>) {
         title = stringResource(MR.strings.image_save_folder_reset),
         enabled = value.isNotEmpty(),
         onClick = {
-            runCatching { resolver.releasePersistableUriPermission(Uri.parse(value), TREE_FLAGS) }
+            runCatching { resolver.releasePersistableUriPermission(value.toUri(), TREE_FLAGS) }
             folder.value = ""
         },
     )

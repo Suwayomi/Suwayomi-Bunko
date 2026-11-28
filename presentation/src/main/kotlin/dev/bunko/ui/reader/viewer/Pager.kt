@@ -54,29 +54,27 @@ fun PagerReader(
     progress: (ReaderItem) -> Unit,
     requestPreloadChapter: (ReaderChapter) -> Unit,
 ) {
-    val pageCount by rememberUpdatedState(pages.size)
-    val state = rememberPagerState(initialPage = pages.indexOf(currentPage).coerceAtLeast(1)) { pageCount }
-    val currentPageState = rememberUpdatedState(currentPage)
+    val latestPages by rememberUpdatedState(pages)
+    val latestCurrentPage by rememberUpdatedState(currentPage)
+    val state = rememberPagerState(initialPage = pages.indexOf(currentPage).coerceAtLeast(1)) { latestPages.size }
 
-    LaunchedEffect(pages.size, state, currentPageState) {
-        val pageRange = pages.indices
+    LaunchedEffect(state, pageEmitterHolder) {
         pageEmitterHolder.item
             .mapLatest { pageMove ->
-                when (pageMove) {
+                val pages = latestPages
+                val target = when (pageMove) {
                     is PageMove.Direction -> {
-                        val currentPage = currentPageState.value ?: return@mapLatest
-                        val page = when (pageMove.moveTo) {
-                            MoveTo.Previous -> pages.indexOf(currentPage) - 1
-                            MoveTo.Next -> pages.indexOf(currentPage) + 1
+                        val current = pages.indexOf(latestCurrentPage ?: return@mapLatest)
+                        if (current < 0) return@mapLatest
+                        when (pageMove.moveTo) {
+                            MoveTo.Previous -> current - 1
+                            MoveTo.Next -> current + 1
                         }
-                        if (page in pageRange) state.animateScrollToPage(page)
                     }
 
-                    is PageMove.Page -> {
-                        val pageNumber = pages.indexOf(pageMove.page)
-                        if (pageNumber > -1) state.animateScrollToPage(pageNumber)
-                    }
+                    is PageMove.Page -> pages.indexOf(pageMove.page)
                 }
+                if (target in pages.indices) state.animateScrollToPage(target)
             }
             .launchIn(this)
     }
@@ -85,13 +83,9 @@ fun PagerReader(
         pages.getOrNull(state.currentPage)?.let(progress)
     }
 
-    fun retry(index: Int) {
-        pages.find { it is ReaderPage && it.index2 == index }?.let { retry(it as ReaderPage) }
-    }
-
     val axis = if (direction.isVertical) Orientation.Vertical else Orientation.Horizontal
     val fling = PagerDefaults.flingBehavior(state, pagerSnapDistance = PagerSnapDistance.atMost(1))
-    val key = { index: Int -> pageKey(pages.getOrNull(index), index) }
+    val key = { index: Int -> pages.getOrNull(index)?.let(::readerItemKey) ?: index }
     val page: @Composable (Int) -> Unit = { index ->
         PagerPage(
             item = pages[index],
@@ -101,7 +95,7 @@ fun PagerReader(
             pageContentScale = pageContentScale,
             onTap = onTap,
             onLongPress = onLongPress,
-            retry = ::retry,
+            retry = retry,
             requestPreloadChapter = requestPreloadChapter,
         )
     }
@@ -126,11 +120,11 @@ fun PagerReader(
     }
 }
 
-private fun pageKey(item: ReaderItem?, index: Int): Any = when (item) {
-    is ReaderPage -> item.chapter.chapter.index to item.index2
-    is ReaderPageSeparator -> item.previousChapter?.chapter?.index to item.nextChapter?.chapter?.index
-    else -> index
-}
+internal fun readerItemKey(item: ReaderItem): Any =
+    when (item) {
+        is ReaderPage -> item.chapter.chapter.id to item.index2
+        is ReaderPageSeparator -> "separator:${item.previousChapter?.chapter?.id}:${item.nextChapter?.chapter?.id}"
+    }
 
 @Composable
 private fun PagerPage(
@@ -141,7 +135,7 @@ private fun PagerPage(
     pageContentScale: ContentScale,
     onTap: (position: Offset, size: IntSize) -> Unit,
     onLongPress: () -> Unit,
-    retry: (Int) -> Unit,
+    retry: (ReaderPage) -> Unit,
     requestPreloadChapter: (ReaderChapter) -> Unit,
 ) {
     Box(
@@ -150,14 +144,13 @@ private fun PagerPage(
     ) {
         when (item) {
             is ReaderPage -> ReaderImage(
-                imageIndex = item.index2,
                 drawableHolder = item.bitmap.collectAsState().value,
                 bitmapInfo = item.bitmapInfo.collectAsState().value,
                 progress = item.progress.collectAsState().value,
                 status = item.status.collectAsState().value,
                 error = item.error.collectAsState().value,
                 loadingModifier = loadingModifier,
-                retry = retry,
+                retry = { retry(item) },
                 contentScale = pageContentScale,
             )
 

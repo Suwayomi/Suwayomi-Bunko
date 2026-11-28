@@ -81,29 +81,20 @@ fun ContinuousReader(
     BoxWithConstraints(modifier then Modifier.fillMaxSize()) {
         val state = rememberLazyListState(pages.indexOf(currentPage).coerceAtLeast(1), currentPageOffset)
         val density = LocalDensity.current
-        LaunchedEffect(Unit) {
+        val currentPages by rememberUpdatedState(pages)
+        val pageStep by rememberUpdatedState(with(density) { maxHeight.toPx() } * PAGE_STEP)
+        LaunchedEffect(state, pageEmitterHolder) {
             pageEmitterHolder.item
                 .mapLatest { pageMove ->
                     when (pageMove) {
-                        is PageMove.Direction -> {
-                            val (moveTo) = pageMove
-                            val by = when (moveTo) {
-                                MoveTo.Previous -> -maxHeight
-                                MoveTo.Next -> maxHeight
-                            } * 0.8F
-                            state.animateScrollBy(
-                                with(density) {
-                                    by.toPx()
-                                },
-                            )
-                            Unit
+                        is PageMove.Direction -> when (pageMove.moveTo) {
+                            MoveTo.Previous -> state.animateScrollBy(-pageStep)
+                            MoveTo.Next -> state.animateScrollBy(pageStep)
                         }
 
                         is PageMove.Page -> {
-                            val pageNumber = pages.indexOf(pageMove.page)
-                            if (pageNumber > -1) {
-                                state.animateScrollToItem(pageNumber)
-                            }
+                            val pageNumber = currentPages.indexOf(pageMove.page)
+                            if (pageNumber > -1) state.animateScrollToItem(pageNumber)
                         }
                     }
                 }
@@ -113,7 +104,6 @@ fun ContinuousReader(
             val pxPerSecond = with(density) { autoScrollSpeed.dp.toPx() }
             LaunchedEffect(pxPerSecond) { state.autoScroll(pxPerSecond) }
         }
-        val currentPages by rememberUpdatedState(pages)
         val currentProgress by rememberUpdatedState(progress)
         val currentUpdateOffset by rememberUpdatedState(updateLastPageReadOffset)
         DisposableEffect(Unit) {
@@ -147,10 +137,6 @@ fun ContinuousReader(
             Direction.Down -> PaddingValues(bottom = padding.dp)
         }
 
-        fun retry(index: Int) {
-            pages.find { it is ReaderPage && it.index2 == index }?.let { retry(it as ReaderPage) }
-        }
-
         when (direction.isVertical) {
             true -> {
                 LazyColumn(
@@ -166,7 +152,7 @@ fun ContinuousReader(
                         imageModifier = imageModifier,
                         loadingModifier = loadingModifier,
                         pageContentScale = pageContentScale,
-                        retry = ::retry,
+                        retry = retry,
                         requestPreloadChapter = requestPreloadChapter,
                     )
                 }
@@ -192,7 +178,7 @@ fun ContinuousReader(
                         imageModifier = imageModifier,
                         loadingModifier = loadingModifier,
                         pageContentScale = pageContentScale,
-                        retry = ::retry,
+                        retry = retry,
                         requestPreloadChapter = requestPreloadChapter,
                     )
                 }
@@ -239,22 +225,13 @@ private fun LazyListScope.items(
     imageModifier: Modifier,
     loadingModifier: Modifier,
     pageContentScale: ContentScale,
-    retry: (Int) -> Unit,
+    retry: (ReaderPage) -> Unit,
     requestPreloadChapter: (ReaderChapter) -> Unit,
 ) {
-    items(
-        pages,
-        key = {
-            when (it) {
-                is ReaderPage -> it.chapter.chapter.index to it.index2
-                is ReaderPageSeparator -> it.previousChapter?.chapter?.index to it.nextChapter?.chapter?.index
-            }
-        },
-    ) { image ->
+    items(pages, key = ::readerItemKey) { image ->
         when (image) {
             is ReaderPage -> Box(modifier, contentAlignment = Alignment.Center) {
                 ReaderImage(
-                    imageIndex = image.index2,
                     drawableHolder = image.bitmap.collectAsState().value,
                     bitmapInfo = image.bitmapInfo.collectAsState().value,
                     progress = image.progress.collectAsState().value,
@@ -263,7 +240,7 @@ private fun LazyListScope.items(
                     imageModifier = imageModifier,
                     loadingModifier = loadingModifier,
                     contentScale = pageContentScale,
-                    retry = retry,
+                    retry = { retry(image) },
                 )
             }
 
@@ -275,3 +252,5 @@ private fun LazyListScope.items(
         }
     }
 }
+
+private const val PAGE_STEP = 0.8F

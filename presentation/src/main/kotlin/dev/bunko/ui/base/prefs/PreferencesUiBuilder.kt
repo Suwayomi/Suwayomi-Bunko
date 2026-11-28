@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.VisualTransformation
@@ -266,7 +267,8 @@ fun ColorPreference(
     enabled: Boolean = true,
     unsetColor: Color = Color.Unspecified,
 ) {
-    val initialColor = preference.value.takeOrElse { unsetColor }
+    val prefValue by preference.collectAsState()
+    val initialColor = prefValue.takeOrElse { unsetColor }
     val dialogState = rememberDialogState()
     PreferenceRow(
         title = title,
@@ -274,8 +276,7 @@ fun ColorPreference(
         onClick = dialogState::show,
         onLongClick = { preference.value = Color.Unspecified },
         action = {
-            val prefValue by preference.collectAsState()
-            if (prefValue != Color.Unspecified || unsetColor != Color.Unspecified) {
+            if (initialColor.isSpecified) {
                 val borderColor = MaterialTheme.colorScheme.onSurfaceVariant
                 Box(
                     modifier = Modifier

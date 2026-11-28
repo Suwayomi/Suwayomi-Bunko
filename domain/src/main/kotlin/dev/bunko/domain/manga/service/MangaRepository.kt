@@ -7,8 +7,6 @@
 package dev.bunko.domain.manga.service
 
 import dev.bunko.domain.manga.model.Manga
-import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.flow.Flow
 
 interface MangaRepository {
@@ -20,11 +18,6 @@ interface MangaRepository {
     fun refreshManga(mangaId: Long): Flow<Manga>
 
     fun getMangaLibrary(mangaId: Long): Flow<Manga>
-
-    fun getMangaThumbnail(
-        mangaId: Long,
-        block: HttpRequestBuilder.() -> Unit,
-    ): Flow<ByteReadChannel>
 
     fun updateMangaMeta(
         mangaId: Long,

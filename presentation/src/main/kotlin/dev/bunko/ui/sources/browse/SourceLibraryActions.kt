@@ -7,10 +7,12 @@
 package dev.bunko.ui.sources.browse
 
 import dev.bunko.domain.category.interactor.AddMangaToCategory
+import dev.bunko.domain.category.interactor.CreateCategory
 import dev.bunko.domain.category.interactor.GetCategories
 import dev.bunko.domain.category.model.Category
 import dev.bunko.domain.library.interactor.AddMangaToLibrary
 import dev.bunko.domain.library.interactor.RemoveMangaFromLibrary
+import dev.bunko.domain.manga.interactor.GetDuplicateLibraryManga
 import dev.bunko.domain.manga.model.Manga
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -29,7 +31,9 @@ class SourceLibraryActions(
     private val getCategories: GetCategories,
     private val addMangaToLibrary: AddMangaToLibrary,
     private val addMangaToCategory: AddMangaToCategory,
+    private val createCategory: CreateCategory,
     private val removeMangaFromLibrary: RemoveMangaFromLibrary,
+    private val getDuplicateLibraryManga: GetDuplicateLibraryManga,
 ) {
     fun categories(
         scope: CoroutineScope,
@@ -39,6 +43,8 @@ class SourceLibraryActions(
             .map { it.toImmutableList() }
             .catch { onError(it) }
             .stateIn(scope, SharingStarted.Eagerly, persistentListOf())
+
+    suspend fun duplicates(manga: Manga): ImmutableList<Manga> = getDuplicateLibraryManga.await(manga).toImmutableList()
 
     suspend fun add(
         manga: Manga,
@@ -52,6 +58,11 @@ class SourceLibraryActions(
             categories.forEach { addMangaToCategory.await(manga, it, onError) }
         }
     }
+
+    suspend fun createCategory(
+        name: String,
+        onError: suspend (Throwable) -> Unit,
+    ) = createCategory.await(name, onError)
 
     suspend fun remove(
         manga: Manga,

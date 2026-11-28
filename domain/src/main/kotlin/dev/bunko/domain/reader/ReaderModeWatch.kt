@@ -6,88 +6,30 @@
 
 package dev.bunko.domain.reader
 
+import dev.bunko.core.prefs.Preference
 import dev.bunko.core.prefs.getAsFlow
 import dev.bunko.domain.reader.service.ReaderModePreferences
 import dev.bunko.domain.reader.service.ReaderPreferences
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
 
 class ReaderModeWatch(
     private val readerPreferences: ReaderPreferences,
     private val scope: CoroutineScope,
     private val mode: StateFlow<String> = readerPreferences.mode().stateIn(scope),
-    initialPreferences: ReaderModePreferences = readerPreferences.getMode(
-        mode.value,
-    ),
 ) {
-    private val preferenceJobs = mutableListOf<Job>()
-    val direction = MutableStateFlow(initialPreferences.direction().get())
-    val continuous = MutableStateFlow(initialPreferences.continuous().get())
-    val padding = MutableStateFlow(initialPreferences.padding().get())
-    val imageScale = MutableStateFlow(initialPreferences.imageScale().get())
-    val fitSize = MutableStateFlow(initialPreferences.fitSize().get())
-    val maxSize = MutableStateFlow(initialPreferences.maxSize().get())
-    val navigationMode = MutableStateFlow(initialPreferences.navigationMode().get())
+    val direction = watch(ReaderModePreferences::direction)
+    val continuous = watch(ReaderModePreferences::continuous)
+    val padding = watch(ReaderModePreferences::padding)
+    val imageScale = watch(ReaderModePreferences::imageScale)
+    val fitSize = watch(ReaderModePreferences::fitSize)
+    val maxSize = watch(ReaderModePreferences::maxSize)
+    val navigationMode = watch(ReaderModePreferences::navigationMode)
 
-    init {
-        setupJobs(mode.value)
-        mode
-            .mapLatest { mode ->
-                setupJobs(mode)
-            }
-            .launchIn(scope)
-    }
-
-    private fun setupJobs(mode: String) {
-        preferenceJobs.forEach {
-            it.cancel()
-        }
-        preferenceJobs.clear()
-        val preferences = readerPreferences.getMode(mode)
-        preferenceJobs += preferences.direction()
-            .getAsFlow {
-                direction.value = it
-            }
-            .launchIn(scope)
-
-        preferenceJobs += preferences.continuous()
-            .getAsFlow {
-                continuous.value = it
-            }
-            .launchIn(scope)
-
-        preferenceJobs += preferences.padding()
-            .getAsFlow {
-                padding.value = it
-            }
-            .launchIn(scope)
-
-        preferenceJobs += preferences.imageScale()
-            .getAsFlow {
-                imageScale.value = it
-            }
-            .launchIn(scope)
-
-        preferenceJobs += preferences.fitSize()
-            .getAsFlow {
-                fitSize.value = it
-            }
-            .launchIn(scope)
-
-        preferenceJobs += preferences.maxSize()
-            .getAsFlow {
-                maxSize.value = it
-            }
-            .launchIn(scope)
-
-        preferenceJobs += preferences.navigationMode()
-            .getAsFlow {
-                navigationMode.value = it
-            }
-            .launchIn(scope)
-    }
+    private fun <T> watch(preference: ReaderModePreferences.() -> Preference<T>): StateFlow<T> =
+        mode.flatMapLatest { readerPreferences.getMode(it).preference().getAsFlow() }
+            .stateIn(scope, SharingStarted.Eagerly, readerPreferences.getMode(mode.value).preference().get())
 }

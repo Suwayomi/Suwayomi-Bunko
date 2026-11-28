@@ -68,6 +68,7 @@ fun AppDialog(
     onDismiss: () -> Unit = {},
     neutral: DialogButton? = null,
     dismissOnConfirm: Boolean = true,
+    dismissible: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!state.isShowing) return
@@ -76,8 +77,12 @@ fun AppDialog(
         onDismiss()
     }
     BasicAlertDialog(
-        onDismissRequest = dismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        onDismissRequest = if (dismissible) dismiss else ({}),
+        properties = DialogProperties(
+            dismissOnBackPress = dismissible,
+            dismissOnClickOutside = dismissible,
+            usePlatformDefaultWidth = false,
+        ),
         modifier = Modifier.padding(horizontal = 24.dp).widthIn(min = 280.dp, max = 560.dp),
     ) {
         Surface(

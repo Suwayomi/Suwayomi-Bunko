@@ -95,7 +95,6 @@
     <string name="action_move_down">下移</string>
     <string name="action_move_to_top">移到頂部</string>
     <string name="nav_next_chapter">下一章</string>
-    <string name="group_updates_channel_ext">擴充功能更新</string>
     <string name="force_fit_height">強制適應高度</string>
     <string name="failed_manga_fetch">漫畫載入失敗</string>
     <string name="scale_fit_height">適應高度</string>

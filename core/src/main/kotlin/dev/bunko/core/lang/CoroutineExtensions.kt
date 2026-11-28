@@ -9,29 +9,9 @@ package dev.bunko.core.lang
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-@DelicateCoroutinesApi
-fun launch(
-    start: CoroutineStart = CoroutineStart.DEFAULT,
-    block: suspend CoroutineScope.() -> Unit,
-) = GlobalScope.launch(Dispatchers.Default, start, block)
-
-@DelicateCoroutinesApi
-fun launchUI(
-    start: CoroutineStart = CoroutineStart.DEFAULT,
-    block: suspend CoroutineScope.() -> Unit,
-) = GlobalScope.launch(Dispatchers.Main, start, block)
-
-@DelicateCoroutinesApi
-fun launchIO(
-    start: CoroutineStart = CoroutineStart.DEFAULT,
-    block: suspend CoroutineScope.() -> Unit,
-) = GlobalScope.launch(Dispatchers.IO, start, block)
 
 fun CoroutineScope.launchDefault(
     start: CoroutineStart = CoroutineStart.DEFAULT,

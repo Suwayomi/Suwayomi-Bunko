@@ -25,7 +25,7 @@ interface CategoryRepository {
 
     fun getCategories(cacheFirst: Boolean = false): Flow<List<Category>>
 
-    fun createCategory(name: String): Flow<Unit>
+    fun createCategory(name: String): Flow<Category>
 
     fun modifyCategory(
         categoryId: Long,

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.RemoveDone
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.MaterialTheme
 import dev.bunko.domain.category.model.Category
 import dev.bunko.i18n.MR
@@ -21,7 +22,7 @@ import dev.bunko.ui.base.dialog.DialogButton
 import dev.bunko.ui.base.dialog.DialogMessage
 import dev.bunko.ui.base.dialog.DialogState
 import dev.bunko.ui.main.components.HideBottomNav
-import dev.bunko.ui.manga.components.CategorySelectDialog
+import dev.bunko.ui.base.category.CategorySelectDialog
 import dev.bunko.uicore.components.BottomActionItem
 import dev.bunko.uicore.components.BottomActionMenu
 import dev.bunko.uicore.components.EmptyScreen
@@ -65,6 +66,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import dev.bunko.domain.base.WebsocketService
@@ -79,6 +81,7 @@ import dev.bunko.uicore.components.RefreshBox
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.launch
 
 @Composable
 fun LibraryScreenContent(
@@ -100,7 +103,10 @@ fun LibraryScreenContent(
     onDeleteDownloadsClicked: (Set<Long>) -> Unit,
     onSetRead: (Set<Long>, Boolean) -> Unit,
     onDownloadUnread: (Set<Long>) -> Unit,
-    onSetCategories: (Set<Long>, List<Category>) -> Unit,
+    onMigrate: (Set<Long>) -> Unit,
+    categoriesOf: suspend (Set<Long>) -> ImmutableList<Category>?,
+    onSetCategories: (Set<Long>, List<Category>, List<Category>) -> Unit,
+    onCreateCategory: suspend (String) -> Category?,
     editableCategories: ImmutableList<Category>,
     isRefreshing: Boolean,
     onRefreshCategory: (Int) -> Unit,
@@ -165,12 +171,13 @@ fun LibraryScreenContent(
     val removeDialog = remember { DialogState() }
     val deleteDialog = remember { DialogState() }
     val categoryDialog = remember { DialogState() }
+    var sharedCategories by remember { mutableStateOf<ImmutableList<Category>>(persistentListOf()) }
+    val scope = rememberCoroutineScope()
     HideBottomNav(selection.isNotEmpty())
 
     ThinLibraryScreenContent(
         pagerState = pagerState,
         libraryState = libraryState,
-        selectedCategoryIndex = selectedCategoryIndex,
         displayMode = displayMode,
         gridColumns = gridColumns,
         gridSize = gridSize,
@@ -192,7 +199,6 @@ fun LibraryScreenContent(
             selection = currentItems.mapNotNullTo(HashSet()) { manga -> manga.id.takeIf { it !in selection } }
         },
         bottomActions = libraryBottomActions(
-            canChangeCategories = editableCategories.isNotEmpty(),
             markRead = {
                 onSetRead(selection, true)
                 selection = emptySet()
@@ -205,7 +211,17 @@ fun LibraryScreenContent(
                 onDownloadUnread(selection)
                 selection = emptySet()
             },
-            changeCategories = categoryDialog::show,
+            changeCategories = {
+                val picked = selection
+                scope.launch {
+                    sharedCategories = categoriesOf(picked) ?: return@launch
+                    if (selection == picked) categoryDialog.show()
+                }
+            },
+            migrate = {
+                onMigrate(selection)
+                selection = emptySet()
+            },
             deleteDownloads = deleteDialog::show,
             remove = removeDialog::show,
         ),
@@ -237,7 +253,7 @@ fun LibraryScreenContent(
         },
         dismissText = stringResource(MR.strings.action_cancel),
     ) {
-        DialogMessage(stringResource(MR.strings.remove_from_library_confirm, selection.size))
+        DialogMessage(stringResource(MR.plurals.remove_from_library_confirm, selection.size, selection.size))
     }
     AppDialog(
         state = deleteDialog,
@@ -248,30 +264,30 @@ fun LibraryScreenContent(
         },
         dismissText = stringResource(MR.strings.action_cancel),
     ) {
-        DialogMessage(stringResource(MR.strings.library_delete_downloads_confirm, selection.size))
+        DialogMessage(stringResource(MR.plurals.library_delete_downloads_confirm, selection.size, selection.size))
     }
-    CategorySelectDialog(categoryDialog, editableCategories, persistentListOf()) { picked, _ ->
-        onSetCategories(selection, picked)
+    CategorySelectDialog(categoryDialog, editableCategories, sharedCategories, onCreateCategory) { picked, old ->
+        onSetCategories(selection, picked, old)
         selection = emptySet()
     }
 }
 
 @Composable
 private fun libraryBottomActions(
-    canChangeCategories: Boolean,
     markRead: () -> Unit,
     markUnread: () -> Unit,
     downloadUnread: () -> Unit,
     changeCategories: () -> Unit,
+    migrate: () -> Unit,
     deleteDownloads: () -> Unit,
     remove: () -> Unit,
 ): ImmutableList<BottomActionItem> =
-    listOfNotNull(
+    listOf(
         BottomActionItem(stringResource(MR.strings.action_mark_as_read), Icons.Rounded.DoneAll, markRead),
         BottomActionItem(stringResource(MR.strings.action_mark_as_unread), Icons.Rounded.RemoveDone, markUnread),
         BottomActionItem(stringResource(MR.strings.action_download_unread), Icons.Rounded.Download, downloadUnread),
-        BottomActionItem(stringResource(MR.strings.edit_categories), Icons.AutoMirrored.Outlined.Label, changeCategories)
-            .takeIf { canChangeCategories },
+        BottomActionItem(stringResource(MR.strings.edit_categories), Icons.AutoMirrored.Outlined.Label, changeCategories),
+        BottomActionItem(stringResource(MR.strings.action_migrate), Icons.Rounded.SwapHoriz, migrate),
         BottomActionItem(stringResource(MR.strings.action_delete_downloads), Icons.Rounded.DeleteSweep, deleteDownloads),
         BottomActionItem(stringResource(MR.strings.action_remove_favorite), Icons.Rounded.Delete, remove),
     ).toImmutableList()
@@ -281,7 +297,6 @@ private fun libraryBottomActions(
 fun ThinLibraryScreenContent(
     pagerState: PagerState,
     libraryState: LibraryState,
-    selectedCategoryIndex: Int,
     displayMode: DisplayMode,
     gridColumns: Int,
     gridSize: Int,

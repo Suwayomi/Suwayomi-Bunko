@@ -11,18 +11,22 @@ import dev.bunko.core.lang.throwIfCancellation
 import dev.bunko.domain.ServerListeners
 import dev.bunko.domain.category.service.CategoryRepository
 import dev.bunko.domain.chapter.model.Chapter
+import dev.bunko.domain.chapter.model.ChapterListOptions
 import dev.bunko.domain.chapter.service.ChapterRepository
 import dev.bunko.domain.library.service.LibraryRepository
 import dev.bunko.domain.manga.model.Manga
+import dev.bunko.domain.manga.model.MangaMeta
 import dev.bunko.domain.manga.service.MangaRepository
 import dev.bunko.domain.track.service.TrackRepository
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.Json
 import me.tatarka.inject.annotations.Inject
 
 data class MigrationOptions(
     val chapters: Boolean = true,
     val categories: Boolean = true,
     val tracking: Boolean = true,
+    val entrySettings: Boolean = true,
     val deleteDownloads: Boolean = false,
 )
 
@@ -82,6 +86,8 @@ class MigrateManga(
             }
         }
 
+        if (options.entrySettings) copyEntrySettings(from.meta, to.id)
+
         if (!replace) return
         oldRecords.forEach { record ->
             runCatching { trackRepository.unbind(record.id, deleteRemote = false) }
@@ -96,6 +102,17 @@ class MigrateManga(
         }
         if (from.inLibrary) libraryRepository.removeMangaFromLibrary(listOf(from.id)).first()
         oldCategories.filter { it.id != 0L }.forEach { serverListeners.updateCategoryManga(it.id) }
+    }
+
+    private suspend fun copyEntrySettings(
+        meta: MangaMeta,
+        mangaId: Long,
+    ) {
+        listOfNotNull(
+            meta.bunkoReaderMode.takeIf { it.isNotEmpty() }?.let { MangaMeta.READER_MODE_KEY to it },
+            meta.chapterOptions?.let { ChapterListOptions.META_KEY to Json.encodeToString(ChapterListOptions.serializer(), it.asDefault()) },
+            meta.orientation?.let { MangaMeta.ORIENTATION_KEY to it },
+        ).forEach { (key, value) -> mangaRepository.updateMangaMeta(mangaId, key, value).first() }
     }
 
     private suspend fun copyChapters(

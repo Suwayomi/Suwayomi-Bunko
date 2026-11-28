@@ -9,6 +9,7 @@ package dev.bunko.domain.server
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.os.Build
 import com.diamondedge.logging.logging
 import dev.bunko.core.di.AppScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +32,7 @@ class ServerReachability {
     }
 
     fun attach(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
         val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
         runCatching {
             connectivity.registerDefaultNetworkCallback(

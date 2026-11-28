@@ -189,10 +189,7 @@ private fun OfflineMangaRow(
                 style = MaterialTheme.typography.bodyLarge,
             )
             Text(
-                stringResource(
-                    if (manga.chapters.size == 1) MR.strings.manga_num_chapters_one else MR.strings.manga_num_chapters,
-                    manga.chapters.size,
-                ),
+                stringResource(MR.plurals.manga_num_chapters, manga.chapters.size, manga.chapters.size),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )

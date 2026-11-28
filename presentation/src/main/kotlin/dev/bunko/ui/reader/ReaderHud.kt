@@ -50,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,7 +65,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.bunko.domain.manga.model.MangaMeta
 import dev.bunko.domain.reader.model.Direction
 import dev.bunko.domain.reader.model.ImageScale
@@ -73,6 +73,7 @@ import dev.bunko.ui.base.dialog.DialogState
 import dev.bunko.ui.reader.model.ReaderChapter
 import dev.bunko.ui.reader.model.ReaderItem
 import dev.bunko.ui.reader.model.ReaderPage
+import dev.bunko.ui.reader.model.ReaderPageSeparator
 import dev.bunko.uicore.resources.stringResource
 import kotlinx.collections.immutable.ImmutableList
 import kotlin.math.roundToInt
@@ -170,10 +171,11 @@ fun ReaderBottomBar(
         val chapterPages = remember(pages, chapter) {
             pages.filter { it is ReaderPage && it.chapter.chapter.id == chapter.chapter.id }
         }
-        val currentIndex = (currentPage as? ReaderPage)
-            ?.takeIf { it.chapter.chapter.id == chapter.chapter.id }
-            ?.index2
-            ?: 0
+        val currentIndex = when (currentPage) {
+            is ReaderPage -> currentPage.index2.takeIf { currentPage.chapter.chapter.id == chapter.chapter.id }
+            is ReaderPageSeparator -> chapterPages.lastIndex.takeIf { currentPage.previousChapter?.chapter?.id == chapter.chapter.id }
+            else -> null
+        } ?: 0
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChapterNavigator(
@@ -257,7 +259,7 @@ private fun PageSlider(
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0F) }
-    var lastSent by remember { mutableStateOf(-1) }
+    var lastSent by remember { mutableIntStateOf(-1) }
     val haptic = LocalHapticFeedback.current
     val last = (count - 1).toFloat()
     val value = (if (dragging) dragValue else currentIndex.toFloat()).coerceIn(0F, last)

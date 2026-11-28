@@ -27,17 +27,13 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,6 +42,8 @@ import dev.bunko.domain.manga.model.Manga
 import dev.bunko.ui.library.components.libraryCoverFrame
 import dev.bunko.ui.library.components.libraryMangaClickable
 import dev.bunko.ui.library.components.LibraryCoverShape
+import dev.bunko.ui.library.components.coverTitleScrim
+import dev.bunko.ui.library.components.coverTitleStyle
 import dev.bunko.ui.main.components.bottomNav
 import dev.bunko.uicore.components.VerticalScrollbar
 import dev.bunko.uicore.components.mangaAspectRatio
@@ -138,12 +136,7 @@ private fun SourceMangaCompactGridItem(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.67f),
-                        ),
-                    )
+                    .background(coverTitleScrim())
                     .fillMaxHeight(0.33f)
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter),
@@ -153,13 +146,7 @@ private fun SourceMangaCompactGridItem(
                     .align(Alignment.BottomStart)
                     .padding(8.dp),
                 text = manga.title,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    color = Color.White,
-                    shadow = Shadow(
-                        color = Color.Black,
-                        blurRadius = 4f,
-                    ),
-                ),
+                style = coverTitleStyle(),
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
                 maxLines = 2,

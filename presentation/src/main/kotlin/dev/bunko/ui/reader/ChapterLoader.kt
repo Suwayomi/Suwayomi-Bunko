@@ -32,32 +32,24 @@ class ChapterLoader(
     private val getChapterPages: GetChapterPages,
 ) {
     fun loadChapter(chapter: ReaderChapter): StateFlow<PagesState> {
-        if (chapterIsReady(chapter)) {
-            return (chapter.state as ReaderChapter.State.Loaded).pages
-        } else {
-            chapter.state = ReaderChapter.State.Loading
-            log.debug { "Loading pages for ${chapter.chapter.name}" }
+        val loaded = chapter.state as? ReaderChapter.State.Loaded
+        if (loaded != null && chapter.pageLoader != null) return loaded.pages
 
-            val loader = ServerPageLoader(chapter, readerPreferences, http, chapterCache, offlineStore, bitmapDecoderFactory, getChapterPages)
-
-            val pages = loader.getPages()
-
-            pages
-                .dropWhile { it is PagesState.Loading }
-                .take(1)
-                .filterIsInstance<PagesState.Empty>()
-                .onEach {
-                    chapter.state = ReaderChapter.State.Error(Exception("No pages found"))
-                }
-                .launchIn(chapter.scope)
-
-            chapter.pageLoader = loader
-            chapter.state = ReaderChapter.State.Loaded(pages)
-            return pages
-        }
+        chapter.state = ReaderChapter.State.Loading
+        log.debug { "Loading pages for ${chapter.chapter.name}" }
+        chapter.pageLoader?.recycle()
+        val loader = ServerPageLoader(chapter, readerPreferences, http, chapterCache, offlineStore, bitmapDecoderFactory, getChapterPages)
+        val pages = loader.getPages()
+        pages
+            .dropWhile { it is PagesState.Loading }
+            .take(1)
+            .filterIsInstance<PagesState.Empty>()
+            .onEach { chapter.state = ReaderChapter.State.Error(Exception("No pages found")) }
+            .launchIn(chapter.scope)
+        chapter.pageLoader = loader
+        chapter.state = ReaderChapter.State.Loaded(pages)
+        return pages
     }
-
-    private fun chapterIsReady(chapter: ReaderChapter): Boolean = chapter.state is ReaderChapter.State.Loaded && chapter.pageLoader != null
 
     private companion object {
         private val log = logging()

@@ -16,7 +16,6 @@ import dev.bunko.data.graphql.type.SourcePreferenceChangeInput
 import dev.bunko.data.graphql.type.TriState
 import dev.bunko.data.manga.MangaRepositoryImpl.Companion.toManga
 import dev.bunko.data.util.toOptional
-import dev.bunko.domain.server.Http
 import dev.bunko.domain.source.model.MangaPage
 import dev.bunko.domain.source.model.Source
 import dev.bunko.domain.source.model.sourcefilters.SourceFilter
@@ -34,7 +33,6 @@ import kotlinx.coroutines.flow.map
 
 class SourceRepositoryImpl(
     private val apolloAppClient: ApolloAppClient,
-    private val http: Http,
 ) : SourceRepository {
     val apolloClient: ApolloClient
         get() = apolloAppClient.value
@@ -96,170 +94,54 @@ class SourceRepositoryImpl(
             GetSourceFiltersQuery(sourceId),
         )
             .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                data.source.filters.mapIndexed { index, filter ->
-                    when (filter.__typename) {
-                        "CheckBoxFilter" -> {
-                            val filter = filter.onCheckBoxFilter!!
-                            SourceFilter.Checkbox(
-                                index,
-                                filter.name,
-                                filter.checkBoxFilterDefault,
-                            )
-                        }
-
-                        "HeaderFilter" -> {
-                            val filter = filter.onHeaderFilter!!
-                            SourceFilter.Header(
-                                index,
-                                filter.name,
-                            )
-                        }
-
-                        "SelectFilter" -> {
-                            val filter = filter.onSelectFilter!!
-                            SourceFilter.Select(
-                                index,
-                                filter.name,
-                                filter.values,
-                                filter.selectFilterDefault,
-                            )
-                        }
-
-                        "TriStateFilter" -> {
-                            val filter = filter.onTriStateFilter!!
-                            SourceFilter.TriState(
-                                index,
-                                filter.name,
-                                when (filter.triStateFilterDefault) {
-                                    TriState.IGNORE -> TriStateValue.IGNORE
-                                    TriState.INCLUDE -> TriStateValue.INCLUDE
-                                    TriState.EXCLUDE -> TriStateValue.EXCLUDE
-                                    TriState.UNKNOWN__ -> TriStateValue.IGNORE
-                                },
-                            )
-                        }
-
-                        "TextFilter" -> {
-                            val filter = filter.onTextFilter!!
-                            SourceFilter.Text(
-                                index,
-                                filter.name,
-                                filter.textFilterDefault,
-                            )
-                        }
-
-                        "SortFilter" -> {
-                            val filter = filter.onSortFilter!!
-                            SourceFilter.Sort(
-                                index,
-                                filter.name,
-                                filter.values,
-                                filter.sortFilterDefault?.let {
-                                    SourceFilter.Sort.SelectionChange(it.ascending, it.index)
-                                },
-                            )
-                        }
-
-                        "SeparatorFilter" -> {
-                            val filter = filter.onSeparatorFilter!!
-                            SourceFilter.Separator(
-                                index,
-                                filter.name,
-                            )
-                        }
-
-                        "GroupFilter" -> {
-                            SourceFilter.Group(
-                                index,
-                                filter.onGroupFilter!!.name,
-                                filter.onGroupFilter.filters.mapIndexed { index, filter ->
-                                    when (filter.__typename) {
-                                        "CheckBoxFilter" -> {
-                                            val filter = filter.onCheckBoxFilter!!
-                                            SourceFilter.Checkbox(
-                                                index,
-                                                filter.name,
-                                                filter.checkBoxFilterDefault,
-                                            )
-                                        }
-
-                                        "HeaderFilter" -> {
-                                            val filter = filter.onHeaderFilter!!
-                                            SourceFilter.Header(
-                                                index,
-                                                filter.name,
-                                            )
-                                        }
-
-                                        "SelectFilter" -> {
-                                            val filter = filter.onSelectFilter!!
-                                            SourceFilter.Select(
-                                                index,
-                                                filter.name,
-                                                filter.values,
-                                                filter.selectFilterDefault,
-                                            )
-                                        }
-
-                                        "TriStateFilter" -> {
-                                            val filter = filter.onTriStateFilter!!
-                                            SourceFilter.TriState(
-                                                index,
-                                                filter.name,
-                                                when (filter.triStateFilterDefault) {
-                                                    TriState.IGNORE -> TriStateValue.IGNORE
-                                                    TriState.INCLUDE -> TriStateValue.INCLUDE
-                                                    TriState.EXCLUDE -> TriStateValue.EXCLUDE
-                                                    TriState.UNKNOWN__ -> TriStateValue.IGNORE
-                                                },
-                                            )
-                                        }
-
-                                        "TextFilter" -> {
-                                            val filter = filter.onTextFilter!!
-                                            SourceFilter.Text(
-                                                index,
-                                                filter.name,
-                                                filter.textFilterDefault,
-                                            )
-                                        }
-
-                                        "SortFilter" -> {
-                                            val filter = filter.onSortFilter!!
-                                            SourceFilter.Sort(
-                                                index,
-                                                filter.name,
-                                                filter.values,
-                                                filter.sortFilterDefault?.let {
-                                                    SourceFilter.Sort.SelectionChange(it.ascending, it.index)
-                                                },
-                                            )
-                                        }
-
-                                        "SeparatorFilter" -> {
-                                            val filter = filter.onSeparatorFilter!!
-                                            SourceFilter.Separator(
-                                                index,
-                                                filter.name,
-                                            )
-                                        }
-
-                                        else -> {
-                                            SourceFilter.Header(index, "")
-                                        }
-                                    }
-                                },
-                            )
-                        }
-
-                        else -> {
-                            SourceFilter.Header(index, "")
-                        }
-                    }
-                }
+            .map { response ->
+                response.dataAssertNoErrors.source.filters.mapIndexed { index, filter -> filter.toSourceFilter(index) }
             }
+
+    private fun GetSourceFiltersQuery.Filter.toSourceFilter(index: Int): SourceFilter =
+        onCheckBoxFilter?.let { SourceFilter.Checkbox(index, it.name, it.checkBoxFilterDefault) }
+            ?: onHeaderFilter?.let { SourceFilter.Header(index, it.name) }
+            ?: onSelectFilter?.let { SourceFilter.Select(index, it.name, it.values, it.selectFilterDefault) }
+            ?: onTriStateFilter?.let { SourceFilter.TriState(index, it.name, it.triStateFilterDefault.toTriStateValue()) }
+            ?: onTextFilter?.let { SourceFilter.Text(index, it.name, it.textFilterDefault) }
+            ?: onSortFilter?.let { sort ->
+                SourceFilter.Sort(
+                    index,
+                    sort.name,
+                    sort.values,
+                    sort.sortFilterDefault?.let { SourceFilter.Sort.SelectionChange(it.ascending, it.index) },
+                )
+            }
+            ?: onSeparatorFilter?.let { SourceFilter.Separator(index, it.name) }
+            ?: onGroupFilter?.let { group ->
+                SourceFilter.Group(index, group.name, group.filters.mapIndexed { childIndex, child -> child.toSourceFilter(childIndex) })
+            }
+            ?: SourceFilter.Header(index, "")
+
+    private fun GetSourceFiltersQuery.Filter1.toSourceFilter(index: Int): SourceFilter =
+        onCheckBoxFilter?.let { SourceFilter.Checkbox(index, it.name, it.checkBoxFilterDefault) }
+            ?: onHeaderFilter?.let { SourceFilter.Header(index, it.name) }
+            ?: onSelectFilter?.let { SourceFilter.Select(index, it.name, it.values, it.selectFilterDefault) }
+            ?: onTriStateFilter?.let { SourceFilter.TriState(index, it.name, it.triStateFilterDefault.toTriStateValue()) }
+            ?: onTextFilter?.let { SourceFilter.Text(index, it.name, it.textFilterDefault) }
+            ?: onSortFilter?.let { sort ->
+                SourceFilter.Sort(
+                    index,
+                    sort.name,
+                    sort.values,
+                    sort.sortFilterDefault?.let { SourceFilter.Sort.SelectionChange(it.ascending, it.index) },
+                )
+            }
+            ?: onSeparatorFilter?.let { SourceFilter.Separator(index, it.name) }
+            ?: SourceFilter.Header(index, "")
+
+    private fun TriState.toTriStateValue(): TriStateValue =
+        when (this) {
+            TriState.IGNORE -> TriStateValue.IGNORE
+            TriState.INCLUDE -> TriStateValue.INCLUDE
+            TriState.EXCLUDE -> TriStateValue.EXCLUDE
+            TriState.UNKNOWN__ -> TriStateValue.IGNORE
+        }
 
     fun SourceFilter.toFilterChange(): List<FilterChangeInput>? {
         return when (this) {
@@ -356,7 +238,6 @@ class SourceRepositoryImpl(
             .map {
                 val data = it.dataAssertNoErrors
                 data.source.preferences.mapIndexedNotNull { index, preference ->
-                    println("Test " + preference.__typename + " $index")
                     when (preference.__typename) {
                         "CheckBoxPreference" -> preference.onCheckBoxPreference!!.let {
                             CheckBoxSourcePreference(

@@ -15,7 +15,6 @@ import dev.bunko.data.graphql.UpdateExtensionMutation
 import dev.bunko.data.graphql.fragment.ExtensionFragment
 import dev.bunko.domain.extension.model.Extension
 import dev.bunko.domain.extension.service.ExtensionRepository
-import dev.bunko.domain.server.Http
 import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.DefaultUpload
 import kotlinx.coroutines.flow.Flow
@@ -24,7 +23,6 @@ import okio.Source
 
 class ExtensionRepositoryImpl(
     private val apolloAppClient: ApolloAppClient,
-    private val http: Http,
 ) : ExtensionRepository {
     val apolloClient: ApolloClient
         get() = apolloAppClient.value
@@ -45,9 +43,7 @@ class ExtensionRepositoryImpl(
         apolloClient.mutation(
             InstallExternalExtensionMutation(
                 DefaultUpload.Builder()
-                    .content {
-                        it.writeAll(source)
-                    }
+                    .content { sink -> source.use(sink::writeAll) }
                     .fileName(fileName)
                     .contentType("application/octet-stream")
                     .build(),

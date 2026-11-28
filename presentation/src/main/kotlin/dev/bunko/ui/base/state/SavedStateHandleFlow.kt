@@ -25,6 +25,7 @@ class SavedStateHandleDelegate<T>(
 ) : ReadOnlyProperty<ViewModel, SavedStateHandleStateFlow<T>> {
     private val synchronizedObject = SynchronizedObject()
 
+    @Volatile
     private var item: SavedStateHandleStateFlow<T>? = null
 
     override fun getValue(
@@ -32,12 +33,7 @@ class SavedStateHandleDelegate<T>(
         property: KProperty<*>,
     ): SavedStateHandleStateFlow<T> =
         item ?: synchronized(synchronizedObject) {
-            if (item == null) {
-                savedStateHandle.getSavedStateFlow(property.name, initialValue)
-                    .also { item = it }
-            } else {
-                item!!
-            }
+            item ?: savedStateHandle.getSavedStateFlow(property.name, initialValue).also { item = it }
         }
 }
 

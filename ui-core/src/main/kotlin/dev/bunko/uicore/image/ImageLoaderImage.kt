@@ -31,7 +31,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.DefaultAlpha
 import androidx.compose.ui.graphics.FilterQuality
@@ -109,13 +108,13 @@ fun ImageLoaderImage(
         }
         Box(
             modifier = errorModifier then Modifier.fillMaxSize()
-                .background(Color(0x1F888888)),
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 Icons.Rounded.BrokenImage,
                 contentDescription = null,
-                tint = Color(0x1F888888),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(24.dp),
             )
         }

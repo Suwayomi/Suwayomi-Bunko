@@ -20,7 +20,7 @@ class GetSettings(
         asFlow()
             .catch {
                 onError(it)
-                log.warn(it) { "Failed to check for server updates" }
+                log.warn(it) { "Failed to get server settings" }
             }
             .singleOrNull()
 

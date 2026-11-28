@@ -16,7 +16,6 @@ import dev.bunko.domain.source.interactor.GetMangaPage
 import dev.bunko.domain.source.interactor.GetPopularManga
 import dev.bunko.domain.source.interactor.GetSearchManga
 import dev.bunko.domain.source.interactor.SourcePager
-import dev.bunko.domain.source.model.MangaPage
 import dev.bunko.domain.source.model.Source
 import dev.bunko.domain.source.model.sourcefilters.SourceFilter
 import dev.bunko.domain.source.service.CatalogPreferences
@@ -24,7 +23,6 @@ import androidx.lifecycle.SavedStateHandle
 import dev.bunko.ui.base.state.getStateFlow
 import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
-import com.diamondedge.logging.logging
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.cancel
@@ -129,40 +127,24 @@ class SourceScreenViewModel(
     }
 
     private fun getPager(): SourcePager {
-        val fetcher: suspend (page: Int) -> MangaPage? = when {
-            query.value != null || usingFilters.value -> {
-                { page ->
-                    getSearchManga.await(
-                        sourceId = source.id,
-                        page = page,
-                        searchTerm = query.value,
-                        filters = filters.value,
-                        onError = { toast(it.userMessage.toPlatformString()) },
-                    )
-                }
+        val searchTerm = query.value
+        val searchFilters = filters.value
+        val onError: suspend (Throwable) -> Unit = { toast(it.userMessage.toPlatformString()) }
+        val fetcher = when {
+            searchTerm != null || usingFilters.value -> GetMangaPage { page ->
+                getSearchManga.await(
+                    sourceId = source.id,
+                    page = page,
+                    searchTerm = searchTerm,
+                    filters = searchFilters,
+                    onError = onError,
+                )
             }
 
-            isLatest.value -> {
-                { page ->
-                    getLatestManga.await(
-                        source,
-                        page,
-                        onError = { toast(it.userMessage.toPlatformString()) },
-                    )
-                }
-            }
+            isLatest.value -> GetMangaPage { page -> getLatestManga.await(source, page, onError) }
 
-            else -> {
-                { page ->
-                    getPopularManga.await(
-                        source.id,
-                        page,
-                        onError = { toast(it.userMessage.toPlatformString()) },
-                    )
-                }
-            }
+            else -> GetMangaPage { page -> getPopularManga.await(source.id, page, onError) }
         }
-
         return getSourcePager(fetcher)
     }
 
@@ -195,6 +177,8 @@ class SourceScreenViewModel(
 
     val categories = libraryActions.categories(scope) { toast(it.userMessage.toPlatformString()) }
 
+    suspend fun findDuplicates(manga: Manga) = libraryActions.duplicates(manga)
+
     fun addToLibrary(
         manga: Manga,
         categories: List<Category>,
@@ -205,6 +189,8 @@ class SourceScreenViewModel(
     fun removeFromLibrary(manga: Manga) {
         scope.launch { libraryActions.remove(manga) { toast(it.userMessage.toPlatformString()) } }
     }
+
+    suspend fun createCategory(name: String) = libraryActions.createCategory(name) { toast(it.userMessage.toPlatformString()) }
 
     fun selectDisplayMode(displayMode: DisplayMode) {
         catalogPreferences.displayMode().set(displayMode)
@@ -219,9 +205,5 @@ class SourceScreenViewModel(
     override fun onDispose() {
         super.onDispose()
         pager.value.cancel()
-    }
-
-    private companion object {
-        private val log = logging()
     }
 }

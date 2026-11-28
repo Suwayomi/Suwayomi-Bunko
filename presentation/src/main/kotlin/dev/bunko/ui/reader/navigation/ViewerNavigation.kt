@@ -56,7 +56,7 @@ abstract class ViewerNavigation {
         }
     }
 
-    abstract var regions: List<Region>
+    abstract val regions: List<Region>
 
     var invertMode: TappingInvertMode = TappingInvertMode.NONE
 

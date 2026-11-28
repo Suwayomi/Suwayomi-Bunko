@@ -32,18 +32,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.bunko.domain.category.interactor.GetCategories
+import dev.bunko.domain.category.model.Category
+import dev.bunko.domain.download.service.DownloadPreferences
 import dev.bunko.domain.library.model.DisplayMode
 import dev.bunko.domain.library.service.LibraryPreferences
 import dev.bunko.i18n.MR
 import dev.bunko.ui.base.navigation.Toolbar
 import dev.bunko.ui.base.prefs.ChoicePreference
+import dev.bunko.ui.base.prefs.MultiSelectDialog
 import dev.bunko.ui.base.prefs.PreferenceRow
 import dev.bunko.ui.base.prefs.SwitchPreference
 import dev.bunko.ui.categories.CategoriesScreen
@@ -60,7 +63,10 @@ import dev.bunko.uicore.vm.ViewModel
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.screen.ScreenKey
 import cafe.adriel.voyager.core.screen.uniqueScreenKey
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
@@ -97,6 +103,11 @@ class SettingsLibraryScreen : Screen {
             showContinueReading = vm.showContinueReading,
             categoriesSize = vm.categories.collectAsState().value,
             openCategoriesScreen = { navigator.push(CategoriesScreen()) },
+            deleteAfterReading = vm.deleteAfterReading,
+            deleteAfterMarkedRead = vm.deleteAfterMarkedRead,
+            deleteBookmarked = vm.deleteBookmarked,
+            deleteExcludedCategories = vm.deleteExcludedCategories,
+            allCategories = vm.allCategories.collectAsState().value,
         )
     }
 }
@@ -104,6 +115,7 @@ class SettingsLibraryScreen : Screen {
 @Inject
 class SettingsLibraryViewModel(
     libraryPreferences: LibraryPreferences,
+    downloadPreferences: DownloadPreferences,
     getCategories: GetCategories,
     contextWrapper: ContextWrapper,
 ) : ViewModel(contextWrapper) {
@@ -118,11 +130,18 @@ class SettingsLibraryViewModel(
     val gridSize = libraryPreferences.gridSize().asStateFlow()
 
     val showAllCategory = libraryPreferences.showAllCategory().asStateFlow()
-    val categories = getCategories.asFlow(true)
-        .map { it.size }
+    val allCategories = getCategories.asFlow()
+        .map { it.toImmutableList() }
         .catch { toast(it.userMessage.toPlatformString()) }
+        .stateIn(scope, SharingStarted.Eagerly, persistentListOf())
+    val categories = allCategories
+        .map { list -> list.count { !it.name.equals("default", true) } }
         .stateIn(scope, SharingStarted.Eagerly, 0)
 
+    val deleteAfterReading = downloadPreferences.deleteAfterReading().asStateFlow()
+    val deleteAfterMarkedRead = downloadPreferences.deleteAfterMarkedRead().asStateFlow()
+    val deleteBookmarked = downloadPreferences.deleteBookmarked().asStateFlow()
+    val deleteExcludedCategories = downloadPreferences.deleteExcludedCategories().asStateFlow()
 
     @Composable
     fun getDisplayModeChoices() =
@@ -146,6 +165,11 @@ fun SettingsLibraryScreenContent(
     showAllCategory: PreferenceMutableStateFlow<Boolean>,
     categoriesSize: Int,
     openCategoriesScreen: () -> Unit,
+    deleteAfterReading: PreferenceMutableStateFlow<Int>,
+    deleteAfterMarkedRead: PreferenceMutableStateFlow<Boolean>,
+    deleteBookmarked: PreferenceMutableStateFlow<Boolean>,
+    deleteExcludedCategories: PreferenceMutableStateFlow<Set<String>>,
+    allCategories: ImmutableList<Category>,
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -160,6 +184,9 @@ fun SettingsLibraryScreenContent(
     ) {
         Box(Modifier.padding(it)) {
             val state = rememberLazyListState()
+            val deleteAfterReadingSlot by deleteAfterReading.collectAsState()
+            val deleteOnMarkedRead by deleteAfterMarkedRead.collectAsState()
+            val autoDeleteEnabled = deleteAfterReadingSlot > 0 || deleteOnMarkedRead
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = state,
@@ -216,7 +243,7 @@ fun SettingsLibraryScreenContent(
                     PreferenceSectionHeader(stringResource(MR.strings.other))
                 }
                 item {
-                    SwitchPreference(showContinueReading,stringResource(MR.strings.display_continue_reading))
+                    SwitchPreference(showContinueReading, stringResource(MR.strings.display_continue_reading))
                 }
                 item {
                     PreferenceSectionHeader(stringResource(MR.strings.settings_section_organization))
@@ -226,6 +253,43 @@ fun SettingsLibraryScreenContent(
                         stringResource(MR.strings.location_categories),
                         onClick = { openCategoriesScreen() },
                         subtitle = categoriesSize.toString(),
+                    )
+                }
+                item {
+                    PreferenceSectionHeader(stringResource(MR.strings.settings_section_downloads))
+                }
+                item {
+                    val choices = deleteAfterReadingChoices()
+                    ChoicePreference(
+                        preference = deleteAfterReading,
+                        choices = choices,
+                        title = stringResource(MR.strings.delete_after_reading),
+                        subtitle = stringResource(
+                            MR.strings.delete_after_reading_sub,
+                            choices[deleteAfterReadingSlot] ?: choices.getValue(0),
+                        ),
+                    )
+                }
+                item {
+                    SwitchPreference(
+                        preference = deleteAfterMarkedRead,
+                        title = stringResource(MR.strings.delete_after_marked_read),
+                        subtitle = stringResource(MR.strings.delete_after_marked_read_sub),
+                    )
+                }
+                item {
+                    SwitchPreference(
+                        preference = deleteBookmarked,
+                        title = stringResource(MR.strings.delete_bookmarked),
+                        subtitle = stringResource(MR.strings.delete_bookmarked_sub),
+                        enabled = autoDeleteEnabled,
+                    )
+                }
+                item {
+                    ExcludedCategoriesPreference(
+                        preference = deleteExcludedCategories,
+                        categories = allCategories,
+                        enabled = autoDeleteEnabled,
                     )
                 }
             }
@@ -288,8 +352,8 @@ private fun GridPrefDialog(
     onSelected: (columns: Int, size: Int) -> Unit,
     title: String,
 ) {
-    var columns by remember(initialColumns) { mutableStateOf(initialColumns.toFloat()) }
-    var size by remember(initialSize) { mutableStateOf(initialSize.toFloat()) }
+    var columns by remember(initialColumns) { mutableFloatStateOf(initialColumns.toFloat()) }
+    var size by remember(initialSize) { mutableFloatStateOf(initialSize.toFloat()) }
     AppDialog(
         state = state,
         title = title,
@@ -328,6 +392,49 @@ private fun GridPrefDialog(
             }
         }
     }
+}
+
+@Composable
+private fun deleteAfterReadingChoices(): ImmutableMap<Int, String> {
+    val disabled = stringResource(MR.strings.disabled)
+    val slots = listOf(
+        stringResource(MR.strings.delete_after_reading_last),
+        stringResource(MR.strings.delete_after_reading_second),
+        stringResource(MR.strings.delete_after_reading_third),
+        stringResource(MR.strings.delete_after_reading_fourth),
+        stringResource(MR.strings.delete_after_reading_fifth),
+    ).take(DownloadPreferences.DELETE_SLOTS)
+    return remember(disabled, slots) {
+        (listOf(0 to disabled) + slots.mapIndexed { index, label -> index + 1 to label }).toMap().toImmutableMap()
+    }
+}
+
+@Composable
+private fun ExcludedCategoriesPreference(
+    preference: PreferenceMutableStateFlow<Set<String>>,
+    categories: ImmutableList<Category>,
+    enabled: Boolean,
+) {
+    val excluded by preference.collectAsState()
+    val dialogState = rememberDialogState()
+    val names = remember(excluded, categories) {
+        categories.filter { it.id.toString() in excluded }.joinToString { it.name }
+    }
+    PreferenceRow(
+        title = stringResource(MR.strings.delete_excluded_categories),
+        subtitle = names.ifEmpty { stringResource(MR.strings.delete_excluded_categories_sub) },
+        onClick = dialogState::show,
+        enabled = enabled && categories.isNotEmpty(),
+    )
+    MultiSelectDialog(
+        state = dialogState,
+        items = remember(categories) { categories.map { it.id to it.name }.toImmutableList() },
+        selected = remember(excluded, categories) {
+            categories.map { it.id }.filter { it.toString() in excluded }.toImmutableList()
+        },
+        onFinished = { picked -> preference.value = picked.mapTo(HashSet()) { it.toString() } },
+        title = stringResource(MR.strings.delete_excluded_categories),
+    )
 }
 
 internal fun roundedSize(size: Float): Int = (size / 10f).roundToInt() * 10

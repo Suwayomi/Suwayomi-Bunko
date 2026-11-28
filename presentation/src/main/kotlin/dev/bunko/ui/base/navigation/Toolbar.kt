@@ -36,12 +36,16 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bunko.i18n.MR
 import dev.bunko.uicore.components.keyboardHandler
 import dev.bunko.uicore.resources.stringResource
+import dev.bunko.uicore.theme.atTone
+import dev.bunko.uicore.theme.tone
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import kotlinx.collections.immutable.ImmutableList
@@ -84,12 +88,13 @@ fun Toolbar(
             } else {
                 MaterialTheme.colorScheme.surface
             },
+            titleContentColor = if (isActionMode) MaterialTheme.colorScheme.onSurface else toolbarTitleColor(containerColor?.takeIf { it.alpha > 0.5f } ?: MaterialTheme.colorScheme.surface),
         ),
         title = {
             if (searchMode) {
                 SearchField(searchText.orEmpty(), search ?: {}, searchSubmit)
             } else {
-                Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.graphicsLayer { alpha = titleAlpha })
+                Text(name, style = toolbarTitleStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.graphicsLayer { alpha = titleAlpha })
             }
         },
         navigationIcon = {
@@ -125,6 +130,13 @@ fun Toolbar(
         },
     )
 }
+
+@Composable
+fun toolbarTitleStyle(): TextStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
+
+@Composable
+fun toolbarTitleColor(backdrop: Color = MaterialTheme.colorScheme.surface): Color =
+    backdrop.atTone(if (backdrop.tone() < 50) 92.0 else 12.0, 10.0)
 
 @Composable
 private fun SearchField(

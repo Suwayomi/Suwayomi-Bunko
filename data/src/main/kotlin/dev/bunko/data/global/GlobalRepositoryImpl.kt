@@ -11,14 +11,12 @@ import dev.bunko.data.graphql.GetGlobalMetaQuery
 import dev.bunko.data.graphql.SetGlobalMetaMutation
 import dev.bunko.domain.global.model.GlobalMeta
 import dev.bunko.domain.global.service.GlobalRepository
-import dev.bunko.domain.server.Http
 import com.apollographql.apollo.ApolloClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class GlobalRepositoryImpl(
     private val apolloAppClient: ApolloAppClient,
-    private val http: Http,
 ) : GlobalRepository {
     val apolloClient: ApolloClient
         get() = apolloAppClient.value

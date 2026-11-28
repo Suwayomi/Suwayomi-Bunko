@@ -20,7 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -86,7 +86,7 @@ fun MangaListItemTitle(
     textColor: Color = Color.Unspecified,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        var textHeight by remember { mutableStateOf(0) }
+        var textHeight by remember { mutableIntStateOf(0) }
         if (bookmarked) {
             Icon(
                 imageVector = Icons.Filled.Bookmark,

@@ -11,7 +11,7 @@ import dev.bunko.ui.reader.model.Navigation
 
 @Immutable
 class KindlishNavigation : ViewerNavigation() {
-    override var regions: List<Region> = listOf(
+    override val regions: List<Region> = listOf(
         Region(
             rect = Rect(33, 33, 100, 100),
             type = Navigation.NEXT,

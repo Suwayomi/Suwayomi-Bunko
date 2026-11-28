@@ -12,7 +12,6 @@ import dev.bunko.ui.base.dialog.AppDialog
 import dev.bunko.ui.base.dialog.DialogButton
 import dev.bunko.ui.base.dialog.DialogMessage
 import dev.bunko.ui.base.dialog.rememberDialogState
-import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
@@ -53,7 +52,6 @@ import dev.bunko.uicore.vm.ViewModel
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.screen.ScreenKey
 import cafe.adriel.voyager.core.screen.uniqueScreenKey
-import com.diamondedge.logging.logging
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -143,10 +141,6 @@ class SettingsAdvancedViewModel(
         scope.launchIO {
             chapterCache.clear()
         }
-    }
-
-    companion object {
-        private val log = logging()
     }
 }
 

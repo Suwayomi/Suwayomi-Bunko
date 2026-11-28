@@ -57,6 +57,7 @@ data class MangaMeta(
 ) {
     companion object {
         const val DEFAULT_READER_MODE = "default"
+        const val READER_MODE_KEY = "@@bunkoReaderMode"
         const val ORIENTATION_KEY = "@@bunkoOrientation"
     }
 }

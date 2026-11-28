@@ -282,7 +282,7 @@ private fun QueueControls(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(MR.strings.downloads_chapters_queued, queueSize),
+                    text = stringResource(MR.plurals.downloads_chapters_queued, queueSize, queueSize),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 if (!running) {

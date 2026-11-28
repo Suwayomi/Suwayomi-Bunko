@@ -47,7 +47,6 @@ import dev.bunko.domain.settings.service.SettingsRepository
 import dev.bunko.domain.source.service.SourceRepository
 import dev.bunko.domain.track.service.TrackRepository
 import dev.bunko.domain.updates.service.UpdatesRepository
-import dev.bunko.domain.user.interactor.UserRefreshUI
 import dev.bunko.domain.user.service.UserRepository
 import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.annotations.ApolloExperimental
@@ -205,7 +204,6 @@ interface DataComponent {
     fun apolloAppClientNoAuth(
         httpNoAuth: HttpNoAuth,
         serverPreferences: ServerPreferences,
-        userRefreshUI: Lazy<UserRefreshUI>,
     ): ApolloAppClientNoAuth =
         httpNoAuth.asApolloClientState { getApolloClient(it, serverPreferences.serverUrl().get(), null) }
 
@@ -213,10 +211,7 @@ interface DataComponent {
     fun settingsRepository(apolloAppClient: ApolloAppClient): SettingsRepository = SettingsRepositoryImpl(apolloAppClient)
 
     @Provides
-    fun categoryRepository(
-        apolloAppClient: ApolloAppClient,
-        http: Http,
-    ): CategoryRepository = CategoryRepositoryImpl(apolloAppClient, http)
+    fun categoryRepository(apolloAppClient: ApolloAppClient): CategoryRepository = CategoryRepositoryImpl(apolloAppClient)
 
     @Provides
     fun chapterRepository(
@@ -226,55 +221,31 @@ interface DataComponent {
     ): ChapterRepository = ChapterRepositoryImpl(apolloAppClient, http, serverPreferences.serverUrl())
 
     @Provides
-    fun downloadRepository(
-        apolloAppClient: ApolloAppClient,
-        http: Http,
-    ): DownloadRepository = DownloadRepositoryImpl(apolloAppClient, http)
+    fun downloadRepository(apolloAppClient: ApolloAppClient): DownloadRepository = DownloadRepositoryImpl(apolloAppClient)
 
     @Provides
-    fun extensionRepository(
-        apolloAppClient: ApolloAppClient,
-        http: Http,
-    ): ExtensionRepository = ExtensionRepositoryImpl(apolloAppClient, http)
+    fun extensionRepository(apolloAppClient: ApolloAppClient): ExtensionRepository = ExtensionRepositoryImpl(apolloAppClient)
 
     @Provides
-    fun globalRepository(
-        apolloAppClient: ApolloAppClient,
-        http: Http,
-    ): GlobalRepository = GlobalRepositoryImpl(apolloAppClient, http)
+    fun globalRepository(apolloAppClient: ApolloAppClient): GlobalRepository = GlobalRepositoryImpl(apolloAppClient)
 
     @Provides
-    fun libraryRepository(
-        apolloAppClient: ApolloAppClient,
-        http: Http,
-    ): LibraryRepository = LibraryRepositoryImpl(apolloAppClient, http)
+    fun libraryRepository(apolloAppClient: ApolloAppClient): LibraryRepository = LibraryRepositoryImpl(apolloAppClient)
 
     @Provides
-    fun mangaRepository(
-        apolloAppClient: ApolloAppClient,
-        http: Http,
-        httpNoAuth: HttpNoAuth,
-    ): MangaRepository = MangaRepositoryImpl(apolloAppClient, http, httpNoAuth)
+    fun mangaRepository(apolloAppClient: ApolloAppClient): MangaRepository = MangaRepositoryImpl(apolloAppClient)
 
     @Provides
-    fun sourceRepository(
-        apolloAppClient: ApolloAppClient,
-        http: Http,
-    ): SourceRepository = SourceRepositoryImpl(apolloAppClient, http)
+    fun sourceRepository(apolloAppClient: ApolloAppClient): SourceRepository = SourceRepositoryImpl(apolloAppClient)
 
     @Provides
-    fun updatesRepository(
-        apolloAppClient: ApolloAppClient,
-        http: Http,
-    ): UpdatesRepository = UpdatesRepositoryImpl(apolloAppClient, http)
+    fun updatesRepository(apolloAppClient: ApolloAppClient): UpdatesRepository = UpdatesRepositoryImpl(apolloAppClient)
 
     @Provides
     fun userRepository(
-        apolloAppClient: ApolloAppClient,
         apolloAppClientNoAuth: ApolloAppClientNoAuth,
-        http: Http,
         httpNoAuth: HttpNoAuth,
-    ): UserRepository = UserRepositoryImpl(apolloAppClient, apolloAppClientNoAuth, http, httpNoAuth)
+    ): UserRepository = UserRepositoryImpl(apolloAppClientNoAuth, httpNoAuth)
 
     @Provides
     fun trackRepository(apolloAppClient: ApolloAppClient): TrackRepository = TrackRepositoryImpl(apolloAppClient)

@@ -116,6 +116,8 @@ class GlobalSearchViewModel(
         }
     }
 
+    suspend fun findDuplicates(manga: Manga) = libraryActions.duplicates(manga)
+
     fun addToLibrary(
         manga: Manga,
         categories: List<Category>,
@@ -126,6 +128,8 @@ class GlobalSearchViewModel(
     fun removeFromLibrary(manga: Manga) {
         scope.launch { libraryActions.remove(manga) { toast(it.userMessage.toPlatformString()) } }
     }
+
+    suspend fun createCategory(name: String) = libraryActions.createCategory(name) { toast(it.userMessage.toPlatformString()) }
 
     private fun getSources() {
         getSourceList.asFlow()
@@ -186,7 +190,7 @@ class GlobalSearchViewModel(
                 }
             }
             .catch {
-                log.warn(it) { "Error getting sources" }
+                log.warn(it) { "Error running global search" }
             }
             .flowOn(Dispatchers.IO)
             .launchIn(scope)

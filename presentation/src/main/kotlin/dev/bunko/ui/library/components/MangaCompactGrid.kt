@@ -33,7 +33,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bunko.domain.manga.model.Manga
@@ -127,12 +129,7 @@ private fun LibraryMangaCompactGridItem(
         )
         Box(
             modifier = Modifier
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        1f to Color(0xAA000000),
-                    ),
-                )
+                .background(coverTitleScrim())
                 .fillMaxHeight(0.33f)
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter),
@@ -142,13 +139,7 @@ private fun LibraryMangaCompactGridItem(
                 .align(Alignment.BottomStart)
                 .padding(8.dp),
             text = manga.title,
-            style = MaterialTheme.typography.labelMedium.copy(
-                color = Color.White,
-                shadow = Shadow(
-                    color = Color.Black,
-                    blurRadius = 4f,
-                ),
-            ),
+            style = coverTitleStyle(),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -161,4 +152,16 @@ private fun LibraryMangaCompactGridItem(
             showLocal = showLocal,
         )
     }
+}
+
+@Composable
+internal fun coverTitleScrim(): Brush = Brush.verticalGradient(0f to Color.Transparent, 1f to MaterialTheme.colorScheme.scrim.copy(alpha = 0.67f))
+
+@Composable
+internal fun coverTitleStyle(): TextStyle {
+    val colors = MaterialTheme.colorScheme
+    return MaterialTheme.typography.labelMedium.copy(
+        color = maxOf(colors.onSurface, colors.inverseOnSurface, compareBy { it.luminance() }),
+        shadow = Shadow(color = colors.scrim, blurRadius = 4f),
+    )
 }

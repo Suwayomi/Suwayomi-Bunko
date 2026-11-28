@@ -41,8 +41,8 @@ class ReaderActivity : AppCompatActivity() {
         val appComponent = AppComponent.getInstance(applicationContext)
         val hooks = appComponent.hooks
 
-        val mangaId = intent.extras!!.getLong("manga", -1)
-        val chapterId = intent.extras!!.getLong("chapter", -1)
+        val mangaId = intent.getLongExtra("manga", -1)
+        val chapterId = intent.getLongExtra("chapter", -1)
         if (mangaId == -1L || chapterId == -1L) {
             finish()
             return

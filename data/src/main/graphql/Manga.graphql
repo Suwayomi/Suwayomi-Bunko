@@ -35,10 +35,3 @@ mutation DeleteMangaMeta($mangaId: Int!, $key: String!) {
     clientMutationId
   }
 }
-
-query GetThumbnailUrl($id: Int!) {
-  manga(id: $id) {
-    thumbnailUrl
-    thumbnailUrlLastFetched
-  }
-}

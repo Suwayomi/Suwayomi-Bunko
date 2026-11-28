@@ -31,11 +31,11 @@ data class WeekDay(
 const val WEEK_DAYS = 7
 
 fun categoryChips(
-    series: List<ScheduledSeries>,
+    categoryIds: List<List<Long>>,
     categories: List<Category>,
 ): List<CategoryChip> =
     categories.sortedBy { it.order }.mapNotNull { category ->
-        val count = series.count { category.id in it.categoryIds }
+        val count = categoryIds.count { category.id in it }
         if (count == 0) null else CategoryChip(category.id, category.name, count)
     }
 

@@ -17,16 +17,22 @@ sealed interface ReaderFailure {
 
     data object Decode : ReaderFailure
 
+    data object SourceMissing : ReaderFailure
+
     data class Server(
         val error: ConnectionError,
     ) : ReaderFailure
 }
 
-fun Throwable.toReaderFailure(): ReaderFailure = ReaderFailure.Server(toConnectionError())
+fun Throwable.toReaderFailure(sourceMissing: Boolean = false): ReaderFailure {
+    val error = toConnectionError()
+    return if (sourceMissing && error is ConnectionError.Other) ReaderFailure.SourceMissing else ReaderFailure.Server(error)
+}
 
 val ReaderFailure.message: StringResource
     get() = when (this) {
         ReaderFailure.OfflinePageMissing -> MR.strings.reader_error_page_missing
         ReaderFailure.Decode -> MR.strings.reader_error_decode
+        ReaderFailure.SourceMissing -> MR.strings.migrate_source_missing
         is ReaderFailure.Server -> error.userMessage
     }

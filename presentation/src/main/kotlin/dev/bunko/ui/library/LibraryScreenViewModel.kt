@@ -16,6 +16,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.toLowerCase
 import dev.bunko.core.prefs.getAsFlow
+import dev.bunko.domain.category.interactor.CreateCategory
 import dev.bunko.domain.category.interactor.GetCategories
 import dev.bunko.domain.category.interactor.GetMangaListFromCategory
 import dev.bunko.domain.category.model.Category
@@ -143,6 +144,7 @@ class LibraryScreenViewModel(
     private val offlineChapters: OfflineChapters,
     private val coverAccents: CoverAccents,
     private val batchActions: LibraryBatchActions,
+    private val createCategory: CreateCategory,
     libraryResume: LibraryResume,
     libraryPreferences: LibraryPreferences,
     contextWrapper: ContextWrapper,
@@ -517,12 +519,18 @@ class LibraryScreenViewModel(
         scope.launch { batchActions.downloadUnread(mangaIds, onError = { toast(it.userMessage.toPlatformString()) }) }
     }
 
+    suspend fun categoriesOf(mangaIds: Set<Long>) =
+        batchActions.sharedCategories(mangaIds, onError = { toast(it.userMessage.toPlatformString()) })?.toImmutableList()
+
     fun setCategories(
         mangaIds: Set<Long>,
-        categories: List<Category>,
+        picked: List<Category>,
+        old: List<Category>,
     ) {
-        scope.launch { batchActions.setCategories(mangaIds, categories, onError = { toast(it.userMessage.toPlatformString()) }) }
+        scope.launch { batchActions.setCategories(mangaIds, picked, old, onError = { toast(it.userMessage.toPlatformString()) }) }
     }
+
+    suspend fun createCategory(name: String) = createCategory.await(name, onError = { toast(it.userMessage.toPlatformString()) })
 
     private companion object {
         private val log = logging()

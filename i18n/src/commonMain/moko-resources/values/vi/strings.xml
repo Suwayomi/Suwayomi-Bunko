@@ -235,7 +235,6 @@
     <string name="group_updates_channel_app">Cập nhật ứng dụng</string>
     <string name="channel_progress">Tiến độ</string>
     <string name="group_library">Thư viện</string>
-    <string name="group_updates_channel_ext">Cập nhật tiện ích mở rộng</string>
     <string name="group_updates">Cập nhật</string>
     <string name="server_port">Cổng(PORT) máy chủ</string>
     <string name="server_url">URL máy chủ</string>

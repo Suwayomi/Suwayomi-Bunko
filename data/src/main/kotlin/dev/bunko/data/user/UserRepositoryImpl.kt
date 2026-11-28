@@ -6,11 +6,9 @@
 
 package dev.bunko.data.user
 
-import dev.bunko.data.ApolloAppClient
 import dev.bunko.data.ApolloAppClientNoAuth
 import dev.bunko.data.graphql.LoginMutation
 import dev.bunko.data.graphql.RefreshAccessTokenMutation
-import dev.bunko.domain.server.Http
 import dev.bunko.domain.server.HttpNoAuth
 import dev.bunko.domain.user.model.LoginData
 import dev.bunko.domain.user.service.UserRepository
@@ -22,14 +20,9 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 class UserRepositoryImpl(
-    private val apolloAppClient: ApolloAppClient,
     private val apolloAppClientNoAuth: ApolloAppClientNoAuth,
-    private val http: Http,
     private val httpNoAuth: HttpNoAuth,
 ) : UserRepository {
-    val apolloClient: ApolloClient
-        get() = apolloAppClient.value
-
     val apolloClientNoAuth: ApolloClient
         get() = apolloAppClientNoAuth.value
 

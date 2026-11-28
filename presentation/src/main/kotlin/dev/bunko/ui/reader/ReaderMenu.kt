@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -110,9 +112,6 @@ fun ReaderMenu(
     DisposableEffect(vm) {
         onDispose(vm::onDispose)
     }
-    DisposableEffect(Unit) {
-        onDispose(vm::sendProgress)
-    }
 
     val state by vm.state.collectAsState()
     val previousChapter by vm.previousChapter.collectAsState()
@@ -130,11 +129,13 @@ fun ReaderMenu(
     val navigationMode by vm.readerModeSettings.navigationMode.collectAsState()
     val currentPage by vm.currentPage.collectAsState()
     val currentPageOffset by vm.currentPageOffset.collectAsState()
+    val readerSession by vm.readerSession.collectAsState()
     val readerSettingsMenuOpen by vm.readerSettingsMenuOpen.collectAsState()
     val volumeKeys by vm.volumeKeys.collectAsState()
     val volumeKeysInverted by vm.volumeKeysInverted.collectAsState()
     val tappingInvertMode by vm.tappingInvertMode.collectAsState()
     val mangaTitle by vm.mangaTitle.collectAsState()
+    val sourceMissing by vm.sourceMissing.collectAsState()
     val dimmer by vm.dimmer.collectAsState()
     val autoScroll by vm.autoScroll.collectAsState()
     val autoScrollSpeed by vm.autoScrollSpeed.collectAsState()
@@ -185,63 +186,65 @@ fun ReaderMenu(
                 }
             },
     ) {
-        Crossfade(state to chapter) { (state, chapter) ->
+        updateTransition(state to chapter).Crossfade(contentKey = { (state, chapter) -> state is ReaderChapter.State.Loaded && chapter != null }) { (state, chapter) ->
             if (state is ReaderChapter.State.Loaded && chapter != null) {
                 if (pages.any { it is ReaderPage }) {
-                    ReaderHudMenu(
-                        mangaTitle = mangaTitle,
-                        previousChapter = previousChapter,
-                        chapter = chapter,
-                        nextChapter = nextChapter,
-                        pages = pages,
-                        readerModes = readerModes,
-                        seriesReaderMode = vm.seriesReaderMode.collectAsState().value,
-                        seriesOrientation = vm.seriesOrientation.collectAsState().value,
-                        setSeriesOrientation = vm::setSeriesOrientation,
-                        continuous = continuous,
-                        direction = direction,
-                        padding = padding,
-                        imageScale = imageScale,
-                        fitSize = fitSize,
-                        maxSize = maxSize,
-                        navigationViewer = remember(navigationMode, tappingInvertMode) {
-                            navigationMode.toNavigation()?.apply { invertMode = tappingInvertMode }
-                        },
-                        currentPage = currentPage,
-                        currentPageOffset = currentPageOffset,
-                        navigate = vm::navigate,
-                        navigateTap = vm::navigate,
-                        pageEmitterHolder = vm.pageEmitter,
-                        retry = vm::retry,
-                        progress = vm::progress,
-                        updateLastPageReadOffset = vm::updateLastPageReadOffset,
-                        requestPreloadChapter = vm::requestPreloadChapter,
-                        readerMenuOpen = readerSettingsMenuOpen,
-                        setMangaReaderMode = vm::setMangaReaderMode,
-                        setImageScale = vm::setImageScale,
-                        movePrevChapter = vm::prevChapter,
-                        moveNextChapter = vm::nextChapter,
-                        volumeKeys = volumeKeys,
-                        setVolumeKeys = vm::setVolumeKeys,
-                        dimmer = dimmer,
-                        setDimmer = vm::setDimmer,
-                        autoScroll = autoScroll,
-                        setAutoScroll = vm::setAutoScroll,
-                        autoScrollSpeed = autoScrollSpeed,
-                        setAutoScrollSpeed = vm::setAutoScrollSpeed,
-                        background = background,
-                        setBackground = vm::setBackground,
-                        incognito = incognito,
-                        onLongPress = { menuPage = currentPage as? ReaderPage },
-                        onCloseRequest = onCloseRequest,
-                    )
+                    key(readerSession) {
+                        ReaderHudMenu(
+                            mangaTitle = mangaTitle,
+                            previousChapter = previousChapter,
+                            chapter = chapter,
+                            nextChapter = nextChapter,
+                            pages = pages,
+                            readerModes = readerModes,
+                            seriesReaderMode = vm.seriesReaderMode.collectAsState().value,
+                            seriesOrientation = vm.seriesOrientation.collectAsState().value,
+                            setSeriesOrientation = vm::setSeriesOrientation,
+                            continuous = continuous,
+                            direction = direction,
+                            padding = padding,
+                            imageScale = imageScale,
+                            fitSize = fitSize,
+                            maxSize = maxSize,
+                            navigationViewer = remember(navigationMode, tappingInvertMode) {
+                                navigationMode.toNavigation()?.apply { invertMode = tappingInvertMode }
+                            },
+                            currentPage = currentPage,
+                            currentPageOffset = currentPageOffset,
+                            navigate = vm::navigate,
+                            navigateTap = vm::navigate,
+                            pageEmitterHolder = vm.pageEmitter,
+                            retry = vm::retry,
+                            progress = vm::progress,
+                            updateLastPageReadOffset = vm::updateLastPageReadOffset,
+                            requestPreloadChapter = vm::requestPreloadChapter,
+                            readerMenuOpen = readerSettingsMenuOpen,
+                            setMangaReaderMode = vm::setMangaReaderMode,
+                            setImageScale = vm::setImageScale,
+                            movePrevChapter = vm::prevChapter,
+                            moveNextChapter = vm::nextChapter,
+                            volumeKeys = volumeKeys,
+                            setVolumeKeys = vm::setVolumeKeys,
+                            dimmer = dimmer,
+                            setDimmer = vm::setDimmer,
+                            autoScroll = autoScroll,
+                            setAutoScroll = vm::setAutoScroll,
+                            autoScrollSpeed = autoScrollSpeed,
+                            setAutoScrollSpeed = vm::setAutoScrollSpeed,
+                            background = background,
+                            setBackground = vm::setBackground,
+                            incognito = incognito,
+                            onLongPress = { menuPage = currentPage as? ReaderPage },
+                            onCloseRequest = onCloseRequest,
+                        )
+                    }
                 } else {
                     ErrorScreen(stringResource(MR.strings.no_pages_found))
                 }
             } else {
                 LoadingScreen(
                     state is ReaderChapter.State.Wait || state is ReaderChapter.State.Loading,
-                    errorMessage = (state as? ReaderChapter.State.Error)?.error?.let { stringResource(it.toReaderFailure().message) },
+                    errorMessage = (state as? ReaderChapter.State.Error)?.error?.let { stringResource(it.toReaderFailure(sourceMissing).message) },
                     retry = vm::init,
                 )
             }
@@ -509,7 +512,6 @@ fun ReaderLayout(
 
 @Composable
 fun ReaderImage(
-    imageIndex: Int,
     drawableHolder: StableHolder<(suspend () -> ReaderPage.ImageDecodeState)?>,
     bitmapInfo: ReaderPage.BitmapInfo?,
     progress: Float,
@@ -518,7 +520,7 @@ fun ReaderImage(
     imageModifier: Modifier = Modifier.fillMaxSize(),
     loadingModifier: Modifier = imageModifier,
     contentScale: ContentScale = ContentScale.Fit,
-    retry: (Int) -> Unit,
+    retry: () -> Unit,
 ) {
     Crossfade(drawableHolder to status) { (drawableHolder, status) ->
         val decodeState = produceState<ReaderPage.ImageDecodeState?>(null, drawableHolder) {
@@ -550,7 +552,8 @@ fun ReaderImage(
                 },
                 progress,
                 (error ?: ReaderFailure.Decode.takeIf { decode != null })?.let { stringResource(it.message) },
-            ) { retry(imageIndex) }
+                retry = retry,
+            )
         }
     }
 }
@@ -569,31 +572,11 @@ fun ChapterSeparator(
                 }
 
                 previousChapter != null && nextChapter != null -> {
-                    val prevChapter by previousChapter.stateObserver.collectAsState()
-                    when (prevChapter) {
-                        ReaderChapter.State.Loading, ReaderChapter.State.Wait -> {
-                            LaunchedEffect(Unit) {
-                                requestPreloadChapter(previousChapter)
-                            }
-                            CircularProgressIndicator()
-                        }
-
-                        else -> Unit
-                    }
+                    ChapterPreload(previousChapter, requestPreloadChapter)
                     Text(stringResource(MR.strings.previous_chapter, previousChapter.chapter.name))
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(MR.strings.next_chapter, nextChapter.chapter.name))
-                    val nexChapter by nextChapter.stateObserver.collectAsState()
-                    when (nexChapter) {
-                        ReaderChapter.State.Loading, ReaderChapter.State.Wait -> {
-                            LaunchedEffect(Unit) {
-                                requestPreloadChapter(nextChapter)
-                            }
-                            CircularProgressIndicator()
-                        }
-
-                        else -> Unit
-                    }
+                    ChapterPreload(nextChapter, requestPreloadChapter)
                 }
 
                 previousChapter != null && nextChapter == null -> {
@@ -601,6 +584,20 @@ fun ChapterSeparator(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ChapterPreload(
+    chapter: ReaderChapter,
+    requestPreloadChapter: (ReaderChapter) -> Unit,
+) {
+    val state by chapter.stateObserver.collectAsState()
+    if (state == ReaderChapter.State.Loading || state == ReaderChapter.State.Wait) {
+        LaunchedEffect(chapter.stateObserver) {
+            requestPreloadChapter(chapter)
+        }
+        CircularProgressIndicator()
     }
 }
 

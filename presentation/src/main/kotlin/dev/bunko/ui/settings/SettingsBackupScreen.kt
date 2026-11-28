@@ -37,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.bunko.core.io.copyTo
 import dev.bunko.core.io.deleteTemp
@@ -440,7 +439,7 @@ private fun PreferenceFile(
                     Icons.Rounded.Warning,
                     contentDescription = null,
                     modifier = modifier,
-                    tint = Color.Red,
+                    tint = MaterialTheme.colorScheme.error,
                 )
 
                 Status.Success -> Icon(

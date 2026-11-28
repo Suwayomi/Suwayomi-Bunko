@@ -6,60 +6,29 @@
 
 package dev.bunko.android.data.download
 
-import android.app.Service
 import android.content.Context
-import android.content.Intent
-import android.os.IBinder
-import androidx.core.app.ServiceCompat
-import androidx.core.content.ContextCompat
 import dev.bunko.android.R
 import dev.bunko.android.data.notification.Notifications
+import dev.bunko.android.data.service.ForegroundWhileActiveService
 import dev.bunko.android.util.notificationBuilder
-import dev.bunko.android.util.notificationManager
 import dev.bunko.core.lang.chop
 import dev.bunko.domain.download.model.DownloadQueueItem
 import dev.bunko.domain.download.model.DownloadState
 import dev.bunko.domain.download.service.DownloadService
 import dev.bunko.i18n.MR
-import com.diamondedge.logging.logging
 import dev.icerock.moko.resources.desc.desc
 import dev.icerock.moko.resources.format
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.launch
 import java.util.regex.Pattern
 
-class AndroidDownloadService : Service() {
-    private val scope = MainScope()
+class AndroidDownloadService : ForegroundWhileActiveService() {
+    override val notificationId = Notifications.ID_DOWNLOADER_DOWNLOADING
 
-    override fun onBind(intent: Intent): IBinder? = null
+    override val isActive = DownloadService.isDownloading
 
-    override fun onCreate() {
-        super.onCreate()
-        startForeground(Notifications.ID_DOWNLOADER_DOWNLOADING, progressNotification(DownloadService.downloadQueue.value))
-        val progress = DownloadService.downloadQueue
-            .onEach { notificationManager.notify(Notifications.ID_DOWNLOADER_DOWNLOADING, progressNotification(it)) }
-            .launchIn(scope)
-        scope.launch {
-            DownloadService.isDownloading.first { !it }
-            progress.cancel()
-            ServiceCompat.stopForeground(this@AndroidDownloadService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            stopSelf()
-        }
-    }
+    override fun currentNotification() = progressNotification(DownloadService.downloadQueue.value)
 
-    override fun onStartCommand(
-        intent: Intent?,
-        flags: Int,
-        startId: Int,
-    ): Int = START_NOT_STICKY
-
-    override fun onDestroy() {
-        scope.cancel()
-        super.onDestroy()
+    override suspend fun postProgress() {
+        DownloadService.downloadQueue.collect { notify(progressNotification(it)) }
     }
 
     private val progressBuilder by lazy {
@@ -98,11 +67,6 @@ class AndroidDownloadService : Service() {
         }
 
     companion object {
-        private val log = logging()
-
-        fun start(context: Context) {
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, AndroidDownloadService::class.java)) }
-                .onFailure { log.warn(it) { "Download service not started; progress shows in the app only" } }
-        }
+        fun start(context: Context) = ForegroundWhileActiveService.start(context, AndroidDownloadService::class.java)
     }
 }

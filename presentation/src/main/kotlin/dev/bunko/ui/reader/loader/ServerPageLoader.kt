@@ -162,11 +162,7 @@ class ServerPageLoader(
             return
         }
         log.debug { "Loading page ${page.index2}" }
-        flow {
-            val response = getChapterPages.asFlow(page.url) {}
-
-            emitAll(response)
-        }
+        flow { emitAll(getChapterPages.asFlow(page.url) {}) }
             .retryWhen { cause, attempt ->
                 (cause is ServerResponseException && attempt < 1).also { if (it) delay(SERVER_RETRY_DELAY_MS) }
             }

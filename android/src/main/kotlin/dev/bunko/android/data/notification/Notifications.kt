@@ -27,7 +27,6 @@ object Notifications {
     private const val GROUP_APK_UPDATES = "group_apk_updates"
     const val CHANNEL_APP_UPDATE = "app_apk_update_channel"
     const val ID_UPDATES_TO_APP = -201
-    const val CHANNEL_EXTENSIONS_UPDATE = "ext_apk_update_channel"
 
     fun createChannels(context: Context) {
         val notificationService = NotificationManagerCompat.from(context)
@@ -46,7 +45,7 @@ object Notifications {
             ),
         )
 
-        notificationService.deleteNotificationChannel("library_updates_channel")
+        listOf("library_updates_channel", "ext_apk_update_channel").forEach(notificationService::deleteNotificationChannel)
 
         notificationService.createNotificationChannelsCompat(
             listOf(
@@ -80,13 +79,6 @@ object Notifications {
                 ) {
                     setGroup(GROUP_APK_UPDATES)
                     setName(MR.strings.group_updates_channel_app.desc().toString(context))
-                },
-                buildNotificationChannel(
-                    CHANNEL_EXTENSIONS_UPDATE,
-                    NotificationManagerCompat.IMPORTANCE_DEFAULT,
-                ) {
-                    setGroup(GROUP_APK_UPDATES)
-                    setName(MR.strings.group_updates_channel_ext.desc().toString(context))
                 },
             ),
         )

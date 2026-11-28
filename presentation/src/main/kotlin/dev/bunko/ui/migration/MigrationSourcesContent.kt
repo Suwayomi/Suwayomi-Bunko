@@ -27,8 +27,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,6 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bunko.domain.source.model.Source
@@ -105,7 +108,7 @@ private fun MigrationSourceItem(
             )
         } else {
             Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Extension, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Rounded.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -117,10 +120,26 @@ private fun MigrationSourceItem(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                listOfNotNull(
-                    source?.displayLang?.takeIf { source.lang != Source.LOCAL_SOURCE_LANG },
-                    stringResource(MR.strings.migrate_source_entries, item.manga.size),
-                ).joinToString(" · "),
+                buildAnnotatedString {
+                    if (source == null) {
+                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.error)) {
+                            append(stringResource(MR.strings.migrate_not_installed))
+                        }
+                        append(" · ")
+                    }
+                    append(
+                        listOfNotNull(
+                            source?.displayLang?.takeIf { source.lang != Source.LOCAL_SOURCE_LANG },
+                            stringResource(MR.strings.migrate_source_entries, item.manga.size),
+                        ).joinToString(" · "),
+                    )
+                    if (item.quiet > 0) {
+                        append(" · ")
+                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.tertiary)) {
+                            append(stringResource(MR.strings.migrate_source_quiet, item.quiet))
+                        }
+                    }
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

@@ -75,20 +75,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
-import dev.bunko.domain.category.model.Category
 import dev.bunko.domain.manga.model.Manga
 import dev.bunko.domain.manga.model.MangaStatus
 import dev.bunko.i18n.MR
 import dev.bunko.ui.library.components.libraryCoverFrame
+import dev.bunko.ui.migration.SourceMissingLabel
 import dev.bunko.uicore.components.mangaAspectRatio
 import dev.bunko.uicore.image.ImageLoaderImage
 import dev.bunko.uicore.resources.stringResource
-import kotlinx.collections.immutable.ImmutableList
-import dev.bunko.ui.base.dialog.AppDialog
-import dev.bunko.ui.base.dialog.DialogButton
-import dev.bunko.ui.base.dialog.DialogState
-import dev.bunko.ui.base.dialog.MultiChoiceList
-import kotlinx.collections.immutable.toImmutableList
 
 private const val SecondaryAlpha = 0.78f
 
@@ -229,6 +223,9 @@ private fun MangaContentInfo(manga: Manga) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+    if (manga.source == null) {
+        SourceMissingLabel(stringResource(MR.strings.migrate_source_missing_id, manga.sourceId.toString()))
     }
 }
 
@@ -436,8 +433,7 @@ fun ChapterHeader(
             Text(
                 text = when {
                     shownCount != totalCount -> stringResource(MR.strings.manga_num_chapters_filtered, shownCount, totalCount)
-                    totalCount == 1 -> stringResource(MR.strings.manga_num_chapters_one, totalCount)
-                    else -> stringResource(MR.strings.manga_num_chapters, totalCount)
+                    else -> stringResource(MR.plurals.manga_num_chapters, totalCount, totalCount)
                 },
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -479,29 +475,5 @@ fun MissingChaptersRow(count: Int) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         HorizontalDivider(Modifier.weight(1f))
-    }
-}
-
-@Composable
-fun CategorySelectDialog(
-    state: DialogState,
-    categories: ImmutableList<Category>,
-    oldCategories: ImmutableList<Category>,
-    onPositiveClick: (List<Category>, List<Category>) -> Unit,
-) {
-    if (!state.isShowing) return
-    var checked by remember { mutableStateOf(oldCategories.map { it.id }.toSet()) }
-    AppDialog(
-        state = state,
-        title = stringResource(MR.strings.select_categories),
-        confirm = DialogButton(stringResource(MR.strings.action_ok)) {
-            onPositiveClick(categories.filter { it.id in checked }, oldCategories)
-        },
-        dismissText = stringResource(MR.strings.action_cancel),
-    ) {
-        MultiChoiceList(
-            categories.map { it.id to it.name }.toImmutableList(),
-            checked,
-        ) { checked = if (it in checked) checked - it else checked + it }
     }
 }

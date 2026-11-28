@@ -15,7 +15,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -28,7 +27,6 @@ import androidx.compose.ui.util.fastForEach
 import dev.bunko.i18n.MR
 import dev.bunko.uicore.resources.stringResource
 import kotlinx.collections.immutable.ImmutableList
-
 
 sealed class Action {
     abstract val name: String
@@ -71,18 +69,17 @@ fun ActionMenu(
     if (items.isEmpty()) {
         return
     }
-    val (appbarActions, overflowActions) = derivedStateOf {
-        separateIntoIconAndOverflow(items, numIcons)
-    }.value
+    val (appbarActions, overflowActions) = separateIntoIconAndOverflow(items, numIcons)
 
     var openGroup by remember { mutableStateOf<ActionGroup?>(null) }
 
     appbarActions.fastForEach { item ->
         key(item.hashCode()) {
-            if (item.icon != null) {
+            val icon = item.icon
+            if (icon != null) {
                 when (item) {
-                    is ActionGroup -> iconItem({ openGroup = item }, item.name, item.icon!!, item.enabled)
-                    is ActionItem -> iconItem(item.doAction, item.name, item.icon!!, item.enabled)
+                    is ActionGroup -> iconItem({ openGroup = item }, item.name, icon, item.enabled)
+                    is ActionItem -> iconItem(item.doAction, item.name, icon, item.enabled)
                 }
             } else {
                 TextButton(

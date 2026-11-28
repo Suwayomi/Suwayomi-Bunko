@@ -3,7 +3,6 @@ package dev.bunko.data.manga
 import dev.bunko.data.ApolloAppClient
 import dev.bunko.data.graphql.GetMangaLibraryQuery
 import dev.bunko.data.graphql.GetMangaQuery
-import dev.bunko.data.graphql.GetThumbnailUrlQuery
 import dev.bunko.data.graphql.RefreshMangaMutation
 import dev.bunko.data.graphql.DeleteMangaMetaMutation
 import dev.bunko.data.graphql.SetMangaMetaMutation
@@ -18,15 +17,8 @@ import dev.bunko.domain.manga.model.MangaStatus
 import dev.bunko.domain.manga.model.UpdateStrategy
 import dev.bunko.domain.manga.service.MangaRepository
 import dev.bunko.domain.source.model.Source
-import dev.bunko.domain.server.Http
-import dev.bunko.domain.server.HttpNoAuth
-import dev.bunko.domain.server.model.isAbsoluteHttpUrl
 import com.apollographql.apollo.ApolloClient
 import com.diamondedge.logging.logging
-import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
@@ -35,8 +27,6 @@ import dev.bunko.data.graphql.type.UpdateStrategy as GqlUpdateStrategy
 
 class MangaRepositoryImpl(
     private val apolloAppClient: ApolloAppClient,
-    private val http: Http,
-    private val httpNoAuth: HttpNoAuth,
 ) : MangaRepository {
     val apolloClient: ApolloClient
         get() = apolloAppClient.value
@@ -75,21 +65,6 @@ class MangaRepositoryImpl(
                 data.manga.libraryMangaFragment.toManga()
             }
 
-    override fun getMangaThumbnail(
-        mangaId: Long,
-        block: HttpRequestBuilder.() -> Unit,
-    ): Flow<ByteReadChannel> =
-        apolloClient.query(
-            GetThumbnailUrlQuery(mangaId.toInt()),
-        )
-            .toFlow()
-            .map {
-                val url = it.dataAssertNoErrors.manga.thumbnailUrl!!
-                // an absolute url can point at any host, so it never gets the server credentials
-                val client = if (isAbsoluteHttpUrl(url)) httpNoAuth else http
-                client.value.get(url).bodyAsChannel()
-            }
-
     override fun updateMangaMeta(
         mangaId: Long,
         key: String,
@@ -125,7 +100,7 @@ class MangaRepositoryImpl(
         private fun <T> List<T>.toMangaMeta(entry: (T) -> Pair<String, String>): MangaMeta {
             val values = associate(entry)
             return MangaMeta(
-                bunkoReaderMode = values["@@bunkoReaderMode"].orEmpty(),
+                bunkoReaderMode = values[MangaMeta.READER_MODE_KEY].orEmpty(),
                 chapterOptions = values[ChapterListOptions.META_KEY]?.let(::decodeChapterOptions),
                 orientation = values[MangaMeta.ORIENTATION_KEY],
             )
@@ -136,6 +111,24 @@ class MangaRepositoryImpl(
             runCatching { metaJson.decodeFromString(ChapterListOptions.serializer(), value) }
                 .onFailure { log.warn(it) { "Ignoring unreadable chapter options" } }
                 .getOrNull()
+
+        private fun GqlMangaStatus.toMangaStatus(): MangaStatus =
+            when (this) {
+                GqlMangaStatus.ONGOING -> MangaStatus.ONGOING
+                GqlMangaStatus.COMPLETED -> MangaStatus.COMPLETED
+                GqlMangaStatus.LICENSED -> MangaStatus.LICENSED
+                GqlMangaStatus.PUBLISHING_FINISHED -> MangaStatus.PUBLISHING_FINISHED
+                GqlMangaStatus.CANCELLED -> MangaStatus.CANCELLED
+                GqlMangaStatus.ON_HIATUS -> MangaStatus.ON_HIATUS
+                GqlMangaStatus.UNKNOWN, GqlMangaStatus.UNKNOWN__ -> MangaStatus.UNKNOWN
+            }
+
+        private fun GqlUpdateStrategy.toUpdateStrategy(): UpdateStrategy =
+            when (this) {
+                GqlUpdateStrategy.ALWAYS_UPDATE -> UpdateStrategy.ALWAYS_UPDATE
+                GqlUpdateStrategy.ONLY_FETCH_ONCE -> UpdateStrategy.ONLY_FETCH_ONCE
+                GqlUpdateStrategy.UNKNOWN__ -> UpdateStrategy.ALWAYS_UPDATE
+            }
 
         internal fun MangaFragment.toManga(source: Source? = null): Manga =
             Manga(
@@ -150,22 +143,10 @@ class MangaRepositoryImpl(
                 author = author,
                 description = description,
                 genre = genre,
-                status = when (status) {
-                    GqlMangaStatus.ONGOING -> MangaStatus.ONGOING
-                    GqlMangaStatus.COMPLETED -> MangaStatus.COMPLETED
-                    GqlMangaStatus.LICENSED -> MangaStatus.LICENSED
-                    GqlMangaStatus.PUBLISHING_FINISHED -> MangaStatus.PUBLISHING_FINISHED
-                    GqlMangaStatus.CANCELLED -> MangaStatus.CANCELLED
-                    GqlMangaStatus.ON_HIATUS -> MangaStatus.ON_HIATUS
-                    GqlMangaStatus.UNKNOWN, GqlMangaStatus.UNKNOWN__ -> MangaStatus.UNKNOWN
-                },
+                status = status.toMangaStatus(),
                 inLibrary = inLibrary,
                 source = source,
-                updateStrategy = when (updateStrategy) {
-                    GqlUpdateStrategy.ALWAYS_UPDATE -> UpdateStrategy.ALWAYS_UPDATE
-                    GqlUpdateStrategy.ONLY_FETCH_ONCE -> UpdateStrategy.ONLY_FETCH_ONCE
-                    GqlUpdateStrategy.UNKNOWN__ -> UpdateStrategy.ALWAYS_UPDATE
-                },
+                updateStrategy = updateStrategy.toUpdateStrategy(),
                 freshData = false,
                 meta = meta.toMangaMeta { it.key to it.value },
                 realUrl = realUrl,
@@ -193,22 +174,10 @@ class MangaRepositoryImpl(
                 author = author,
                 description = description,
                 genre = genre,
-                status = when (status) {
-                    GqlMangaStatus.ONGOING -> MangaStatus.ONGOING
-                    GqlMangaStatus.COMPLETED -> MangaStatus.COMPLETED
-                    GqlMangaStatus.LICENSED -> MangaStatus.LICENSED
-                    GqlMangaStatus.PUBLISHING_FINISHED -> MangaStatus.PUBLISHING_FINISHED
-                    GqlMangaStatus.CANCELLED -> MangaStatus.CANCELLED
-                    GqlMangaStatus.ON_HIATUS -> MangaStatus.ON_HIATUS
-                    GqlMangaStatus.UNKNOWN, GqlMangaStatus.UNKNOWN__ -> MangaStatus.UNKNOWN
-                },
+                status = status.toMangaStatus(),
                 inLibrary = inLibrary,
                 source = source?.sourceFragment?.toSource(),
-                updateStrategy = when (updateStrategy) {
-                    GqlUpdateStrategy.ALWAYS_UPDATE -> UpdateStrategy.ALWAYS_UPDATE
-                    GqlUpdateStrategy.ONLY_FETCH_ONCE -> UpdateStrategy.ONLY_FETCH_ONCE
-                    GqlUpdateStrategy.UNKNOWN__ -> UpdateStrategy.ALWAYS_UPDATE
-                },
+                updateStrategy = updateStrategy.toUpdateStrategy(),
                 freshData = false,
                 meta = meta.toMangaMeta { it.key to it.value },
                 realUrl = realUrl,

@@ -19,6 +19,8 @@ interface LibraryRepository {
 
     fun getLibraryManga(): Flow<List<Manga>>
 
+    fun getLibraryMangaWithTitle(title: String): Flow<List<Manga>>
+
     fun libraryUpdateSubscription(): Flow<UpdaterJobsInfo>
 
     fun getReleaseHistory(since: Long): Flow<List<ReleaseHistory>>

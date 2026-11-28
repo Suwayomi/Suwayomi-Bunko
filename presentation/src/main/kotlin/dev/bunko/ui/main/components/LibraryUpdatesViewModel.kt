@@ -10,7 +10,6 @@ import dev.bunko.domain.base.ServerSubscriptions
 import dev.bunko.domain.library.service.LibraryUpdateService
 import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
-import com.diamondedge.logging.logging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -41,9 +40,5 @@ class LibraryUpdatesViewModel(
     override fun onDispose() {
         super.onDispose()
         uiScope?.cancel()
-    }
-
-    private companion object {
-        private val log = logging()
     }
 }

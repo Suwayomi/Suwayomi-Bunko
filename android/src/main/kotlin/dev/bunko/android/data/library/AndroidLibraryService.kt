@@ -6,56 +6,25 @@
 
 package dev.bunko.android.data.library
 
-import android.app.Service
 import android.content.Context
-import android.content.Intent
-import android.os.IBinder
-import androidx.core.app.ServiceCompat
-import androidx.core.content.ContextCompat
 import dev.bunko.android.R
 import dev.bunko.android.data.notification.Notifications
+import dev.bunko.android.data.service.ForegroundWhileActiveService
 import dev.bunko.android.util.notificationBuilder
-import dev.bunko.android.util.notificationManager
 import dev.bunko.domain.library.model.UpdaterJobsInfo
 import dev.bunko.domain.library.service.LibraryUpdateService
 import dev.bunko.i18n.MR
-import com.diamondedge.logging.logging
 import dev.icerock.moko.resources.format
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.launch
 
-class AndroidLibraryService : Service() {
-    private val scope = MainScope()
+class AndroidLibraryService : ForegroundWhileActiveService() {
+    override val notificationId = Notifications.ID_LIBRARY_PROGRESS
 
-    override fun onBind(intent: Intent): IBinder? = null
+    override val isActive = LibraryUpdateService.isUpdating
 
-    override fun onCreate() {
-        super.onCreate()
-        startForeground(Notifications.ID_LIBRARY_PROGRESS, progressNotification(LibraryUpdateService.jobsInfo.value))
-        val progress = LibraryUpdateService.jobsInfo
-            .onEach { if (it.isRunning) notificationManager.notify(Notifications.ID_LIBRARY_PROGRESS, progressNotification(it)) }
-            .launchIn(scope)
-        scope.launch {
-            LibraryUpdateService.isUpdating.first { !it }
-            progress.cancel()
-            ServiceCompat.stopForeground(this@AndroidLibraryService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            stopSelf()
-        }
-    }
+    override fun currentNotification() = progressNotification(LibraryUpdateService.jobsInfo.value)
 
-    override fun onStartCommand(
-        intent: Intent?,
-        flags: Int,
-        startId: Int,
-    ): Int = START_NOT_STICKY
-
-    override fun onDestroy() {
-        scope.cancel()
-        super.onDestroy()
+    override suspend fun postProgress() {
+        LibraryUpdateService.jobsInfo.collect { if (it.isRunning) notify(progressNotification(it)) }
     }
 
     private val progressBuilder by lazy {
@@ -73,11 +42,6 @@ class AndroidLibraryService : Service() {
             .build()
 
     companion object {
-        private val log = logging()
-
-        fun start(context: Context) {
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, AndroidLibraryService::class.java)) }
-                .onFailure { log.warn(it) { "Library update service not started; progress shows in the app only" } }
-        }
+        fun start(context: Context) = ForegroundWhileActiveService.start(context, AndroidLibraryService::class.java)
     }
 }
