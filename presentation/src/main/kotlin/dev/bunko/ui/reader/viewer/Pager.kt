@@ -18,7 +18,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -77,6 +80,15 @@ fun PagerReader(
                 if (target in pages.indices) state.animateScrollToPage(target)
             }
             .launchIn(this)
+    }
+
+    var shownPages by remember { mutableStateOf(pages) }
+    LaunchedEffect(pages) {
+        val previous = shownPages
+        shownPages = pages
+        val current = latestCurrentPage ?: return@LaunchedEffect
+        val index = pages.indexOf(current)
+        if (index >= 0 && index != previous.indexOf(current)) state.scrollToPage(index)
     }
 
     LaunchedEffect(state.currentPage) {

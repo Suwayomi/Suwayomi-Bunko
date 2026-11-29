@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.Image
@@ -109,8 +110,9 @@ fun ReaderMenu(
 ) {
     val viewModels = LocalViewModels.current
     val vm = remember { viewModels.readerViewModel(ReaderMenuViewModel.Params(chapterId, mangaId)) }
+    val activity = LocalActivity.current
     DisposableEffect(vm) {
-        onDispose(vm::onDispose)
+        onDispose { vm.close(recreating = activity?.isChangingConfigurations == true) }
     }
 
     val state by vm.state.collectAsState()

@@ -93,15 +93,19 @@ class AutoDeleteDownloads(
         mangaIds.filter { it >= 0 }.distinct().forEach { requests.trySend(Request.MarkedRead(it, ids)) }
     }
 
-    fun setReaderChapter(chapterId: Long?) {
+    fun setReaderChapter(chapterId: Long) {
         requests.trySend(Request.ReaderAt(chapterId))
+    }
+
+    fun readerClosed(recreating: Boolean) {
+        requests.trySend(Request.ReaderAt(null, recreating))
     }
 
     private suspend fun handle(request: Request) {
         when (request) {
             is Request.ReaderAt -> {
                 val token = ++readerChanges
-                if (request.chapterId == null) {
+                if (request.chapterId == null && request.recreating) {
                     scope.launch {
                         delay(CLOSE_GRACE)
                         requests.send(Request.ReaderClosed(token))
@@ -168,7 +172,7 @@ class AutoDeleteDownloads(
     }
 
     private sealed interface Request {
-        data class ReaderAt(val chapterId: Long?) : Request
+        data class ReaderAt(val chapterId: Long?, val recreating: Boolean = false) : Request
 
         data class ReaderClosed(val token: Int) : Request
 

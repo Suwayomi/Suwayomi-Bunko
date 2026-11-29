@@ -52,8 +52,6 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.launchIn
@@ -112,10 +110,27 @@ fun ContinuousReader(
             }
         }
         LaunchedEffect(state) {
-            snapshotFlow { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
-                .filterNotNull()
-                .distinctUntilChanged()
-                .collect { index -> currentPages.getOrNull(index)?.let(currentProgress) }
+            var anchor: Pair<Any, Int>? = null
+            var itemCount = -1
+            var reported: ReaderItem? = null
+            snapshotFlow { state.layoutInfo }.collect { info ->
+                val first = info.visibleItemsInfo.firstOrNull() ?: return@collect
+                val previous = anchor
+                if (previous != null && info.totalItemsCount != itemCount && first.key != previous.first) {
+                    val index = currentPages.indexOfFirst { readerItemKey(it) == previous.first }
+                    if (index >= 0) {
+                        state.scrollToItem(index, previous.second)
+                        return@collect
+                    }
+                }
+                anchor = first.key to (info.viewportStartOffset - first.offset)
+                itemCount = info.totalItemsCount
+                val last = currentPages.getOrNull(info.visibleItemsInfo.last().index) ?: return@collect
+                if (last != reported) {
+                    reported = last
+                    currentProgress(last)
+                }
+            }
         }
 
         val imageModifier = if (maxSize != 0) {

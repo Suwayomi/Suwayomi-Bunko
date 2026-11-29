@@ -2,6 +2,16 @@
 
 all notable changes to bunko, newest first.
 
+## 1.2.1
+
+updates in place over 1.2.0.
+
+### fixed
+
+- **delete after reading.** the chapter you finish is removed from the server as soon as you leave the reader, not a while later.
+- **chapters you scroll past** count as read, even if the last page flew by.
+- **reader jumps.** scrolling while a chapter is loading no longer slides you back through earlier chapters or drops you at the end of the next one.
+
 ## 1.2.0
 
 updates in place over 1.1.3.

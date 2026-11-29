@@ -312,6 +312,7 @@ class ReaderMenuViewModel(
         chapterSwitch.withLock {
             val chapters = viewerChapters.value
             val moveTo = chapters.directionOf(target) ?: return false
+            if (moveTo == MoveTo.Next) chapters.currChapter?.let(::markChapterRead)
             viewerChapters.value = chapters.move(moveTo)
             initChapters(params.mangaId, target.chapter.id, fromMenuButton = false)
             true
@@ -553,12 +554,16 @@ class ReaderMenuViewModel(
         progressSync.pageOffset(page.chapter.chapter, offset)
     }
 
+    fun close(recreating: Boolean) {
+        onDispose()
+        autoDeleteDownloads.readerClosed(recreating)
+    }
+
     override fun onDispose() {
         sendProgress()
         discordPresence.setReading(null)
         viewerChapters.value.recycle()
         scope.cancel()
-        autoDeleteDownloads.setReaderChapter(null)
     }
 
     data class Params(
