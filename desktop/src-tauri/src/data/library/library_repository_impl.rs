@@ -255,7 +255,7 @@ fn global_update_count(mangas: &[StatisticsManga], categories: &[(i64, UpdateMod
             && !ids.iter().any(|id| excluded.contains(id))
             && manga.always_update
             && !(exclusions.completed && manga.completed)
-            && !(exclusions.not_started && !manga.is_started())
+            && (!exclusions.not_started || manga.is_started())
             && !(exclusions.unread && manga.unread > 0)
     });
     int(counted.count())
