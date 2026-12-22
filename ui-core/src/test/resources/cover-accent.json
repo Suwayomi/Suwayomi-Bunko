@@ -1,0 +1,1374 @@
+{
+  "about": "Shared by the desktop (core/cover_accent.rs) and Android (CoverAccent) tests. Each cover is 32x32 pixels: its colours (#rrggbb or #rrggbbaa) in order, colour i taking floor(1024 * w_i / sum w) pixels row by row, the first colour also taking what rounding leaves. A scheme is withAccent(contrastSafeAccent(dominant, bg), bg). Regenerate: BUNKO_WRITE_FIXTURES=1 cargo test --lib cover_accent",
+  "sample_size": 32,
+  "covers": [
+    {
+      "name": "red title on white",
+      "colors": [
+        [
+          "#c62828",
+          3
+        ],
+        [
+          "#ffffff",
+          1
+        ]
+      ]
+    },
+    {
+      "name": "blue over yellow",
+      "colors": [
+        [
+          "#1e88e5",
+          5
+        ],
+        [
+          "#fdd835",
+          3
+        ],
+        [
+          "#212121",
+          2
+        ]
+      ]
+    },
+    {
+      "name": "two shades of one hue",
+      "colors": [
+        [
+          "#2e7d32",
+          1
+        ],
+        [
+          "#66bb6a",
+          1
+        ]
+      ]
+    },
+    {
+      "name": "pale yellow",
+      "colors": [
+        [
+          "#fff59d",
+          4
+        ],
+        [
+          "#fafafa",
+          1
+        ]
+      ]
+    },
+    {
+      "name": "deep purple",
+      "colors": [
+        [
+          "#4a148c",
+          2
+        ],
+        [
+          "#000000",
+          1
+        ]
+      ]
+    },
+    {
+      "name": "cyan",
+      "colors": [
+        [
+          "#00bcd4",
+          1
+        ],
+        [
+          "#263238",
+          1
+        ]
+      ]
+    },
+    {
+      "name": "orange",
+      "colors": [
+        [
+          "#ff9800",
+          1
+        ],
+        [
+          "#ffffff",
+          2
+        ]
+      ]
+    },
+    {
+      "name": "magenta",
+      "colors": [
+        [
+          "#d81b60",
+          1
+        ]
+      ]
+    },
+    {
+      "name": "greys only",
+      "colors": [
+        [
+          "#ffffff",
+          1
+        ],
+        [
+          "#9e9e9e",
+          1
+        ],
+        [
+          "#202020",
+          1
+        ]
+      ]
+    },
+    {
+      "name": "transparent colour",
+      "colors": [
+        [
+          "#e53935aa",
+          1
+        ],
+        [
+          "#ffffff00",
+          1
+        ]
+      ]
+    },
+    {
+      "name": "a speck of colour",
+      "colors": [
+        [
+          "#808080",
+          1000
+        ],
+        [
+          "#e53935",
+          1
+        ]
+      ]
+    },
+    {
+      "name": "too dark",
+      "colors": [
+        [
+          "#3a0a0a",
+          1
+        ]
+      ]
+    }
+  ],
+  "backgrounds": [
+    {
+      "theme": "default",
+      "bg": "#1b1b1e"
+    },
+    {
+      "theme": "default-light",
+      "bg": "#fdfbff"
+    },
+    {
+      "theme": "washi",
+      "bg": "#1e1a16"
+    },
+    {
+      "theme": "washi-light",
+      "bg": "#faf5ea"
+    },
+    {
+      "theme": "matcha",
+      "bg": "#161a12"
+    },
+    {
+      "theme": "matcha-light",
+      "bg": "#f6f8ee"
+    },
+    {
+      "theme": "yozakura",
+      "bg": "#1c1420"
+    },
+    {
+      "theme": "yozakura-light",
+      "bg": "#fff7fa"
+    },
+    {
+      "theme": "aizome",
+      "bg": "#0f1322"
+    },
+    {
+      "theme": "aizome-light",
+      "bg": "#f6f7fc"
+    },
+    {
+      "theme": "kintsugi",
+      "bg": "#151413"
+    },
+    {
+      "theme": "kintsugi-light",
+      "bg": "#faf8f3"
+    },
+    {
+      "theme": "arcade",
+      "bg": "#120e1f"
+    },
+    {
+      "theme": "arcade-light",
+      "bg": "#fcf7ff"
+    },
+    {
+      "theme": "newsprint",
+      "bg": "#161616"
+    },
+    {
+      "theme": "newsprint-light",
+      "bg": "#f7f6f2"
+    },
+    {
+      "theme": "coral-reef",
+      "bg": "#0d1b24"
+    },
+    {
+      "theme": "coral-reef-light",
+      "bg": "#fff8f6"
+    },
+    {
+      "theme": "pure-black",
+      "bg": "#000000"
+    }
+  ],
+  "expected": [
+    {
+      "cover": "red title on white",
+      "dominant": "#c62828",
+      "schemes": [
+        {
+          "theme": "default",
+          "primary": "#e84b45",
+          "on_primary": "#000000",
+          "primary_container": "#900b18",
+          "on_primary_container": "#ffd9d2"
+        },
+        {
+          "theme": "default-light",
+          "primary": "#c62828",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd9d1",
+          "on_primary_container": "#3e0500"
+        },
+        {
+          "theme": "washi",
+          "primary": "#e74b44",
+          "on_primary": "#000000",
+          "primary_container": "#900d17",
+          "on_primary_container": "#ffd9d2"
+        },
+        {
+          "theme": "washi-light",
+          "primary": "#c62828",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd9d1",
+          "on_primary_container": "#3e0500"
+        },
+        {
+          "theme": "matcha",
+          "primary": "#e54942",
+          "on_primary": "#000000",
+          "primary_container": "#900c17",
+          "on_primary_container": "#ffd9d2"
+        },
+        {
+          "theme": "matcha-light",
+          "primary": "#c62828",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd9d1",
+          "on_primary_container": "#3e0500"
+        },
+        {
+          "theme": "yozakura",
+          "primary": "#e44741",
+          "on_primary": "#000000",
+          "primary_container": "#900b17",
+          "on_primary_container": "#ffd9d2"
+        },
+        {
+          "theme": "yozakura-light",
+          "primary": "#c62828",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd9d1",
+          "on_primary_container": "#3e0500"
+        },
+        {
+          "theme": "aizome",
+          "primary": "#e1453f",
+          "on_primary": "#000000",
+          "primary_container": "#900c17",
+          "on_primary_container": "#ffd9d2"
+        },
+        {
+          "theme": "aizome-light",
+          "primary": "#c62828",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd9d1",
+          "on_primary_container": "#3e0500"
+        },
+        {
+          "theme": "kintsugi",
+          "primary": "#e14640",
+          "on_primary": "#000000",
+          "primary_container": "#8f0d17",
+          "on_primary_container": "#ffd9d2"
+        },
+        {
+          "theme": "kintsugi-light",
+          "primary": "#c62828",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd9d1",
+          "on_primary_container": "#3e0500"
+        },
+        {
+          "theme": "arcade",
+          "primary": "#df433d",
+          "on_primary": "#000000",
+          "primary_container": "#900c16",
+          "on_primary_container": "#ffd9d2"
+        },
+        {
+          "theme": "arcade-light",
+          "primary": "#c62828",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd9d1",
+          "on_primary_container": "#3e0500"
+        },
+        {
+          "theme": "newsprint",
+          "primary": "#e34740",
+          "on_primary": "#000000",
+          "primary_container": "#900c16",
+          "on_primary_container": "#ffd9d2"
+        },
+        {
+          "theme": "newsprint-light",
+          "primary": "#c62828",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd9d1",
+          "on_primary_container": "#3e0500"
+        },
+        {
+          "theme": "coral-reef",
+          "primary": "#e64943",
+          "on_primary": "#000000",
+          "primary_container": "#900b17",
+          "on_primary_container": "#ffd9d2"
+        },
+        {
+          "theme": "coral-reef-light",
+          "primary": "#c62828",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd9d1",
+          "on_primary_container": "#3e0500"
+        },
+        {
+          "theme": "pure-black",
+          "primary": "#d63a36",
+          "on_primary": "#ffffff",
+          "primary_container": "#900b16",
+          "on_primary_container": "#ffd9d2"
+        }
+      ]
+    },
+    {
+      "cover": "blue over yellow",
+      "dominant": "#1e88e5",
+      "schemes": [
+        {
+          "theme": "default",
+          "primary": "#1e88e5",
+          "on_primary": "#000000",
+          "primary_container": "#004985",
+          "on_primary_container": "#d4e3ff"
+        },
+        {
+          "theme": "default-light",
+          "primary": "#0076d0",
+          "on_primary": "#ffffff",
+          "primary_container": "#d5e2ff",
+          "on_primary_container": "#001c3c"
+        },
+        {
+          "theme": "washi",
+          "primary": "#1e88e5",
+          "on_primary": "#000000",
+          "primary_container": "#004985",
+          "on_primary_container": "#d4e3ff"
+        },
+        {
+          "theme": "washi-light",
+          "primary": "#0072c9",
+          "on_primary": "#ffffff",
+          "primary_container": "#d6e2ff",
+          "on_primary_container": "#001c41"
+        },
+        {
+          "theme": "matcha",
+          "primary": "#1e88e5",
+          "on_primary": "#000000",
+          "primary_container": "#004985",
+          "on_primary_container": "#d4e3ff"
+        },
+        {
+          "theme": "matcha-light",
+          "primary": "#0073cb",
+          "on_primary": "#ffffff",
+          "primary_container": "#d6e2ff",
+          "on_primary_container": "#001c41"
+        },
+        {
+          "theme": "yozakura",
+          "primary": "#1e88e5",
+          "on_primary": "#000000",
+          "primary_container": "#004985",
+          "on_primary_container": "#d4e3ff"
+        },
+        {
+          "theme": "yozakura-light",
+          "primary": "#0075cd",
+          "on_primary": "#ffffff",
+          "primary_container": "#d5e3ff",
+          "on_primary_container": "#001d41"
+        },
+        {
+          "theme": "aizome",
+          "primary": "#1e88e5",
+          "on_primary": "#000000",
+          "primary_container": "#004985",
+          "on_primary_container": "#d4e3ff"
+        },
+        {
+          "theme": "aizome-light",
+          "primary": "#0074cb",
+          "on_primary": "#ffffff",
+          "primary_container": "#d5e3ff",
+          "on_primary_container": "#001d41"
+        },
+        {
+          "theme": "kintsugi",
+          "primary": "#1e88e5",
+          "on_primary": "#000000",
+          "primary_container": "#004985",
+          "on_primary_container": "#d4e3ff"
+        },
+        {
+          "theme": "kintsugi-light",
+          "primary": "#0074cc",
+          "on_primary": "#ffffff",
+          "primary_container": "#d5e2ff",
+          "on_primary_container": "#001d41"
+        },
+        {
+          "theme": "arcade",
+          "primary": "#1e88e5",
+          "on_primary": "#000000",
+          "primary_container": "#004985",
+          "on_primary_container": "#d4e3ff"
+        },
+        {
+          "theme": "arcade-light",
+          "primary": "#0075cc",
+          "on_primary": "#ffffff",
+          "primary_container": "#d5e3ff",
+          "on_primary_container": "#001d41"
+        },
+        {
+          "theme": "newsprint",
+          "primary": "#1e88e5",
+          "on_primary": "#000000",
+          "primary_container": "#004985",
+          "on_primary_container": "#d4e3ff"
+        },
+        {
+          "theme": "newsprint-light",
+          "primary": "#0073cb",
+          "on_primary": "#ffffff",
+          "primary_container": "#d6e2ff",
+          "on_primary_container": "#001c41"
+        },
+        {
+          "theme": "coral-reef",
+          "primary": "#1e88e5",
+          "on_primary": "#000000",
+          "primary_container": "#004985",
+          "on_primary_container": "#d4e3ff"
+        },
+        {
+          "theme": "coral-reef-light",
+          "primary": "#0075ce",
+          "on_primary": "#ffffff",
+          "primary_container": "#d5e2ff",
+          "on_primary_container": "#001c3c"
+        },
+        {
+          "theme": "pure-black",
+          "primary": "#1e88e5",
+          "on_primary": "#000000",
+          "primary_container": "#004985",
+          "on_primary_container": "#d4e3ff"
+        }
+      ]
+    },
+    {
+      "cover": "two shades of one hue",
+      "dominant": "#4b9d4f",
+      "schemes": [
+        {
+          "theme": "default",
+          "primary": "#4b9d4f",
+          "on_primary": "#000000",
+          "primary_container": "#055317",
+          "on_primary_container": "#a3f6a1"
+        },
+        {
+          "theme": "default-light",
+          "primary": "#318437",
+          "on_primary": "#ffffff",
+          "primary_container": "#a3f6a0",
+          "on_primary_container": "#052100"
+        },
+        {
+          "theme": "washi",
+          "primary": "#4b9d4f",
+          "on_primary": "#000000",
+          "primary_container": "#055317",
+          "on_primary_container": "#a3f6a1"
+        },
+        {
+          "theme": "washi-light",
+          "primary": "#2d8033",
+          "on_primary": "#ffffff",
+          "primary_container": "#a4f69f",
+          "on_primary_container": "#052100"
+        },
+        {
+          "theme": "matcha",
+          "primary": "#4b9d4f",
+          "on_primary": "#000000",
+          "primary_container": "#055317",
+          "on_primary_container": "#a3f6a1"
+        },
+        {
+          "theme": "matcha-light",
+          "primary": "#2e8134",
+          "on_primary": "#ffffff",
+          "primary_container": "#a3f69f",
+          "on_primary_container": "#052100"
+        },
+        {
+          "theme": "yozakura",
+          "primary": "#4b9d4f",
+          "on_primary": "#000000",
+          "primary_container": "#055317",
+          "on_primary_container": "#a3f6a1"
+        },
+        {
+          "theme": "yozakura-light",
+          "primary": "#308336",
+          "on_primary": "#ffffff",
+          "primary_container": "#a3f6a0",
+          "on_primary_container": "#052100"
+        },
+        {
+          "theme": "aizome",
+          "primary": "#4b9d4f",
+          "on_primary": "#000000",
+          "primary_container": "#055317",
+          "on_primary_container": "#a3f6a1"
+        },
+        {
+          "theme": "aizome-light",
+          "primary": "#2e8235",
+          "on_primary": "#ffffff",
+          "primary_container": "#a3f6a0",
+          "on_primary_container": "#042100"
+        },
+        {
+          "theme": "kintsugi",
+          "primary": "#4b9d4f",
+          "on_primary": "#000000",
+          "primary_container": "#055317",
+          "on_primary_container": "#a3f6a1"
+        },
+        {
+          "theme": "kintsugi-light",
+          "primary": "#2f8235",
+          "on_primary": "#ffffff",
+          "primary_container": "#a3f6a0",
+          "on_primary_container": "#052100"
+        },
+        {
+          "theme": "arcade",
+          "primary": "#4b9d4f",
+          "on_primary": "#000000",
+          "primary_container": "#055317",
+          "on_primary_container": "#a3f6a1"
+        },
+        {
+          "theme": "arcade-light",
+          "primary": "#2f8335",
+          "on_primary": "#ffffff",
+          "primary_container": "#a3f69f",
+          "on_primary_container": "#042100"
+        },
+        {
+          "theme": "newsprint",
+          "primary": "#4b9d4f",
+          "on_primary": "#000000",
+          "primary_container": "#055317",
+          "on_primary_container": "#a3f6a1"
+        },
+        {
+          "theme": "newsprint-light",
+          "primary": "#2e8134",
+          "on_primary": "#ffffff",
+          "primary_container": "#a3f69f",
+          "on_primary_container": "#052100"
+        },
+        {
+          "theme": "coral-reef",
+          "primary": "#4b9d4f",
+          "on_primary": "#000000",
+          "primary_container": "#055317",
+          "on_primary_container": "#a3f6a1"
+        },
+        {
+          "theme": "coral-reef-light",
+          "primary": "#308336",
+          "on_primary": "#ffffff",
+          "primary_container": "#a3f6a0",
+          "on_primary_container": "#052100"
+        },
+        {
+          "theme": "pure-black",
+          "primary": "#4b9d4f",
+          "on_primary": "#000000",
+          "primary_container": "#055317",
+          "on_primary_container": "#a3f6a1"
+        }
+      ]
+    },
+    {
+      "cover": "pale yellow",
+      "dominant": "#fff59d",
+      "schemes": [
+        {
+          "theme": "default",
+          "primary": "#fff59d",
+          "on_primary": "#000000",
+          "primary_container": "#4b4904",
+          "on_primary_container": "#efe58e"
+        },
+        {
+          "theme": "default-light",
+          "primary": "#817617",
+          "on_primary": "#ffffff",
+          "primary_container": "#f6e382",
+          "on_primary_container": "#211c00"
+        },
+        {
+          "theme": "washi",
+          "primary": "#fff59d",
+          "on_primary": "#000000",
+          "primary_container": "#4b4904",
+          "on_primary_container": "#efe58e"
+        },
+        {
+          "theme": "washi-light",
+          "primary": "#7d7211",
+          "on_primary": "#ffffff",
+          "primary_container": "#f6e382",
+          "on_primary_container": "#211c00"
+        },
+        {
+          "theme": "matcha",
+          "primary": "#fff59d",
+          "on_primary": "#000000",
+          "primary_container": "#4b4904",
+          "on_primary_container": "#efe58e"
+        },
+        {
+          "theme": "matcha-light",
+          "primary": "#7e7313",
+          "on_primary": "#ffffff",
+          "primary_container": "#f6e382",
+          "on_primary_container": "#211c00"
+        },
+        {
+          "theme": "yozakura",
+          "primary": "#fff59d",
+          "on_primary": "#000000",
+          "primary_container": "#4b4904",
+          "on_primary_container": "#efe58e"
+        },
+        {
+          "theme": "yozakura-light",
+          "primary": "#7f7415",
+          "on_primary": "#ffffff",
+          "primary_container": "#f6e383",
+          "on_primary_container": "#211c00"
+        },
+        {
+          "theme": "aizome",
+          "primary": "#fff59d",
+          "on_primary": "#000000",
+          "primary_container": "#4b4904",
+          "on_primary_container": "#efe58e"
+        },
+        {
+          "theme": "aizome-light",
+          "primary": "#7e7313",
+          "on_primary": "#ffffff",
+          "primary_container": "#f6e382",
+          "on_primary_container": "#211c00"
+        },
+        {
+          "theme": "kintsugi",
+          "primary": "#fff59d",
+          "on_primary": "#000000",
+          "primary_container": "#4b4904",
+          "on_primary_container": "#efe58e"
+        },
+        {
+          "theme": "kintsugi-light",
+          "primary": "#7e7414",
+          "on_primary": "#ffffff",
+          "primary_container": "#f5e482",
+          "on_primary_container": "#211c00"
+        },
+        {
+          "theme": "arcade",
+          "primary": "#fff59d",
+          "on_primary": "#000000",
+          "primary_container": "#4b4904",
+          "on_primary_container": "#efe58e"
+        },
+        {
+          "theme": "arcade-light",
+          "primary": "#7f7415",
+          "on_primary": "#ffffff",
+          "primary_container": "#f6e383",
+          "on_primary_container": "#211c00"
+        },
+        {
+          "theme": "newsprint",
+          "primary": "#fff59d",
+          "on_primary": "#000000",
+          "primary_container": "#4b4904",
+          "on_primary_container": "#efe58e"
+        },
+        {
+          "theme": "newsprint-light",
+          "primary": "#7d7211",
+          "on_primary": "#ffffff",
+          "primary_container": "#f6e382",
+          "on_primary_container": "#211c00"
+        },
+        {
+          "theme": "coral-reef",
+          "primary": "#fff59d",
+          "on_primary": "#000000",
+          "primary_container": "#4b4904",
+          "on_primary_container": "#efe58e"
+        },
+        {
+          "theme": "coral-reef-light",
+          "primary": "#7f7415",
+          "on_primary": "#ffffff",
+          "primary_container": "#f6e383",
+          "on_primary_container": "#211c00"
+        },
+        {
+          "theme": "pure-black",
+          "primary": "#fff59d",
+          "on_primary": "#000000",
+          "primary_container": "#4b4904",
+          "on_primary_container": "#efe58e"
+        }
+      ]
+    },
+    {
+      "cover": "deep purple",
+      "dominant": "#4a148c",
+      "schemes": [
+        {
+          "theme": "default",
+          "primary": "#946ce4",
+          "on_primary": "#000000",
+          "primary_container": "#4f309f",
+          "on_primary_container": "#ebdcff"
+        },
+        {
+          "theme": "default-light",
+          "primary": "#4a148c",
+          "on_primary": "#ffffff",
+          "primary_container": "#efdbff",
+          "on_primary_container": "#26005d"
+        },
+        {
+          "theme": "washi",
+          "primary": "#946be4",
+          "on_primary": "#000000",
+          "primary_container": "#4f2fa0",
+          "on_primary_container": "#ebdcff"
+        },
+        {
+          "theme": "washi-light",
+          "primary": "#4a148c",
+          "on_primary": "#ffffff",
+          "primary_container": "#efdbff",
+          "on_primary_container": "#26005d"
+        },
+        {
+          "theme": "matcha",
+          "primary": "#926ae2",
+          "on_primary": "#000000",
+          "primary_container": "#4f2f9f",
+          "on_primary_container": "#ebdcff"
+        },
+        {
+          "theme": "matcha-light",
+          "primary": "#4a148c",
+          "on_primary": "#ffffff",
+          "primary_container": "#efdbff",
+          "on_primary_container": "#26005d"
+        },
+        {
+          "theme": "yozakura",
+          "primary": "#9168e1",
+          "on_primary": "#000000",
+          "primary_container": "#4f2fa0",
+          "on_primary_container": "#ebdcff"
+        },
+        {
+          "theme": "yozakura-light",
+          "primary": "#4a148c",
+          "on_primary": "#ffffff",
+          "primary_container": "#efdbff",
+          "on_primary_container": "#26005d"
+        },
+        {
+          "theme": "aizome",
+          "primary": "#8f66de",
+          "on_primary": "#000000",
+          "primary_container": "#502f9f",
+          "on_primary_container": "#ebdcff"
+        },
+        {
+          "theme": "aizome-light",
+          "primary": "#4a148c",
+          "on_primary": "#ffffff",
+          "primary_container": "#efdbff",
+          "on_primary_container": "#26005d"
+        },
+        {
+          "theme": "kintsugi",
+          "primary": "#8f67df",
+          "on_primary": "#000000",
+          "primary_container": "#4f2f9f",
+          "on_primary_container": "#ebdcff"
+        },
+        {
+          "theme": "kintsugi-light",
+          "primary": "#4a148c",
+          "on_primary": "#ffffff",
+          "primary_container": "#efdbff",
+          "on_primary_container": "#26005d"
+        },
+        {
+          "theme": "arcade",
+          "primary": "#8d64dc",
+          "on_primary": "#000000",
+          "primary_container": "#502f9f",
+          "on_primary_container": "#ebdcff"
+        },
+        {
+          "theme": "arcade-light",
+          "primary": "#4a148c",
+          "on_primary": "#ffffff",
+          "primary_container": "#efdbff",
+          "on_primary_container": "#26005d"
+        },
+        {
+          "theme": "newsprint",
+          "primary": "#9068e0",
+          "on_primary": "#000000",
+          "primary_container": "#4f2f9f",
+          "on_primary_container": "#ebdcff"
+        },
+        {
+          "theme": "newsprint-light",
+          "primary": "#4a148c",
+          "on_primary": "#ffffff",
+          "primary_container": "#efdbff",
+          "on_primary_container": "#26005d"
+        },
+        {
+          "theme": "coral-reef",
+          "primary": "#936ae3",
+          "on_primary": "#000000",
+          "primary_container": "#4f2fa0",
+          "on_primary_container": "#ebdcff"
+        },
+        {
+          "theme": "coral-reef-light",
+          "primary": "#4a148c",
+          "on_primary": "#ffffff",
+          "primary_container": "#efdbff",
+          "on_primary_container": "#26005d"
+        },
+        {
+          "theme": "pure-black",
+          "primary": "#855dd4",
+          "on_primary": "#ffffff",
+          "primary_container": "#502f9f",
+          "on_primary_container": "#ebdcff"
+        }
+      ]
+    },
+    {
+      "cover": "cyan",
+      "dominant": "#00bcd4",
+      "schemes": [
+        {
+          "theme": "default",
+          "primary": "#00bcd4",
+          "on_primary": "#000000",
+          "primary_container": "#054e59",
+          "on_primary_container": "#69f5ff"
+        },
+        {
+          "theme": "default-light",
+          "primary": "#008091",
+          "on_primary": "#ffffff",
+          "primary_container": "#93f0ff",
+          "on_primary_container": "#002026"
+        },
+        {
+          "theme": "washi",
+          "primary": "#00bcd4",
+          "on_primary": "#000000",
+          "primary_container": "#054e59",
+          "on_primary_container": "#69f5ff"
+        },
+        {
+          "theme": "washi-light",
+          "primary": "#007c8d",
+          "on_primary": "#ffffff",
+          "primary_container": "#96f0ff",
+          "on_primary_container": "#002026"
+        },
+        {
+          "theme": "matcha",
+          "primary": "#00bcd4",
+          "on_primary": "#000000",
+          "primary_container": "#054e59",
+          "on_primary_container": "#69f5ff"
+        },
+        {
+          "theme": "matcha-light",
+          "primary": "#007d8e",
+          "on_primary": "#ffffff",
+          "primary_container": "#95f0ff",
+          "on_primary_container": "#002026"
+        },
+        {
+          "theme": "yozakura",
+          "primary": "#00bcd4",
+          "on_primary": "#000000",
+          "primary_container": "#054e59",
+          "on_primary_container": "#69f5ff"
+        },
+        {
+          "theme": "yozakura-light",
+          "primary": "#007e8f",
+          "on_primary": "#ffffff",
+          "primary_container": "#95f0ff",
+          "on_primary_container": "#002026"
+        },
+        {
+          "theme": "aizome",
+          "primary": "#00bcd4",
+          "on_primary": "#000000",
+          "primary_container": "#054e59",
+          "on_primary_container": "#69f5ff"
+        },
+        {
+          "theme": "aizome-light",
+          "primary": "#007d8e",
+          "on_primary": "#ffffff",
+          "primary_container": "#95f0ff",
+          "on_primary_container": "#002026"
+        },
+        {
+          "theme": "kintsugi",
+          "primary": "#00bcd4",
+          "on_primary": "#000000",
+          "primary_container": "#054e59",
+          "on_primary_container": "#69f5ff"
+        },
+        {
+          "theme": "kintsugi-light",
+          "primary": "#007e8f",
+          "on_primary": "#ffffff",
+          "primary_container": "#95f0ff",
+          "on_primary_container": "#002026"
+        },
+        {
+          "theme": "arcade",
+          "primary": "#00bcd4",
+          "on_primary": "#000000",
+          "primary_container": "#054e59",
+          "on_primary_container": "#69f5ff"
+        },
+        {
+          "theme": "arcade-light",
+          "primary": "#007e8f",
+          "on_primary": "#ffffff",
+          "primary_container": "#95f0ff",
+          "on_primary_container": "#002026"
+        },
+        {
+          "theme": "newsprint",
+          "primary": "#00bcd4",
+          "on_primary": "#000000",
+          "primary_container": "#054e59",
+          "on_primary_container": "#69f5ff"
+        },
+        {
+          "theme": "newsprint-light",
+          "primary": "#007c8d",
+          "on_primary": "#ffffff",
+          "primary_container": "#96f0ff",
+          "on_primary_container": "#002026"
+        },
+        {
+          "theme": "coral-reef",
+          "primary": "#00bcd4",
+          "on_primary": "#000000",
+          "primary_container": "#054e59",
+          "on_primary_container": "#69f5ff"
+        },
+        {
+          "theme": "coral-reef-light",
+          "primary": "#007f90",
+          "on_primary": "#ffffff",
+          "primary_container": "#94f0ff",
+          "on_primary_container": "#002026"
+        },
+        {
+          "theme": "pure-black",
+          "primary": "#00bcd4",
+          "on_primary": "#000000",
+          "primary_container": "#054e59",
+          "on_primary_container": "#69f5ff"
+        }
+      ]
+    },
+    {
+      "cover": "orange",
+      "dominant": "#ff9800",
+      "schemes": [
+        {
+          "theme": "default",
+          "primary": "#ff9800",
+          "on_primary": "#000000",
+          "primary_container": "#693c00",
+          "on_primary_container": "#ffdab4"
+        },
+        {
+          "theme": "default-light",
+          "primary": "#aa6400",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffdab3",
+          "on_primary_container": "#2c1700"
+        },
+        {
+          "theme": "washi",
+          "primary": "#ff9800",
+          "on_primary": "#000000",
+          "primary_container": "#693c00",
+          "on_primary_container": "#ffdab4"
+        },
+        {
+          "theme": "washi-light",
+          "primary": "#a56000",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffdab4",
+          "on_primary_container": "#2c1700"
+        },
+        {
+          "theme": "matcha",
+          "primary": "#ff9800",
+          "on_primary": "#000000",
+          "primary_container": "#693c00",
+          "on_primary_container": "#ffdab4"
+        },
+        {
+          "theme": "matcha-light",
+          "primary": "#a66100",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffdab4",
+          "on_primary_container": "#2c1700"
+        },
+        {
+          "theme": "yozakura",
+          "primary": "#ff9800",
+          "on_primary": "#000000",
+          "primary_container": "#693c00",
+          "on_primary_container": "#ffdab4"
+        },
+        {
+          "theme": "yozakura-light",
+          "primary": "#a86200",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffdab3",
+          "on_primary_container": "#2c1700"
+        },
+        {
+          "theme": "aizome",
+          "primary": "#ff9800",
+          "on_primary": "#000000",
+          "primary_container": "#693c00",
+          "on_primary_container": "#ffdab4"
+        },
+        {
+          "theme": "aizome-light",
+          "primary": "#a76100",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffdab4",
+          "on_primary_container": "#2c1700"
+        },
+        {
+          "theme": "kintsugi",
+          "primary": "#ff9800",
+          "on_primary": "#000000",
+          "primary_container": "#693c00",
+          "on_primary_container": "#ffdab4"
+        },
+        {
+          "theme": "kintsugi-light",
+          "primary": "#a76200",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffdab3",
+          "on_primary_container": "#2c1700"
+        },
+        {
+          "theme": "arcade",
+          "primary": "#ff9800",
+          "on_primary": "#000000",
+          "primary_container": "#693c00",
+          "on_primary_container": "#ffdab4"
+        },
+        {
+          "theme": "arcade-light",
+          "primary": "#a86200",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffdab3",
+          "on_primary_container": "#2c1700"
+        },
+        {
+          "theme": "newsprint",
+          "primary": "#ff9800",
+          "on_primary": "#000000",
+          "primary_container": "#693c00",
+          "on_primary_container": "#ffdab4"
+        },
+        {
+          "theme": "newsprint-light",
+          "primary": "#a56100",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffdbb4",
+          "on_primary_container": "#2b1700"
+        },
+        {
+          "theme": "coral-reef",
+          "primary": "#ff9800",
+          "on_primary": "#000000",
+          "primary_container": "#693c00",
+          "on_primary_container": "#ffdab4"
+        },
+        {
+          "theme": "coral-reef-light",
+          "primary": "#a86200",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffdab3",
+          "on_primary_container": "#2c1700"
+        },
+        {
+          "theme": "pure-black",
+          "primary": "#ff9800",
+          "on_primary": "#000000",
+          "primary_container": "#693c00",
+          "on_primary_container": "#ffdab4"
+        }
+      ]
+    },
+    {
+      "cover": "magenta",
+      "dominant": "#d81b60",
+      "schemes": [
+        {
+          "theme": "default",
+          "primary": "#ef3a72",
+          "on_primary": "#000000",
+          "primary_container": "#8c0f3c",
+          "on_primary_container": "#ffd8de"
+        },
+        {
+          "theme": "default-light",
+          "primary": "#d81b60",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd8de",
+          "on_primary_container": "#400016"
+        },
+        {
+          "theme": "washi",
+          "primary": "#ef3972",
+          "on_primary": "#000000",
+          "primary_container": "#8c0e3c",
+          "on_primary_container": "#ffd7de"
+        },
+        {
+          "theme": "washi-light",
+          "primary": "#d81b60",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd8de",
+          "on_primary_container": "#400016"
+        },
+        {
+          "theme": "matcha",
+          "primary": "#ed3670",
+          "on_primary": "#000000",
+          "primary_container": "#8c0e3c",
+          "on_primary_container": "#ffd7de"
+        },
+        {
+          "theme": "matcha-light",
+          "primary": "#d81b60",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd8de",
+          "on_primary_container": "#400016"
+        },
+        {
+          "theme": "yozakura",
+          "primary": "#eb356f",
+          "on_primary": "#000000",
+          "primary_container": "#8c0f3c",
+          "on_primary_container": "#ffd8de"
+        },
+        {
+          "theme": "yozakura-light",
+          "primary": "#d81b60",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd8de",
+          "on_primary_container": "#400016"
+        },
+        {
+          "theme": "aizome",
+          "primary": "#e9326d",
+          "on_primary": "#000000",
+          "primary_container": "#8c0e3c",
+          "on_primary_container": "#ffd7de"
+        },
+        {
+          "theme": "aizome-light",
+          "primary": "#d81b60",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd8de",
+          "on_primary_container": "#400016"
+        },
+        {
+          "theme": "kintsugi",
+          "primary": "#e9326d",
+          "on_primary": "#000000",
+          "primary_container": "#8c0e3c",
+          "on_primary_container": "#ffd7de"
+        },
+        {
+          "theme": "kintsugi-light",
+          "primary": "#d81b60",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd8de",
+          "on_primary_container": "#400016"
+        },
+        {
+          "theme": "arcade",
+          "primary": "#e72f6b",
+          "on_primary": "#000000",
+          "primary_container": "#8c0e3c",
+          "on_primary_container": "#ffd7de"
+        },
+        {
+          "theme": "arcade-light",
+          "primary": "#d81b60",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd8de",
+          "on_primary_container": "#400016"
+        },
+        {
+          "theme": "newsprint",
+          "primary": "#eb346e",
+          "on_primary": "#000000",
+          "primary_container": "#8c0e3c",
+          "on_primary_container": "#ffd7de"
+        },
+        {
+          "theme": "newsprint-light",
+          "primary": "#d81b60",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd8de",
+          "on_primary_container": "#400016"
+        },
+        {
+          "theme": "coral-reef",
+          "primary": "#ed3871",
+          "on_primary": "#000000",
+          "primary_container": "#8c0f3c",
+          "on_primary_container": "#ffd8de"
+        },
+        {
+          "theme": "coral-reef-light",
+          "primary": "#d81b60",
+          "on_primary": "#ffffff",
+          "primary_container": "#ffd8de",
+          "on_primary_container": "#400016"
+        },
+        {
+          "theme": "pure-black",
+          "primary": "#dd2464",
+          "on_primary": "#ffffff",
+          "primary_container": "#8c0f3c",
+          "on_primary_container": "#ffd8de"
+        }
+      ]
+    },
+    {
+      "cover": "greys only",
+      "dominant": null,
+      "schemes": []
+    },
+    {
+      "cover": "transparent colour",
+      "dominant": null,
+      "schemes": []
+    },
+    {
+      "cover": "a speck of colour",
+      "dominant": null,
+      "schemes": []
+    },
+    {
+      "cover": "too dark",
+      "dominant": null,
+      "schemes": []
+    }
+  ]
+}

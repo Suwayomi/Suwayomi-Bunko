@@ -6,10 +6,9 @@
 
 package dev.bunko.domain.category.interactor
 
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.category.service.CategoryRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
 import me.tatarka.inject.annotations.Inject
 
 @Inject
@@ -19,18 +18,8 @@ class ReorderCategory(
     suspend fun await(
         categoryId: Long,
         position: Int,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(categoryId, position)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to move category $categoryId to $position" }
-        }
-        .collect()
-
-    fun asFlow(
-        categoryId: Long,
-        position: Int,
-    ) = categoryRepository.reorderCategory(categoryId, position)
+    ): Result<Unit> =
+        log.logged({ "Failed to move category $categoryId to $position" }) { categoryRepository.reorderCategory(categoryId, position) }
 
     companion object {
         private val log = logging()

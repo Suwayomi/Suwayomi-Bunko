@@ -6,22 +6,23 @@
 
 package dev.bunko.ui.base.chapter
 
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.PersistentSet
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 class ChapterSelection {
-    private val _ids = MutableStateFlow<ImmutableList<Long>>(persistentListOf())
-    val ids: StateFlow<ImmutableList<Long>> = _ids.asStateFlow()
+    private val _ids = MutableStateFlow<PersistentSet<Long>>(persistentSetOf())
+    val ids: StateFlow<ImmutableSet<Long>> = _ids.asStateFlow()
 
     private var lastSelectedId: Long? = null
 
     fun select(id: Long) {
-        _ids.update { (it + id).distinct().toImmutableList() }
+        _ids.update { it.add(id) }
         lastSelectedId = id
     }
 
@@ -32,25 +33,24 @@ class ChapterSelection {
         _ids.update { selected ->
             val from = lastSelectedId?.takeIf { it in selected }?.let(visibleIds::indexOf) ?: -1
             val to = visibleIds.indexOf(id)
-            val added = if (from < 0 || to < 0) listOf(id) else visibleIds.subList(minOf(from, to), maxOf(from, to) + 1)
-            (selected + added).distinct().toImmutableList()
+            selected.addAll(if (from < 0 || to < 0) listOf(id) else visibleIds.subList(minOf(from, to), maxOf(from, to) + 1))
         }
         lastSelectedId = id
     }
 
     fun unselect(id: Long) {
-        _ids.update { (it - id).toImmutableList() }
+        _ids.update { it.remove(id) }
     }
 
     fun selectAll(visibleIds: List<Long>) {
-        _ids.value = visibleIds.toImmutableList()
+        _ids.value = visibleIds.toPersistentSet()
     }
 
     fun invert(visibleIds: List<Long>) {
-        _ids.update { selected -> (visibleIds - selected.toSet()).toImmutableList() }
+        _ids.update { selected -> visibleIds.filterNot { it in selected }.toPersistentSet() }
     }
 
     fun clear() {
-        _ids.value = persistentListOf()
+        _ids.value = persistentSetOf()
     }
 }

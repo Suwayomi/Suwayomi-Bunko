@@ -24,6 +24,6 @@ fragment ChapterFragment on ChapterType {
 fragment ChapterWithMangaFragment on ChapterType {
   ...ChapterFragment
   manga {
-    ...MangaFragment
+    ...MangaItemFragment
   }
 }

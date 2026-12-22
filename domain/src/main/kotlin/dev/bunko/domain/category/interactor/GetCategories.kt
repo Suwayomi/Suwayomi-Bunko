@@ -7,11 +7,13 @@
 package dev.bunko.domain.category.interactor
 
 import dev.bunko.domain.ServerListeners
+import dev.bunko.domain.base.logged
+import dev.bunko.domain.category.model.Category
 import dev.bunko.domain.category.service.CategoryRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.firstOrNull
 import me.tatarka.inject.annotations.Inject
 
 @Inject
@@ -19,32 +21,23 @@ class GetCategories(
     private val categoryRepository: CategoryRepository,
     private val serverListeners: ServerListeners,
 ) {
-    suspend fun await(
-        dropDefault: Boolean = false,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(dropDefault)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to get categories" }
-        }
-        .firstOrNull()
+    suspend fun await(dropDefault: Boolean = false): Result<List<Category>> =
+        log.logged({ "Failed to get categories" }) { categoryRepository.getCategories().first().dropDefault(dropDefault) }
 
     fun asFlow(
         dropDefault: Boolean = false,
         cacheFirst: Boolean = false,
-    ) = serverListeners.combineCategoryManga(
-        categoryRepository.getCategories(),
-        cached = if (cacheFirst) categoryRepository.getCategories(cacheFirst = true) else null,
-    ).map { categories ->
-        if (dropDefault) {
-            categories.filterNot { it.name.equals("default", true) }
-        } else {
-            categories
-        }
-    }
+    ): Flow<List<Category>> =
+        serverListeners.combineCategoryManga(
+            categoryRepository.getCategories(),
+            cached = if (cacheFirst) categoryRepository.getCategories(cacheFirst = true) else null,
+        ).map { it.dropDefault(dropDefault) }
 
+    private fun List<Category>.dropDefault(drop: Boolean) = if (drop) withoutDefault() else this
 
     companion object {
         private val log = logging()
     }
 }
+
+fun List<Category>.withoutDefault(): List<Category> = filterNot { it.id == Category.DEFAULT_ID }

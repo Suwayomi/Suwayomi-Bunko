@@ -28,6 +28,14 @@ object Notifications {
     const val CHANNEL_APP_UPDATE = "app_apk_update_channel"
     const val ID_UPDATES_TO_APP = -201
 
+    private const val LEGACY_EXTENSIONS_CHANNEL = "ext_apk_update_channel"
+    private const val LEGACY_CHANNELS_UNTIL = 10
+
+    fun deleteLegacyChannels(context: Context, migratedFrom: Int) {
+        if (migratedFrom > LEGACY_CHANNELS_UNTIL) return
+        NotificationManagerCompat.from(context).deleteNotificationChannel(LEGACY_EXTENSIONS_CHANNEL)
+    }
+
     fun createChannels(context: Context) {
         val notificationService = NotificationManagerCompat.from(context)
 
@@ -44,8 +52,6 @@ object Notifications {
                 },
             ),
         )
-
-        listOf("library_updates_channel", "ext_apk_update_channel").forEach(notificationService::deleteNotificationChannel)
 
         notificationService.createNotificationChannelsCompat(
             listOf(

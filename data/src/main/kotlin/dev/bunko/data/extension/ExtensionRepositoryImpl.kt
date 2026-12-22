@@ -7,79 +7,51 @@
 package dev.bunko.data.extension
 
 import dev.bunko.data.ApolloAppClient
+import dev.bunko.data.util.answered
+import dev.bunko.data.util.mutate
 import dev.bunko.data.graphql.FetchExtensionsMutation
 import dev.bunko.data.graphql.InstallExtensionMutation
 import dev.bunko.data.graphql.InstallExternalExtensionMutation
 import dev.bunko.data.graphql.UninstallExtensionMutation
 import dev.bunko.data.graphql.UpdateExtensionMutation
 import dev.bunko.data.graphql.fragment.ExtensionFragment
+import dev.bunko.data.server.LongCall
 import dev.bunko.domain.extension.model.Extension
 import dev.bunko.domain.extension.service.ExtensionRepository
-import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.DefaultUpload
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import okio.Source
 
 class ExtensionRepositoryImpl(
-    private val apolloAppClient: ApolloAppClient,
+    private val apollo: ApolloAppClient,
 ) : ExtensionRepository {
-    val apolloClient: ApolloClient
-        get() = apolloAppClient.value
+    override suspend fun getExtensionList(): List<Extension> =
+        apollo.mutate(FetchExtensionsMutation())
+            .fetchExtensions.answered("list the extensions")
+            .extensions.map { it.extensionFragment.toExtension() }
 
-    override fun getExtensionList(): Flow<List<Extension>> =
-        apolloClient.mutation(
-            FetchExtensionsMutation(),
-        )
-            .toFlow()
-            .map {
-                it.dataAssertNoErrors.fetchExtensions!!.extensions.map { it.extensionFragment.toExtension() }
-            }
-
-    override fun installExtension(
+    override suspend fun installExtension(
         source: Source,
         fileName: String,
-    ): Flow<Unit> =
-        apolloClient.mutation(
-            InstallExternalExtensionMutation(
-                DefaultUpload.Builder()
-                    .content { sink -> source.use(sink::writeAll) }
-                    .fileName(fileName)
-                    .contentType("application/octet-stream")
-                    .build(),
-            ),
-        )
-            .toFlow()
-            .map {
-                it.dataAssertNoErrors.installExternalExtension!!
-            }
+    ) {
+        val upload = DefaultUpload.Builder()
+            .content { sink -> source.use(sink::writeAll) }
+            .fileName(fileName)
+            .contentType("application/octet-stream")
+            .build()
+        apollo.mutate(InstallExternalExtensionMutation(upload), LongCall).installExternalExtension.answered("install the extension")
+    }
 
-    override fun installExtension(pkgName: String): Flow<Unit> =
-        apolloClient.mutation(
-            InstallExtensionMutation(pkgName),
-        )
-            .toFlow()
-            .map {
-                it.dataAssertNoErrors.updateExtension
-            }
+    override suspend fun installExtension(pkgName: String) {
+        apollo.mutate(InstallExtensionMutation(pkgName))
+    }
 
-    override fun updateExtension(pkgName: String): Flow<Unit> =
-        apolloClient.mutation(
-            UpdateExtensionMutation(pkgName),
-        )
-            .toFlow()
-            .map {
-                it.dataAssertNoErrors.updateExtension
-            }
+    override suspend fun updateExtension(pkgName: String) {
+        apollo.mutate(UpdateExtensionMutation(pkgName))
+    }
 
-    override fun uninstallExtension(pkgName: String): Flow<Unit> =
-        apolloClient.mutation(
-            UninstallExtensionMutation(pkgName),
-        )
-            .toFlow()
-            .map {
-                it.dataAssertNoErrors.updateExtension
-            }
+    override suspend fun uninstallExtension(pkgName: String) {
+        apollo.mutate(UninstallExtensionMutation(pkgName))
+    }
 
     companion object {
         internal fun ExtensionFragment.toExtension(): Extension =
@@ -89,7 +61,6 @@ class ExtensionRepositoryImpl(
                 versionName = versionName,
                 versionCode = versionCode,
                 lang = lang,
-                apkName = apkName,
                 iconUrl = iconUrl,
                 installed = isInstalled,
                 hasUpdate = hasUpdate,

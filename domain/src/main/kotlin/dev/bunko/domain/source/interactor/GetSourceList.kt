@@ -6,25 +6,17 @@
 
 package dev.bunko.domain.source.interactor
 
+import dev.bunko.domain.base.logged
+import dev.bunko.domain.source.model.Source
 import dev.bunko.domain.source.service.SourceRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.singleOrNull
 import me.tatarka.inject.annotations.Inject
 
 @Inject
 class GetSourceList(
     private val sourceRepository: SourceRepository,
 ) {
-    suspend fun await(onError: suspend (Throwable) -> Unit = {}) =
-        asFlow()
-            .catch {
-                onError(it)
-                log.warn(it) { "Failed to get source list" }
-            }
-            .singleOrNull()
-
-    fun asFlow() = sourceRepository.getSourceList()
+    suspend fun await(): Result<List<Source>> = log.logged({ "Failed to get source list" }) { sourceRepository.getSourceList() }
 
     companion object {
         private val log = logging()

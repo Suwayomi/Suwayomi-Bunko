@@ -27,7 +27,7 @@ class ReaderModePreferences(
     fun continuous(): Preference<Boolean> = preferenceStore.getBoolean("continuous", defaultMode?.continuous ?: false)
 
     fun direction(): Preference<Direction> =
-        preferenceStore.getJsonObject(
+        preferenceStore.getEnum(
             "direction",
             defaultMode?.direction ?: Direction.Down,
             Direction.serializer(),
@@ -36,7 +36,7 @@ class ReaderModePreferences(
     fun padding(): Preference<Int> = preferenceStore.getInt("padding", defaultMode?.padding ?: 0)
 
     fun imageScale(): Preference<ImageScale> =
-        preferenceStore.getJsonObject(
+        preferenceStore.getEnum(
             "image_scale",
             defaultMode?.imageScale ?: ImageScale.FitScreen,
             ImageScale.serializer(),
@@ -59,7 +59,7 @@ class ReaderModePreferences(
         )
 
     fun navigationMode(): Preference<NavigationMode> =
-        preferenceStore.getJsonObject(
+        preferenceStore.getEnum(
             "navigation",
             defaultMode?.navigationMode ?: NavigationMode.LNavigation,
             NavigationMode.serializer(),

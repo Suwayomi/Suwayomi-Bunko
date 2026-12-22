@@ -25,7 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.bunko.i18n.MR
-import dev.bunko.ui.base.offline.OfflineState
+import dev.bunko.domain.offline.model.OfflineState
 import dev.bunko.uicore.resources.stringResource
 
 @Composable
@@ -49,7 +49,7 @@ fun OfflineChapterButton(
                 Icons.Outlined.PhoneAndroid,
                 stringResource(MR.strings.offline_save),
                 Modifier.size(22.dp),
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             is OfflineState.Downloading -> CircularProgressIndicator(

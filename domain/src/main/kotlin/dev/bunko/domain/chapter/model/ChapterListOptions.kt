@@ -6,12 +6,10 @@
 
 package dev.bunko.domain.chapter.model
 
-import androidx.compose.runtime.Immutable
 import dev.bunko.domain.library.model.FilterState
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Immutable
 data class ChapterListOptions(
     val unread: FilterState = FilterState.IGNORED,
     val downloaded: FilterState = FilterState.IGNORED,
@@ -23,10 +21,6 @@ data class ChapterListOptions(
 ) {
     // scanlators are specific to one entry, so they never become part of a default
     fun asDefault(): ChapterListOptions = copy(excludedScanlators = emptySet())
-
-    companion object {
-        const val META_KEY = "@@bunkoChapterOptions"
-    }
 }
 
 @Serializable

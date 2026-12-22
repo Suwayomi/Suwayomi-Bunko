@@ -6,16 +6,13 @@
 
 package dev.bunko.domain.extension.model
 
-import androidx.compose.runtime.Immutable
 
-@Immutable
 data class Extension(
     val name: String,
     val pkgName: String,
     val versionName: String,
     val versionCode: Int,
     val lang: String,
-    val apkName: String,
     val iconUrl: String,
     val installed: Boolean,
     val hasUpdate: Boolean,

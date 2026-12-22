@@ -6,31 +6,21 @@
 
 package dev.bunko.ui.settings
 
-import dev.bunko.ui.base.userMessage
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
+import dev.bunko.ui.base.screen.BaseScreen
+import dev.bunko.ui.base.ListScreen
+import dev.bunko.uicore.theme.BunkoMetrics
+import dev.bunko.ui.base.toastFailure
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Scaffold
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,29 +40,20 @@ import dev.bunko.domain.backup.model.RestoreStatus
 import dev.bunko.i18n.MR
 import dev.bunko.ui.base.file.rememberFileChooser
 import dev.bunko.ui.base.file.rememberFileSaver
-import dev.bunko.ui.base.model.StableHolder
-import dev.bunko.ui.base.navigation.Toolbar
 import dev.bunko.ui.base.prefs.PreferenceRow
-import dev.bunko.ui.main.components.bottomNav
 import dev.bunko.ui.viewModel
-import dev.bunko.uicore.components.VerticalScrollbar
-import dev.bunko.uicore.components.rememberScrollbarAdapter
 import dev.bunko.uicore.resources.stringResource
 import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.ScreenKey
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import com.diamondedge.logging.logging
 import io.ktor.client.plugins.onDownload
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
@@ -81,8 +62,6 @@ import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import me.tatarka.inject.annotations.Inject
 import okio.FileSystem
 import okio.Path
@@ -99,23 +78,24 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
+import dev.bunko.core.di.ApplicationScope
+import dev.bunko.domain.backup.model.MissingSource
 
-class SettingsBackupScreen : Screen {
-    override val key: ScreenKey = uniqueScreenKey
-
+class SettingsBackupScreen : BaseScreen() {
     @Composable
     override fun Content() {
         val vm = viewModel { settingsBackupViewModel() }
         SettingsBackupScreenContent(
-            restoreStatus = vm.restoreStatus.collectAsState().value,
-            creatingStatus = vm.creatingStatus.collectAsState().value,
-            missingSourceFlowHolder = vm.missingSourceFlow,
-            createFlowHolder = vm.createFlow,
+            restoreStatus = vm.restoreStatus.collectAsStateWithLifecycle().value,
+            creatingStatus = vm.creatingStatus.collectAsStateWithLifecycle().value,
+            missingSourceFlow = vm.missingSourceFlow,
+            createFlow = vm.createFlow,
             restoreFile = vm::restoreFile,
             restoreBackup = vm::restoreBackup,
             stopRestore = vm::stopRestore,
             exportBackup = vm::exportBackup,
             exportBackupFileFound = vm::exportBackupFileFound,
+            exportBackupCancelled = vm::exportBackupCancelled,
         )
     }
 }
@@ -125,21 +105,23 @@ class SettingsBackupViewModel(
     private val validateBackupFile: ValidateBackupFile,
     private val importBackupFile: ImportBackupFile,
     private val exportBackupFile: ExportBackupFile,
+    private val appScope: ApplicationScope,
     contextWrapper: ContextWrapper,
 ) : ViewModel(contextWrapper) {
-    private val _restoreStatus = MutableStateFlow<Status>(Status.Nothing)
+    private val _restoreStatus = MutableStateFlow<Status>(Status.Idle)
     val restoreStatus = _restoreStatus.asStateFlow()
 
-    private val _missingSourceFlow = MutableSharedFlow<Pair<Path, ImmutableList<String>>>()
-    val missingSourceFlow = StableHolder(_missingSourceFlow.asSharedFlow())
+    private val _missingSourceFlow = Channel<Pair<Path, ImmutableList<MissingSource>>>(Channel.BUFFERED)
+    val missingSourceFlow = _missingSourceFlow.receiveAsFlow()
 
-    private val _creatingStatus = MutableStateFlow<Status>(Status.Nothing)
+    private val _creatingStatus = MutableStateFlow<Status>(Status.Idle)
     val creatingStatus = _creatingStatus.asStateFlow()
-    private val _createFlow = MutableSharedFlow<String>()
-    val createFlow = StableHolder(_createFlow.asSharedFlow())
+    private val _createFlow = Channel<String>(Channel.BUFFERED)
+    val createFlow = _createFlow.receiveAsFlow()
 
     fun restoreFile(source: Source) {
         scope.launch {
+            _restoreStatus.value = Status.InProgress(null)
             val file = try {
                 FileSystem.SYSTEM_TEMPORARY_DIRECTORY
                     .resolve("bunko.${Random.nextLong()}.tachibk")
@@ -154,23 +136,24 @@ class SettingsBackupViewModel(
             }
 
             var handedOff = false
-
-            validateBackupFile.asFlow(file)
-                .onEach { (missingSources) ->
-                    handedOff = true
-                    if (missingSources.isEmpty()) {
-                        restoreBackup(file)
-                    } else {
-                        _missingSourceFlow.emit(file to missingSources.toImmutableList())
+            try {
+                validateBackupFile.await(file)
+                    .onSuccess { (missingSources) ->
+                        handedOff = true
+                        if (missingSources.isEmpty()) {
+                            restoreBackup(file)
+                        } else {
+                            _restoreStatus.value = Status.Idle
+                            _missingSourceFlow.send(file to missingSources.toImmutableList())
+                        }
                     }
-                }
-                .catch {
-                    toast(it.userMessage.toPlatformString())
-                    log.warn(it) { "Error importing backup" }
-                    _restoreStatus.value = Status.Error
-                }
-                .onCompletion { if (!handedOff) file.deleteTemp() }
-                .collect()
+                    .onFailure {
+                        toastFailure(it)
+                        _restoreStatus.value = Status.Error
+                    }
+            } finally {
+                if (!handedOff) file.deleteTemp()
+            }
         }
     }
 
@@ -184,7 +167,7 @@ class SettingsBackupViewModel(
                 _restoreStatus.value = it.second.toStatus()
             }
             .catch {
-                toast(it.userMessage.toPlatformString())
+                toastFailure(it)
                 log.warn(it) { "Error importing backup" }
                 _restoreStatus.value = Status.Error
             }
@@ -199,7 +182,7 @@ class SettingsBackupViewModel(
             RestoreState.FAILURE -> Status.Error
             RestoreState.RESTORING_CATEGORIES -> Status.InProgress(0.01f)
             RestoreState.RESTORING_SETTINGS -> Status.InProgress(0.02f)
-            RestoreState.RESTORING_MANGA -> Status.InProgress((completed.toFloat() / total).coerceIn(0f, 0.99f))
+            RestoreState.RESTORING_MANGA -> Status.InProgress(restoreProgress(completed, total))
             RestoreState.RESTORING_META -> Status.InProgress(1f)
             RestoreState.UNKNOWN -> Status.Error
         }
@@ -209,71 +192,57 @@ class SettingsBackupViewModel(
         file?.let { scope.launch { it.deleteTemp() } }
     }
 
-    private val tempFile = MutableStateFlow<Path?>(null)
-    private val mutex = Mutex()
+    private var createdFile: Path? = null
 
     fun exportBackup() {
-        exportBackupFile
-            .asFlow(
-                true,
-                true,
-            ) {
-                onDownload { bytesSentTotal, contentLength ->
-                    _creatingStatus.value = Status.InProgress(
-                        (bytesSentTotal.toFloat() / (contentLength ?: Long.MAX_VALUE))
-                            .coerceAtMost(0.99F),
-                    )
-                }
-            }
-            .onStart {
-                _creatingStatus.value = Status.InProgress(null)
-            }
-            .onEach { (filename, source) ->
-                tempFile.value = FileSystem.SYSTEM_TEMPORARY_DIRECTORY.resolve(filename).also {
-                    mutex.tryLock()
-                    scope.launch {
-                        try {
-                            source.saveTo(it)
-                        } catch (e: Exception) {
-                            e.throwIfCancellation()
-                            log.warn(e) { "Error creating backup" }
-                            _creatingStatus.value = Status.Error
-                        } finally {
-                            mutex.unlock()
-                        }
+        createdFile?.let { scope.launch { it.deleteTemp() } }
+        createdFile = null
+        scope.launch {
+            _creatingStatus.value = Status.InProgress(null)
+            exportBackupFile
+                .await(true, true, FileSystem.SYSTEM_TEMPORARY_DIRECTORY) {
+                    onDownload { bytesSentTotal, contentLength ->
+                        _creatingStatus.value = Status.InProgress(downloadProgress(bytesSentTotal, contentLength))
                     }
                 }
-                _createFlow.emit(filename)
-            }
-            .catch {
-                toast(it.userMessage.toPlatformString())
-                log.warn(it) { "Error exporting backup" }
-                _creatingStatus.value = Status.Error
-            }
-            .launchIn(scope)
+                .onSuccess { file ->
+                    createdFile = file
+                    _createFlow.send(file.name)
+                }
+                .onFailure {
+                    toastFailure(it)
+                    _creatingStatus.value = Status.Error
+                }
+        }
     }
 
     fun exportBackupFileFound(backupSink: Sink) {
+        val file = createdFile ?: return run { _creatingStatus.value = Status.Error }
+        createdFile = null
         scope.launch {
-            mutex.withLock {
-                val file = tempFile.value
-                if (creatingStatus.value is Status.InProgress && file != null) {
-                    try {
-                        FileSystem.SYSTEM.source(file).copyTo(backupSink.buffer())
-                        _creatingStatus.value = Status.Success
-                    } catch (e: Exception) {
-                        e.throwIfCancellation()
-                        log.error(e) { "Error moving created backup" }
-                        _creatingStatus.value = Status.Error
-                    } finally {
-                        file.deleteTemp()
-                        tempFile.value = null
-                    }
-                } else {
-                    _creatingStatus.value = Status.Error
-                }
+            try {
+                FileSystem.SYSTEM.source(file).copyTo(backupSink.buffer())
+                _creatingStatus.value = Status.Success
+            } catch (e: Exception) {
+                e.throwIfCancellation()
+                log.error(e) { "Error moving created backup" }
+                _creatingStatus.value = Status.Error
+            } finally {
+                file.deleteTemp()
             }
         }
+    }
+
+    fun exportBackupCancelled() {
+        val file = createdFile ?: return
+        createdFile = null
+        _creatingStatus.value = Status.Idle
+        scope.launch { file.deleteTemp() }
+    }
+
+    override fun onDispose() {
+        createdFile?.let { appScope.launch { it.deleteTemp() } }
+        super.onDispose()
     }
 
     private companion object {
@@ -281,8 +250,18 @@ class SettingsBackupViewModel(
     }
 }
 
+internal fun restoreProgress(
+    completed: Int,
+    total: Int,
+): Float = if (total > 0) (completed.toFloat() / total).coerceIn(0f, 0.99f) else 0f
+
+internal fun downloadProgress(
+    sent: Long,
+    length: Long?,
+): Float? = length?.takeIf { it > 0 }?.let { (sent.toFloat() / it).coerceIn(0f, 0.99f) }
+
 sealed class Status {
-    data object Nothing : Status()
+    data object Idle : Status()
 
     data class InProgress(
         val progress: Float?,
@@ -297,83 +276,49 @@ sealed class Status {
 private fun SettingsBackupScreenContent(
     restoreStatus: Status,
     creatingStatus: Status,
-    missingSourceFlowHolder: StableHolder<SharedFlow<Pair<Path, ImmutableList<String>>>>,
-    createFlowHolder: StableHolder<SharedFlow<String>>,
+    missingSourceFlow: Flow<Pair<Path, ImmutableList<MissingSource>>>,
+    createFlow: Flow<String>,
     restoreFile: (Source) -> Unit,
     restoreBackup: (Path) -> Unit,
     stopRestore: (Path?) -> Unit,
     exportBackup: () -> Unit,
     exportBackupFileFound: (Sink) -> Unit,
+    exportBackupCancelled: () -> Unit,
 ) {
     var backupFile by remember { mutableStateOf<Path?>(null) }
-    var missingSources: ImmutableList<String> by remember { mutableStateOf(persistentListOf()) }
+    var missingSources: ImmutableList<MissingSource> by remember { mutableStateOf(persistentListOf()) }
     val dialogState = rememberDialogState()
-    val fileSaver = rememberFileSaver(exportBackupFileFound)
+    val fileSaver = rememberFileSaver(exportBackupFileFound, exportBackupCancelled)
     val fileChooser = rememberFileChooser(restoreFile)
     LaunchedEffect(Unit) {
-        launch(Dispatchers.IO) {
-            missingSourceFlowHolder.item.collect { (backup, sources) ->
+        launch {
+            missingSourceFlow.collect { (backup, sources) ->
                 backupFile = backup
                 missingSources = sources
                 dialogState.show()
             }
         }
-        launch(Dispatchers.IO) {
-            createFlowHolder.item.collect { filename ->
+        launch {
+            createFlow.collect { filename ->
                 fileSaver.save(filename)
             }
         }
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        modifier = Modifier.windowInsetsPadding(
-            WindowInsets.statusBars.add(
-                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
-            ),
-        ),
-        topBar = {
-            Toolbar(stringResource(MR.strings.settings_backup_screen))
-        },
-    ) {
-        Box(Modifier.padding(it)) {
-            val state = rememberLazyListState()
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                state = state,
-                contentPadding = WindowInsets.bottomNav.add(
-                    WindowInsets.navigationBars.only(
-                        WindowInsetsSides.Bottom,
-                    ),
-                ).asPaddingValues(),
+    ListScreen(stringResource(MR.strings.settings_backup_screen)) {
+        item {
+            PreferenceFile(
+                stringResource(MR.strings.backup_restore),
+                stringResource(MR.strings.backup_restore_sub),
+                restoreStatus,
             ) {
-                item {
-                    PreferenceFile(
-                        stringResource(MR.strings.backup_restore),
-                        stringResource(MR.strings.backup_restore_sub),
-                        restoreStatus,
-                    ) {
-                        fileChooser.launch("gz", "tachibk")
-                    }
-                    PreferenceFile(
-                        stringResource(MR.strings.backup_create),
-                        stringResource(MR.strings.backup_create_sub),
-                        creatingStatus,
-                        exportBackup,
-                    )
-                }
+                fileChooser.launch("gz", "tachibk")
             }
-            VerticalScrollbar(
-                rememberScrollbarAdapter(state),
-                Modifier.align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .windowInsetsPadding(
-                        WindowInsets.bottomNav.add(
-                            WindowInsets.navigationBars.only(
-                                WindowInsetsSides.Bottom,
-                            ),
-                        ),
-                    ),
+            PreferenceFile(
+                stringResource(MR.strings.backup_create),
+                stringResource(MR.strings.backup_create_sub),
+                creatingStatus,
+                exportBackup,
             )
         }
     }
@@ -390,7 +335,7 @@ private fun SettingsBackupScreenContent(
 @Composable
 private fun MissingSourcesDialog(
     state: DialogState,
-    missingSources: ImmutableList<String>,
+    missingSources: ImmutableList<MissingSource>,
     onPositiveClick: () -> Unit,
     onNegativeClick: () -> Unit,
 ) {
@@ -401,9 +346,9 @@ private fun MissingSourcesDialog(
         dismissText = stringResource(MR.strings.action_cancel),
         onDismiss = onNegativeClick,
     ) {
-        LazyColumn(Modifier.heightIn(max = 420.dp)) {
+        LazyColumn(Modifier.heightIn(max = BunkoMetrics.DialogListMaxHeight)) {
             items(missingSources) { source ->
-                Text(source, style = MaterialTheme.typography.bodyLarge, modifier = DialogContentPadding.padding(vertical = 8.dp))
+                Text("${source.name} (${source.id})", style = MaterialTheme.typography.bodyLarge, modifier = DialogContentPadding.padding(vertical = 8.dp))
             }
         }
     }
@@ -433,7 +378,7 @@ private fun PreferenceFile(
             } else {
                 CircularProgressIndicator(modifier)
             }
-        } else if (status != Status.Nothing) {
+        } else if (status != Status.Idle) {
             when (status) {
                 Status.Error -> Icon(
                     Icons.Rounded.Warning,

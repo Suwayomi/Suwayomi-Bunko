@@ -6,10 +6,9 @@
 
 package dev.bunko.ui.sources.home
 
-import dev.bunko.ui.base.userMessage
 import androidx.compose.runtime.Stable
-import androidx.compose.ui.text.intl.Locale
-import dev.bunko.core.lang.displayName
+import dev.bunko.ui.base.LanguageGroup
+import dev.bunko.ui.base.groupedByLanguage
 import dev.bunko.domain.ServerListeners
 import dev.bunko.domain.source.interactor.GetSourceList
 import dev.bunko.domain.source.model.Source
@@ -17,9 +16,9 @@ import dev.bunko.domain.source.service.CatalogPreferences
 import dev.bunko.i18n.MR
 import androidx.lifecycle.SavedStateHandle
 import dev.bunko.ui.base.state.getStateFlow
+import dev.bunko.ui.base.toastFailure
 import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
-import com.diamondedge.logging.logging
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
@@ -27,8 +26,8 @@ import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -52,13 +51,11 @@ class SourceHomeScreenViewModel(
     private val _languages = catalogPreferences.languages().asStateFlow()
     val languages = _languages.asStateFlow()
         .map { it.toImmutableSet() }
-        .stateIn(scope, SharingStarted.Eagerly, persistentSetOf())
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), persistentSetOf())
 
     private val _pinned = catalogPreferences.pinnedSources().asStateFlow()
 
     val sources = combine(installedSources, languages, _pinned) { installedSources, languages, pinnedIds ->
-        val all = MR.strings.all.toPlatformString()
-        val other = MR.strings.other.toPlatformString()
         val visible = installedSources
             .distinctBy { it.id }
             .filter {
@@ -69,40 +66,19 @@ class SourceHomeScreenViewModel(
         val pinnedItems = if (pinned.isEmpty()) {
             emptyList()
         } else {
-            listOf(SourceUI.Header(MR.strings.pinned.toPlatformString())) +
-                pinned.sortedWith(byName).map { SourceUI.SourceItem(it, isPinned = true) }
+            listOf(SourceUI.PinnedHeader) + pinned.sortedWith(byName).map { SourceUI.SourceItem(it, isPinned = true) }
         }
-        unpinned
+        val grouped = unpinned
             .sortedWith(byName)
-            .groupBy {
-                when (val lang = it.displayLang) {
-                    "all" -> all
-                    "other" -> other
-                    else -> Locale(lang).displayName
-                }
-            }
-            .mapValues { (_, sources) -> sources.map { SourceUI.SourceItem(it) } }
-            .toList()
-            .sortedWith(
-                compareBy<Pair<String, *>> { (key) ->
-                    when (key) {
-                        all -> 1
-                        other -> 3
-                        else -> 2
-                    }
-                }.thenBy(String.CASE_INSENSITIVE_ORDER, Pair<String, *>::first),
-            )
-            .flatMap { (key, value) ->
-                listOf(SourceUI.Header(key)) + value
-            }
-            .let { pinnedItems + it }
-            .toImmutableList()
-    }.stateIn(scope, SharingStarted.Eagerly, persistentListOf())
+            .groupedByLanguage { it.displayLang }
+            .flatMap { (group, sources) -> listOf(SourceUI.Header(group)) + sources.map { SourceUI.SourceItem(it) } }
+        (pinnedItems + grouped).toImmutableList()
+    }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), persistentListOf())
 
     val sourceLanguages = installedSources.map { sources ->
         sources.map { it.lang }.distinct().minus(Source.LOCAL_SOURCE_LANG)
             .toImmutableList()
-    }.stateIn(scope, SharingStarted.Eagerly, persistentListOf())
+    }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), persistentListOf())
 
     private val _query by savedStateHandle.getStateFlow { "" }
     val query = _query.asStateFlow()
@@ -112,23 +88,15 @@ class SourceHomeScreenViewModel(
     }
 
     private fun getSources() {
-        serverListeners.combineSources(
-            getSourceList.asFlow()
-                .onEach {
-                    installedSources.value = it
-                    _isLoading.value = false
-                }
-                .catch {
-                    toast(it.userMessage.toPlatformString())
-                    log.warn(it) { "Error getting sources" }
-                    _isLoading.value = false
-                },
-        )
+        serverListeners.combineSources(flow { emit(getSourceList.await()) })
+            .onEach { sources ->
+                sources.onSuccess { installedSources.value = it }.onFailure { toastFailure(it) }
+                _isLoading.value = false
+            }
             .launchIn(scope)
     }
 
     fun setEnabledLanguages(langs: Set<String>) {
-        log.info { langs }
         _languages.value = langs
     }
 
@@ -140,17 +108,15 @@ class SourceHomeScreenViewModel(
     fun setQuery(query: String) {
         _query.value = query
     }
-
-    private companion object {
-        private val log = logging()
-    }
 }
 
 @Stable
 sealed class SourceUI {
+    data object PinnedHeader : SourceUI()
+
     @Stable
     data class Header(
-        val header: String,
+        val language: LanguageGroup,
     ) : SourceUI()
 
     @Stable

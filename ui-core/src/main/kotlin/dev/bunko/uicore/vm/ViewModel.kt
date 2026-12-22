@@ -13,10 +13,6 @@ import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import dev.icerock.moko.resources.StringResource
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 
 abstract class ViewModel(
     private val contextWrapper: ContextWrapper,
@@ -25,14 +21,6 @@ abstract class ViewModel(
         get() = screenModelScope
 
     fun <T> Preference<T>.asStateFlow() = PreferenceMutableStateFlow(this, scope)
-
-    fun <T> Flow<T>.asStateFlow(initialValue: T): StateFlow<T> {
-        val state = MutableStateFlow(initialValue)
-        scope.launch {
-            collect { state.value = it }
-        }
-        return state
-    }
 
     fun StringResource.toPlatformString(): String = contextWrapper.toPlatformString(this)
 

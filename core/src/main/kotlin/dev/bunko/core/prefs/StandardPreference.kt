@@ -6,25 +6,24 @@
 
 package dev.bunko.core.prefs
 
-import com.russhwolf.settings.ObservableSettings
+import com.russhwolf.settings.Settings
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 internal class StandardPreference<T>(
-    private val preferences: ObservableSettings,
+    private val store: StandardPreferenceStore,
     private val key: String,
     private val defaultValue: T,
     private val adapter: Adapter<T>,
 ) : Preference<T> {
+    private val preferences: Settings get() = store.settings
+
     override fun key(): String = key
 
     override fun get(): T =
@@ -36,33 +35,22 @@ internal class StandardPreference<T>(
 
     override fun set(value: T) {
         adapter.set(key, value, preferences)
-        notifyChanged()
     }
 
-    override fun isSet(): Boolean = adapter.isSet(preferences.keys, key)
+    override fun isSet(): Boolean = adapter.isSet(preferences, key)
 
     override fun delete() {
-        preferences.remove(key)
-        notifyChanged()
-    }
-
-    @OptIn(DelicateCoroutinesApi::class)
-    private fun notifyChanged() {
-        GlobalScope.launch {
-            listener.emit(key)
-        }
+        adapter.delete(key, preferences)
     }
 
     override fun defaultValue(): T = defaultValue
 
-    override fun changes(): Flow<T> =
-        listener
-            .filter { it == key }
+    override fun values(): Flow<T> =
+        store.changed(key)
             .map { get() }
+            .distinctUntilChanged()
 
-    override fun stateIn(scope: CoroutineScope): StateFlow<T> = changes().stateIn(scope, SharingStarted.Eagerly, get())
+    override fun changes(): Flow<T> = values().drop(1)
 
-    companion object {
-        private val listener = MutableSharedFlow<String>()
-    }
+    override fun stateIn(scope: CoroutineScope): StateFlow<T> = values().stateIn(scope, SharingStarted.Eagerly, get())
 }

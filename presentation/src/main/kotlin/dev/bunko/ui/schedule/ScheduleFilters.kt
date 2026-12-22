@@ -39,8 +39,6 @@ fun categoryChips(
         if (count == 0) null else CategoryChip(category.id, category.name, count)
     }
 
-fun List<ScheduledSeries>.inCategory(id: Long?): List<ScheduledSeries> = if (id == null) this else filter { id in it.categoryIds }
-
 fun ScheduledSeries.expectedOn(): LocalDate? = (estimate as? ReleaseEstimate.Expected)?.at?.let(::localDateOf)
 
 fun List<ScheduledSeries>.weekStrip(today: LocalDate): List<WeekDay> {

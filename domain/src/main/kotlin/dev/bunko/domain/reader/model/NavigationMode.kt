@@ -6,20 +6,13 @@
 
 package dev.bunko.domain.reader.model
 
-import androidx.compose.runtime.Stable
-import dev.bunko.i18n.MR
-import dev.icerock.moko.resources.StringResource
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 
 @Serializable
-@Stable
-enum class NavigationMode(
-    @Transient val res: StringResource,
-) {
-    Disabled(MR.strings.disabled),
-    LNavigation(MR.strings.nav_l_shaped),
-    KindlishNavigation(MR.strings.nav_kindle_ish),
-    EdgeNavigation(MR.strings.nav_edge),
-    RightAndLeftNavigation(MR.strings.nav_left_right),
+enum class NavigationMode {
+    Disabled,
+    LNavigation,
+    KindlishNavigation,
+    EdgeNavigation,
+    RightAndLeftNavigation,
 }

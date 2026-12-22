@@ -6,10 +6,9 @@
 
 package dev.bunko.domain.download.interactor
 
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.download.service.DownloadRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
 import me.tatarka.inject.annotations.Inject
 
 @Inject
@@ -19,18 +18,10 @@ class ReorderChapterDownload(
     suspend fun await(
         chapterId: Long,
         to: Int,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(chapterId, to)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to reorder chapter download for $chapterId to $to" }
+    ): Result<Unit> =
+        log.logged({ "Failed to reorder chapter download for $chapterId to $to" }) {
+            downloadRepository.reorderChapterDownload(chapterId, to)
         }
-        .collect()
-
-    fun asFlow(
-        chapterId: Long,
-        to: Int,
-    ) = downloadRepository.reorderChapterDownload(chapterId, to)
 
     companion object {
         private val log = logging()

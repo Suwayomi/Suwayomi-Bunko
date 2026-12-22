@@ -19,8 +19,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 
 enum class RecentGroup(
-    val title: StringResource,
-) {
+    override val title: StringResource,
+) : FeedGroup {
     ThisWeek(MR.strings.recent_this_week),
     LastWeek(MR.strings.recent_last_week),
     Earlier(MR.strings.recent_earlier),
@@ -35,12 +35,6 @@ data class RecentSeries(
     val categoryIds: List<Long>,
     val uploads: List<Long>,
     val latestUpload: Long?,
-)
-
-@Immutable
-data class RecentSection(
-    val group: RecentGroup,
-    val series: List<RecentSeries>,
 )
 
 private const val DAY_MS = 24L * 60 * 60 * 1000
@@ -65,9 +59,9 @@ fun RecentSeries.group(now: Long): RecentGroup {
     }
 }
 
-fun List<RecentSeries>.toRecentSections(now: Long): List<RecentSection> =
+fun List<RecentSeries>.toRecentSections(now: Long): List<FeedSection<RecentSeries, RecentGroup>> =
     groupBy { it.group(now) }
-        .map { (group, series) -> RecentSection(group, series.sortedWith(recentOrder)) }
+        .map { (group, series) -> FeedSection(group, series.sortedWith(recentOrder)) }
         .sortedBy { it.group.ordinal }
 
 fun RecentSeries.releasedOn(day: LocalDate): Boolean = uploads.any { localDateOf(it) == day }

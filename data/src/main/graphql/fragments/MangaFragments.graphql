@@ -1,77 +1,48 @@
-fragment MangaFragment on MangaType {
-  title
-  artist
-  author
-  description
-  status
-  sourceId
+fragment MangaItemFragment on MangaType {
   id
+  sourceId
   url
+  title
   thumbnailUrl
   thumbnailUrlLastFetched
   initialized
-  genre
   inLibrary
-  inLibraryAt
-  updateStrategy
+  status
+  chaptersLastFetchedAt
+}
+
+fragment MangaFragment on MangaType {
+  ...MangaItemFragment
+  artist
+  author
+  description
+  genre
+  realUrl
   meta {
     key
     value
   }
-  realUrl
-  lastFetchedAt
-  chaptersLastFetchedAt
-  age
 }
 
 fragment LibraryMangaFragment on MangaType {
-  title
-  artist
-  author
-  description
-  status
-  sourceId
-  id
-  url
-  thumbnailUrl
-  thumbnailUrlLastFetched
-  initialized
-  genre
-  inLibrary
+  ...MangaFragment
   inLibraryAt
-  updateStrategy
-  meta {
-    key
-    value
-  }
-  realUrl
-  lastFetchedAt
-  chaptersLastFetchedAt
   downloadCount
+  unreadCount
+  bookmarkCount
   chapters {
     totalCount
   }
   lastReadChapter {
     lastReadAt
   }
-  age
-  bookmarkCount
-  chaptersAge
-  unreadCount
-  highestNumberedChapter {
-    chapterNumber
-  }
-  firstUnreadChapter {
-    id
+  latestReadChapter {
+    lastReadAt
   }
   latestUploadedChapter {
     uploadDate
   }
-  latestReadChapter {
-    lastReadAt
-  }
   latestFetchedChapter {
-    sourceOrder
     fetchedAt
   }
   source {

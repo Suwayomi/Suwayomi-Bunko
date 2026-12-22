@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -58,19 +57,29 @@ private val ChapterSheetTabs = persistentListOf(
     MR.strings.library_display,
 )
 
-class ChapterSettingsActions(
-    val setUnread: (FilterState) -> Unit,
-    val setDownloaded: (FilterState) -> Unit,
-    val setBookmarked: (FilterState) -> Unit,
-    val setScanlatorShown: (String, Boolean) -> Unit,
-    val showAllScanlators: () -> Unit,
-    val setSort: (ChapterSort) -> Unit,
-    val setDisplay: (ChapterDisplay) -> Unit,
-    val setAsDefault: () -> Unit,
-    val reset: () -> Unit,
-)
+interface ChapterSettingsActions {
+    fun setUnread(state: FilterState)
 
-@OptIn(ExperimentalMaterial3Api::class)
+    fun setDownloaded(state: FilterState)
+
+    fun setBookmarked(state: FilterState)
+
+    fun setScanlatorShown(
+        scanlator: String,
+        shown: Boolean,
+    )
+
+    fun showAllScanlators()
+
+    fun setSort(sort: ChapterSort)
+
+    fun setDisplay(display: ChapterDisplay)
+
+    fun setAsDefault()
+
+    fun reset()
+}
+
 @Composable
 fun ChapterSettingsSheet(
     options: ChapterListOptions,
@@ -89,8 +98,8 @@ fun ChapterSettingsSheet(
         ) { page ->
             when (page) {
                 0 -> FilterPage(options, scanlators, actions)
-                1 -> SortPage(options, actions.setSort)
-                else -> DisplayPage(options.display, actions.setDisplay)
+                1 -> SortPage(options, actions::setSort)
+                else -> DisplayPage(options.display, actions::setDisplay)
             }
         }
     }
@@ -128,9 +137,9 @@ private fun ColumnScope.FilterPage(
     scanlators: ImmutableList<String>,
     actions: ChapterSettingsActions,
 ) {
-    TriStateItem(stringResource(MR.strings.filter_unread), options.unread, actions.setUnread)
-    TriStateItem(stringResource(MR.strings.filter_downloaded), options.downloaded, actions.setDownloaded)
-    TriStateItem(stringResource(MR.strings.action_filter_bookmarked), options.bookmarked, actions.setBookmarked)
+    TriStateItem(stringResource(MR.strings.filter_unread), options.unread, actions::setUnread)
+    TriStateItem(stringResource(MR.strings.filter_downloaded), options.downloaded, actions::setDownloaded)
+    TriStateItem(stringResource(MR.strings.action_filter_bookmarked), options.bookmarked, actions::setBookmarked)
     if (scanlators.size < 2) return
     Row(
         modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
@@ -138,7 +147,7 @@ private fun ColumnScope.FilterPage(
     ) {
         SheetHeading(stringResource(MR.strings.scanlators), Modifier.weight(1f))
         if (options.excludedScanlators.isNotEmpty()) {
-            TextButton(onClick = actions.showAllScanlators) {
+            TextButton(onClick = actions::showAllScanlators) {
                 Text(stringResource(MR.strings.scanlators_show_all))
             }
         }

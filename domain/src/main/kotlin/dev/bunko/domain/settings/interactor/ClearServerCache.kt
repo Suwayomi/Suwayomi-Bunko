@@ -6,10 +6,9 @@
 
 package dev.bunko.domain.settings.interactor
 
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.settings.service.SettingsRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.singleOrNull
 import me.tatarka.inject.annotations.Inject
 
 @Inject
@@ -19,18 +18,7 @@ class ClearServerCache(
     suspend fun await(
         pages: Boolean,
         thumbnails: Boolean,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(pages, thumbnails)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to clear server cache" }
-        }
-        .singleOrNull()
-
-    fun asFlow(
-        pages: Boolean,
-        thumbnails: Boolean,
-    ) = settingsRepository.clearServerCache(pages, thumbnails)
+    ): Result<Unit> = log.logged({ "Failed to clear server cache" }) { settingsRepository.clearServerCache(pages, thumbnails) }
 
     companion object {
         private val log = logging()

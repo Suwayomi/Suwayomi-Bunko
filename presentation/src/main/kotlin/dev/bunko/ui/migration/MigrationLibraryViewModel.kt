@@ -13,7 +13,7 @@ import dev.bunko.domain.manga.model.Manga
 import dev.bunko.domain.schedule.quietDays
 import dev.bunko.domain.source.interactor.GetSourceList
 import dev.bunko.domain.source.model.Source
-import dev.bunko.ui.base.userMessage
+import dev.bunko.ui.base.toastFailure
 import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
 import kotlinx.collections.immutable.ImmutableList
@@ -77,14 +77,14 @@ class MigrationLibraryViewModel(
         if (!quiet) _state.value = MigrationLibraryState.Loading
         loadJob?.cancel()
         loadJob = scope.launch {
-            var error: Throwable? = null
-            val library = getLibraryManga.await(onError = { error = it })
-            val sources = if (library != null) getSourceList.await(onError = { error = it })?.associateBy { it.id } else null
-            if (library == null || sources == null) {
+            val loaded = getLibraryManga.await().mapCatching { library ->
+                library to getSourceList.await().getOrThrow().associateBy { it.id }
+            }
+            val (library, sources) = loaded.getOrElse { error ->
                 if (!quiet || _state.value !is MigrationLibraryState.Loaded) {
-                    _state.value = MigrationLibraryState.Failed(error ?: IllegalStateException())
+                    _state.value = MigrationLibraryState.Failed(error)
                 } else {
-                    error?.let { toast(it.userMessage.toPlatformString()) }
+                    toastFailure(error)
                 }
                 return@launch
             }

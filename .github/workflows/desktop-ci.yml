@@ -1,0 +1,109 @@
+name: desktop-ci
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-ci.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: desktop
+
+jobs:
+  frontend:
+    name: desktop / frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./desktop/.github/actions/desktop-setup
+        with:
+          packages: tools
+          cache-key: frontend
+      - run: tools/verify.sh --only frontend
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ubuntu-22.04-msrv
+            container: ubuntu:22.04
+            toolchain: msrv
+            verify: --only rust --release --glibc-max 2.35
+            bundles: true
+          - name: ubuntu-24.04-stable
+            container: ""
+            toolchain: stable
+            verify: --only rust
+            bundles: false
+    name: desktop / ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container: ${{ matrix.container }}
+    steps:
+      - name: git for checkout
+        if: matrix.container != ''
+        working-directory: .
+        shell: sh
+        run: command -v git >/dev/null || { apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git; }
+      - uses: actions/checkout@v4
+      - uses: ./desktop/.github/actions/desktop-setup
+        with:
+          rust: ${{ matrix.toolchain }}
+          cache-key: ${{ matrix.name }}
+          node: ${{ matrix.bundles }}
+      - run: tools/verify.sh ${{ matrix.verify }}
+      - name: packages
+        if: matrix.bundles
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          npx tauri build --bundles deb,rpm,appimage --config '{"build":{"beforeBuildCommand":null}}' -- --locked
+          cd src-tauri/target/release/bundle
+          dpkg-deb -I deb/*.deb
+          for image in appimage/*.AppImage; do (cd appimage && "./${image##*/}" --appimage-extract >/dev/null); done
+          python3 ../../../../tools/check_linux_binary.py appimage/squashfs-root --glibc-max 2.35
+      - uses: actions/upload-artifact@v4
+        if: matrix.bundles
+        with:
+          name: bunko-desktop-linux-x86_64
+          if-no-files-found: error
+          path: |
+            desktop/src-tauri/target/release/bunko-desktop
+            desktop/src-tauri/target/release/bundle/deb/*.deb
+            desktop/src-tauri/target/release/bundle/rpm/*.rpm
+            desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+
+  windows:
+    name: desktop / windows
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./desktop/.github/actions/desktop-setup
+        with:
+          cache-key: windows
+      - run: tools/verify.sh --only rust
+      - run: npm ci
+      - run: npx tauri build --bundles nsis -- --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bunko-desktop-windows-x86_64
+          if-no-files-found: error
+          path: desktop/src-tauri/target/release/bundle/nsis/*.exe

@@ -6,15 +6,19 @@
 
 package dev.bunko.ui.schedule
 
+import androidx.compose.runtime.Immutable
 import com.diamondedge.logging.logging
 import dev.bunko.domain.category.interactor.GetCategories
 import dev.bunko.domain.category.model.Category
+import dev.bunko.domain.schedule.GetRecentReleases
 import dev.bunko.domain.schedule.GetReleaseSchedule
-import dev.bunko.domain.schedule.ScheduledSeries
+import dev.bunko.ui.base.LoadState
 import dev.bunko.ui.base.today
-import dev.bunko.ui.base.userMessage
 import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -26,80 +30,119 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
+import dev.bunko.core.di.AppScope
+import dev.bunko.i18n.MR
+import dev.icerock.moko.resources.StringResource
 import me.tatarka.inject.annotations.Inject
 import kotlin.time.Clock
 
 @Inject
 class ScheduleViewModel(
-    private val getReleaseSchedule: GetReleaseSchedule,
+    getReleaseSchedule: GetReleaseSchedule,
+    getRecentReleases: GetRecentReleases,
     private val getCategories: GetCategories,
+    private val tabMemory: ScheduleTabMemory,
     contextWrapper: ContextWrapper,
 ) : ViewModel(contextWrapper) {
-    sealed interface State {
-        data object Loading : State
+    var lastTab: ScheduleTab
+        get() = tabMemory.last
+        set(value) {
+            tabMemory.last = value
+        }
 
-        data class Failed(val message: String) : State
+    private val sharedCategories = SharedFetch(scope) { getCategories.await().getOrNull() }
 
-        data class Loaded(
-            val sections: List<ScheduleSection>,
-            val categories: List<CategoryChip>,
-            val selectedCategory: Long?,
-            val week: List<WeekDay>,
-            val selectedDay: LocalDate?,
-            val expanded: Set<ScheduleGroup>,
-        ) : State
+    private suspend fun categories(): List<Category> = sharedCategories.get().orEmpty()
+
+    val upcoming by lazy { ReleaseFeedModel(UpcomingFeed(getReleaseSchedule), ::categories, scope) }
+
+    val recent by lazy { ReleaseFeedModel(RecentFeed(getRecentReleases), ::categories, scope) }
+}
+
+internal class SharedFetch<T : Any>(
+    private val scope: CoroutineScope,
+    private val fetch: suspend () -> T?,
+) {
+    private val lock = Mutex()
+    private var pending: Deferred<T?>? = null
+
+    suspend fun get(): T? {
+        val current = lock.withLock { pending ?: scope.async { fetch() }.also { pending = it } }
+        val value = current.await()
+        if (value == null) lock.withLock { if (pending === current) pending = null }
+        return value
     }
+}
 
-    private sealed interface Source {
-        data object Loading : Source
+@Immutable
+data class FeedContent<S, G>(
+    val sections: List<FeedSection<S, G>>,
+    val total: Int,
+    val categories: List<CategoryChip>,
+    val selectedCategory: Long?,
+    val week: List<WeekDay>,
+    val selectedDay: LocalDate?,
+    val expanded: Set<G>,
+    val now: Long,
+)
 
-        data class Failed(val message: String) : Source
+class ReleaseFeedModel<S, G>(
+    private val feed: ReleaseFeed<S, G>,
+    private val categories: suspend () -> List<Category>,
+    private val scope: CoroutineScope,
+    presentOn: CoroutineDispatcher = Dispatchers.Default,
+) where G : Enum<G>, G : FeedGroup {
+    private class Source<S>(
+        val series: List<S>,
+        val categories: List<Category>,
+    )
 
-        data class Loaded(val series: List<ScheduledSeries>, val categories: List<Category>) : Source
-    }
-
-    private val source = MutableStateFlow<Source>(Source.Loading)
+    private val source = MutableStateFlow<LoadState<Source<S>>>(LoadState.Loading)
     private val selectedCategory = MutableStateFlow<Long?>(null)
     private val selectedDay = MutableStateFlow<LocalDate?>(null)
-    private val expanded = MutableStateFlow(setOf(ScheduleGroup.DueSoon, ScheduleGroup.NextWeek, ScheduleGroup.Later))
+    private val expanded = MutableStateFlow(feed.expanded)
 
-    val state: StateFlow<State> = combine(source, selectedCategory, selectedDay, expanded, ::present)
-        .flowOn(Dispatchers.Default)
-        .stateIn(scope, SharingStarted.Eagerly, State.Loading)
-
-    init {
-        load()
-    }
+    val state: StateFlow<LoadState<FeedContent<S, G>>> = combine(source, selectedCategory, selectedDay, expanded, ::present)
+        .flowOn(presentOn)
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), LoadState.Loading)
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing = _isRefreshing.asStateFlow()
 
-    fun load() {
-        source.value = Source.Loading
-        scope.launch { fetch() }
+    init {
+        scope.launch { fetch(refresh = false) }
     }
 
-    /** Reloads while keeping the current list on screen. */
+    fun load() {
+        source.value = LoadState.Loading
+        scope.launch { fetch(refresh = false) }
+    }
+
     fun refresh() {
         if (_isRefreshing.value) return
+        _isRefreshing.value = true
         scope.launch {
-            _isRefreshing.value = true
             fetch(refresh = true)
             _isRefreshing.value = false
         }
     }
 
-    private suspend fun fetch(refresh: Boolean = false) =
+    private suspend fun fetch(refresh: Boolean) =
         coroutineScope {
-            val categories = async { getCategories.await().orEmpty() }
-            getReleaseSchedule.await(refresh)
-                .onSuccess { source.value = Source.Loaded(it, categories.await()) }
+            val categories = async { categories() }
+            val now = Clock.System.now().toEpochMilliseconds()
+            feed.fetch(refresh, now)
+                .onSuccess { source.value = LoadState.Loaded(Source(it, categories.await())) }
                 .onFailure {
-                    log.warn(it) { "Release schedule failed to load" }
-                    source.value = Source.Failed(it.userMessage.toPlatformString())
+                    log.warn(it) { "Release feed failed to load" }
+                    source.value = LoadState.failed(it)
                 }
         }
+
+    fun mangaId(series: S): Long = feed.mangaId(series)
 
     fun selectCategory(id: Long?) {
         selectedCategory.value = id
@@ -109,30 +152,35 @@ class ScheduleViewModel(
         selectedDay.value = day.takeUnless { it == selectedDay.value }
     }
 
-    fun toggle(group: ScheduleGroup) {
+    fun toggle(group: G) {
         expanded.value = if (group in expanded.value) expanded.value - group else expanded.value + group
     }
 
     private fun present(
-        source: Source,
+        source: LoadState<Source<S>>,
         category: Long?,
         day: LocalDate?,
-        expanded: Set<ScheduleGroup>,
-    ): State =
+        expanded: Set<G>,
+    ): LoadState<FeedContent<S, G>> =
         when (source) {
-            Source.Loading -> State.Loading
-            is Source.Failed -> State.Failed(source.message)
-            is Source.Loaded -> {
+            LoadState.Loading -> LoadState.Loading
+            is LoadState.Failed -> source
+            is LoadState.Loaded -> {
                 val now = Clock.System.now().toEpochMilliseconds()
-                val inCategory = source.series.inCategory(category)
-                val shown = if (day == null) inCategory else inCategory.filter { it.expectedOn() == day }
-                State.Loaded(
-                    sections = shown.toSections(now),
-                    categories = categoryChips(source.series.map { it.categoryIds }, source.categories),
-                    selectedCategory = category,
-                    week = inCategory.weekStrip(today()),
-                    selectedDay = day,
-                    expanded = expanded,
+                val series = source.value.series
+                val inCategory = if (category == null) series else series.filter { category in feed.categoryIds(it) }
+                val shown = if (day == null) inCategory else inCategory.filter { feed.isOn(it, day) }
+                LoadState.Loaded(
+                    FeedContent(
+                        sections = feed.sections(shown, now),
+                        total = series.size,
+                        categories = categoryChips(series.map(feed::categoryIds), source.value.categories),
+                        selectedCategory = category,
+                        week = feed.week(inCategory, today()),
+                        selectedDay = day,
+                        expanded = expanded,
+                        now = now,
+                    ),
                 )
             }
         }
@@ -140,4 +188,18 @@ class ScheduleViewModel(
     private companion object {
         val log = logging()
     }
+}
+
+enum class ScheduleTab(
+    val title: StringResource,
+) {
+    Upcoming(MR.strings.schedule_tab_upcoming),
+    Recent(MR.strings.schedule_tab_recent),
+}
+
+@AppScope
+@Inject
+class ScheduleTabMemory {
+    @Volatile
+    var last: ScheduleTab = ScheduleTab.Upcoming
 }

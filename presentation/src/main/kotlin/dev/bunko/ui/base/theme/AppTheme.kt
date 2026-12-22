@@ -11,204 +11,130 @@ import android.os.Build
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material.darkColors
-import androidx.compose.material.lightColors
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.runtime.Immutable
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import dev.bunko.core.prefs.Preference
-import dev.bunko.uicore.theme.DYNAMIC_THEME_ID
-import dev.bunko.uicore.theme.atTone
-import dev.bunko.uicore.theme.chroma
-import dev.bunko.uicore.theme.onColor
-import dev.bunko.uicore.theme.tone
-import androidx.compose.material.Colors
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material3.ColorScheme
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.bunko.core.prefs.Preference
 import dev.bunko.domain.ui.model.ThemeMode
 import dev.bunko.domain.ui.service.UiPreferences
-import dev.bunko.ui.base.LocalViewModels
-import dev.bunko.uicore.theme.ExtraColors
-import dev.bunko.uicore.theme.themes
+import dev.bunko.ui.rememberPresenter
+import dev.bunko.uicore.theme.AppScheme
+import dev.bunko.uicore.theme.DYNAMIC_THEME_ID
+import dev.bunko.uicore.theme.LocalExtraColors
+import dev.bunko.uicore.theme.PresetColors
+import dev.bunko.uicore.theme.appScheme
+import dev.bunko.uicore.theme.bothVersions
+import dev.bunko.uicore.theme.extraColorsOf
+import dev.bunko.uicore.theme.isKnownTheme
+import dev.bunko.uicore.theme.themeOf
 import dev.bunko.uicore.vm.ContextWrapper
-import dev.bunko.uicore.vm.ViewModel
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.cancelChildren
+import dev.bunko.uicore.vm.Presenter
 import me.tatarka.inject.annotations.Inject
-
-private val DarkError = Color(0xFFF2B8B5)
-private val LightError = Color(0xFFB3261E)
 
 @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.S)
 val dynamicThemeSupported: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-@Immutable
-data class AppColors(
-    val colors: Colors,
-    val extraColors: ExtraColors,
-    val scheme: ColorScheme,
-)
-
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
-    val viewModels = LocalViewModels.current
-    val vm = remember { viewModels.appThemeViewModel() }
-    val (colors, extraColors, colorScheme) = vm.getColors()
-    DisposableEffect(vm) {
-        onDispose(vm::onDispose)
-    }
+    val vm = rememberPresenter { appThemePresenter() }
+    val (scheme, extra) = rememberAppScheme(vm)
 
-    MaterialTheme(colors = colors) {
-        androidx.compose.material3.MaterialTheme(colorScheme = colorScheme) {
-            CompositionLocalProvider(
-                androidx.compose.material.LocalContentColor provides colors.onBackground,
-                androidx.compose.material3.LocalContentColor provides colorScheme.onBackground,
-            ) {
-                ExtraColors.WithExtraColors(extraColors, content)
-            }
-        }
+    MaterialTheme(colorScheme = scheme) {
+        CompositionLocalProvider(
+            LocalContentColor provides scheme.onBackground,
+            LocalExtraColors provides extra,
+            content = content,
+        )
     }
 }
 
-private fun presetScheme(
-    colors: Colors,
+@Composable
+private fun rememberAppScheme(vm: AppThemePresenter): AppScheme {
+    val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+    val lightTheme by vm.lightTheme.collectAsStateWithLifecycle()
+    val darkTheme by vm.darkTheme.collectAsStateWithLifecycle()
+    val pureBlack by vm.pureBlack.collectAsStateWithLifecycle()
+
+    val isLight = when (themeMode) {
+        ThemeMode.System -> !isSystemInDarkTheme()
+        ThemeMode.Light -> true
+        ThemeMode.Dark -> false
+    }
+    val themeId = if (isLight) lightTheme else darkTheme
+    if (themeId == DYNAMIC_THEME_ID && dynamicThemeSupported) {
+        val context = LocalContext.current
+        val configuration = LocalConfiguration.current
+        return remember(isLight, pureBlack, configuration) { dynamicAppScheme(context, isLight, pureBlack) }
+    }
+
+    val theme = themeOf(themeId, isLight)
+    val accents = vm.accents
+    val primary by accents.primaryStateFlow.collectAsStateWithLifecycle()
+    val secondary by accents.secondaryStateFlow.collectAsStateWithLifecycle()
+    val tertiary by accents.tertiaryStateFlow.collectAsStateWithLifecycle()
+    return remember(theme, primary, secondary, tertiary, pureBlack) {
+        appScheme(theme.colors(pureBlack).withAccents(primary, secondary, tertiary), theme.isLight)
+    }
+}
+
+fun PresetColors.withAccents(
+    primary: Color,
+    secondary: Color,
     tertiary: Color,
-): ColorScheme {
-    val dark = !colors.isLight
-    fun container(c: Color) = c.atTone(if (dark) 30.0 else 90.0)
-    fun onContainer(c: Color) = c.atTone(if (dark) 90.0 else 10.0)
-
-    val background = colors.background
-    val bgTone = background.tone()
-    val neutral = if (background.chroma() < 3.0) colors.primary else background
-    fun surfaceAt(offset: Double) = neutral.atTone((bgTone + offset).coerceIn(0.0, 100.0), 10.0)
-    val step = if (dark) 1.0 else -1.0
-    val lowest = if (dark) background else Color.White
-    val onSurface = colors.onSurface
-
-    val base = if (dark) darkColorScheme() else lightColorScheme()
-    return base.copy(
-        primary = colors.primary,
-        onPrimary = colors.onPrimary,
-        primaryContainer = container(colors.primary),
-        onPrimaryContainer = onContainer(colors.primary),
-        inversePrimary = colors.primary.atTone(if (dark) 40.0 else 80.0),
-        secondary = colors.secondary,
-        onSecondary = colors.onSecondary,
-        secondaryContainer = container(colors.secondary),
-        onSecondaryContainer = onContainer(colors.secondary),
-        tertiary = tertiary,
-        onTertiary = tertiary.onColor(),
-        tertiaryContainer = container(tertiary),
-        onTertiaryContainer = onContainer(tertiary),
-        background = background,
-        onBackground = colors.onBackground,
-        surface = colors.surface,
-        onSurface = onSurface,
-        surfaceVariant = surfaceAt(step * 13),
-        onSurfaceVariant = neutral.atTone(if (dark) 80.0 else 30.0, 8.0),
-        surfaceTint = colors.primary,
-        inverseSurface = neutral.atTone(if (dark) 90.0 else 20.0, 6.0),
-        inverseOnSurface = neutral.atTone(if (dark) 20.0 else 95.0, 6.0),
-        error = colors.error,
-        onError = colors.onError,
-        errorContainer = container(colors.error),
-        onErrorContainer = onContainer(colors.error),
-        outline = neutral.atTone(if (dark) 60.0 else 50.0, 8.0),
-        outlineVariant = neutral.atTone(if (dark) 30.0 else 80.0, 8.0),
-        scrim = Color.Black,
-        surfaceBright = surfaceAt(step * 18),
-        surfaceDim = surfaceAt(if (dark) 0.0 else -11.0),
-        surfaceContainerLowest = lowest,
-        surfaceContainerLow = surfaceAt(step * 3),
-        surfaceContainer = surfaceAt(step * 5),
-        surfaceContainerHigh = surfaceAt(step * 9),
-        surfaceContainerHighest = surfaceAt(step * 13),
+): PresetColors {
+    fun Color.rgbOr(preset: Int) = if (isSpecified) toArgb() and 0xFFFFFF else preset
+    return copy(
+        accent = primary.rgbOr(accent),
+        secondary = secondary.rgbOr(this.secondary),
+        tertiary = tertiary.rgbOr(this.tertiary),
     )
 }
 
 @Inject
-class AppThemeViewModel(
+class AppThemePresenter(
     private val uiPreferences: UiPreferences,
     contextWrapper: ContextWrapper,
-) : ViewModel(contextWrapper) {
-    override val scope = MainScope()
+) : Presenter(contextWrapper) {
 
-    private val themeMode = uiPreferences.themeMode().asStateFlow()
-    private val lightTheme = uiPreferences.lightTheme().asStateFlow()
-    private val darkTheme = uiPreferences.darkTheme().asStateFlow()
-    private val pureBlack = uiPreferences.pureBlackDarkMode().asStateFlow()
+    val themeMode = uiPreferences.themeMode().asStateFlow()
+    val lightTheme = uiPreferences.lightTheme().asStateFlow()
+    val darkTheme = uiPreferences.darkTheme().asStateFlow()
+    val pureBlack = uiPreferences.pureBlackDarkMode().asStateFlow()
 
-    private val baseThemeJob = SupervisorJob()
-    private val baseThemeScope = CoroutineScope(baseThemeJob)
+    private val sharedAccents by lazy { uiPreferences.getAccentColors().asStateFlow(scope) }
 
     init {
         dropUnknownThemes()
+        alignThemes()
     }
 
-    @Composable
-    fun getColors(): AppColors {
-        val themeMode by themeMode.collectAsState()
-        val lightTheme by lightTheme.collectAsState()
-        val darkTheme by darkTheme.collectAsState()
-        val pureBlack by pureBlack.collectAsState()
+    val accents: AppColorsPreferenceState get() = sharedAccents
 
-        val isLight = when (themeMode) {
-            ThemeMode.System -> !isSystemInDarkTheme()
-            ThemeMode.Light -> true
-            ThemeMode.Dark -> false
+    private fun alignThemes() {
+        val light = uiPreferences.lightTheme()
+        val dark = uiPreferences.darkTheme()
+        val (l, d) = bothVersions(if (dark.get() == 0) light.get() else dark.get())
+        if (l != 0 && (light.get() != l || dark.get() != d)) {
+            light.set(l)
+            dark.set(d)
         }
-        val themeId = if (isLight) lightTheme else darkTheme
-        if (themeId == DYNAMIC_THEME_ID && dynamicThemeSupported) {
-            val context = LocalContext.current
-            val configuration = LocalConfiguration.current
-            return remember(isLight, pureBlack, configuration) { dynamicAppColors(context, isLight, pureBlack) }
+        uiPreferences.getLightColors().run {
+            primary.delete()
+            secondary.delete()
+            tertiary.delete()
         }
-
-        val baseTheme = themes.find { it.id == themeId && it.colors.isLight == isLight }
-            ?: themes.first { it.colors.isLight == isLight }
-        val colors = remember(baseTheme.colors.isLight) {
-            baseThemeJob.cancelChildren()
-
-            if (baseTheme.colors.isLight) {
-                uiPreferences.getLightColors().asStateFlow(baseThemeScope)
-            } else {
-                uiPreferences.getDarkColors().asStateFlow(baseThemeScope)
-            }
-        }
-
-        val primary by colors.primaryStateFlow.collectAsState()
-        val secondary by colors.secondaryStateFlow.collectAsState()
-        val tertiary by colors.tertiaryStateFlow.collectAsState()
-
-        val materialColors = getMaterialColors(baseTheme.colors, primary, secondary, pureBlack)
-        val tertiaryColor = tertiary.takeOrElse { baseTheme.extraColors.tertiary }
-        val scheme = remember(materialColors, tertiaryColor) { presetScheme(materialColors, tertiaryColor) }
-        val extraColors = remember(scheme) {
-            baseTheme.extraColors.copy(
-                tertiary = scheme.tertiary,
-                onTertiary = scheme.onTertiary,
-                surfaceContainer = scheme.surfaceContainer,
-                surfaceContainerHigh = scheme.surfaceContainerHigh,
-            )
-        }
-        return AppColors(materialColors, extraColors, scheme)
     }
 
     private fun dropUnknownThemes() {
@@ -217,11 +143,7 @@ class AppThemeViewModel(
             isLight: Boolean,
             accents: AppColorsPreference,
         ) {
-            val value = id.get()
-            val known = value == 0 ||
-                (value == DYNAMIC_THEME_ID && dynamicThemeSupported) ||
-                themes.any { it.id == value && it.colors.isLight == isLight }
-            if (known) return
+            if (isKnownTheme(id.get(), isLight, dynamicThemeSupported)) return
             id.delete()
             accents.primary.delete()
             accents.secondary.delete()
@@ -230,94 +152,24 @@ class AppThemeViewModel(
         repair(uiPreferences.lightTheme(), true, uiPreferences.getLightColors())
         repair(uiPreferences.darkTheme(), false, uiPreferences.getDarkColors())
     }
+}
 
-    private fun getMaterialColors(
-        baseColors: Colors,
-        colorPrimary: Color,
-        colorSecondary: Color,
-        pureBlack: Boolean,
-    ): Colors {
-        val primary = colorPrimary.takeOrElse { baseColors.primary }
-        val secondary = colorSecondary.takeOrElse { baseColors.secondary }
-        val withAccents = baseColors.copy(
-            primary = primary,
-            primaryVariant = primary,
-            secondary = secondary,
-            secondaryVariant = secondary,
-            onPrimary = primary.onColor(),
-            onSecondary = secondary.onColor(),
+@RequiresApi(Build.VERSION_CODES.S)
+private fun dynamicAppScheme(
+    context: Context,
+    isLight: Boolean,
+    pureBlack: Boolean,
+): AppScheme {
+    val system = if (isLight) dynamicLightColorScheme(context) else dynamicDarkColorScheme(context)
+    val scheme = if (!isLight && pureBlack) {
+        system.copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceDim = Color.Black,
+            surfaceContainerLowest = Color.Black,
         )
-        return when {
-            baseColors.isLight -> withAccents.copy(error = LightError, onError = Color.White)
-            pureBlack -> withAccents.copy(
-                background = Color.Black,
-                surface = Color.Black,
-                error = DarkError,
-                onError = Color.Black,
-            )
-            else -> withAccents.copy(error = DarkError, onError = Color.Black)
-        }
+    } else {
+        system
     }
-
-    @RequiresApi(Build.VERSION_CODES.S)
-    private fun dynamicAppColors(
-        context: Context,
-        isLight: Boolean,
-        pureBlack: Boolean,
-    ): AppColors {
-        val system = if (isLight) dynamicLightColorScheme(context) else dynamicDarkColorScheme(context)
-        val scheme = if (!isLight && pureBlack) {
-            system.copy(
-                background = Color.Black,
-                surface = Color.Black,
-                surfaceDim = Color.Black,
-                surfaceContainerLowest = Color.Black,
-            )
-        } else {
-            system
-        }
-        val colors = if (isLight) {
-            lightColors(
-                primary = scheme.primary,
-                primaryVariant = scheme.primaryContainer,
-                secondary = scheme.secondary,
-                secondaryVariant = scheme.secondaryContainer,
-                background = scheme.background,
-                surface = scheme.surface,
-                error = scheme.error,
-                onPrimary = scheme.onPrimary,
-                onSecondary = scheme.onSecondary,
-                onBackground = scheme.onBackground,
-                onSurface = scheme.onSurface,
-                onError = scheme.onError,
-            )
-        } else {
-            darkColors(
-                primary = scheme.primary,
-                primaryVariant = scheme.primaryContainer,
-                secondary = scheme.secondary,
-                secondaryVariant = scheme.secondaryContainer,
-                background = scheme.background,
-                surface = scheme.surface,
-                error = scheme.error,
-                onPrimary = scheme.onPrimary,
-                onSecondary = scheme.onSecondary,
-                onBackground = scheme.onBackground,
-                onSurface = scheme.onSurface,
-                onError = scheme.onError,
-            )
-        }
-        val extraColors = ExtraColors(
-            tertiary = scheme.tertiary,
-            onTertiary = scheme.onTertiary,
-            surfaceContainer = scheme.surfaceContainer,
-            surfaceContainerHigh = scheme.surfaceContainerHigh,
-        )
-        return AppColors(colors, extraColors, scheme)
-    }
-
-    override fun onDispose() {
-        baseThemeScope.cancel()
-        scope.cancel()
-    }
+    return AppScheme(scheme, extraColorsOf(scheme, isLight))
 }

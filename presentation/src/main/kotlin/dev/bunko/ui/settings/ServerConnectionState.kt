@@ -6,9 +6,13 @@
 
 package dev.bunko.ui.settings
 
+import androidx.compose.runtime.Stable
 import dev.bunko.domain.server.ConnectionError
-import dev.bunko.i18n.MR
+import dev.bunko.domain.server.model.Auth
+import dev.bunko.domain.server.model.Proxy
+import dev.bunko.uicore.prefs.PreferenceMutableStateFlow
 import dev.icerock.moko.resources.StringResource
+import kotlinx.collections.immutable.ImmutableMap
 
 sealed interface ConnectionStatus {
     data object Checking : ConnectionStatus
@@ -48,16 +52,37 @@ sealed interface ServerSettingsState {
     ) : ServerSettingsState
 }
 
-val ConnectionError.userMessage: StringResource
-    get() = if (this is ConnectionError.Other) MR.strings.error_generic else message
+@Stable
+data class ServerScreenState(
+    val address: ServerAddress,
+    val connection: ConnectionStatus,
+    val hasSession: Boolean,
+    val signIn: SignInState,
+    val settings: ServerSettingsState,
+)
 
-val ConnectionError.message: StringResource
-    get() = when (this) {
-        is ConnectionError.Unauthorized -> MR.strings.conn_error_unauthorized
-        is ConnectionError.HostNotFound -> MR.strings.conn_error_host_not_found
-        is ConnectionError.Unreachable -> MR.strings.conn_error_unreachable
-        is ConnectionError.Timeout -> MR.strings.conn_error_timeout
-        is ConnectionError.Tls -> MR.strings.conn_error_tls
-        is ConnectionError.NotSuwayomi -> MR.strings.conn_error_not_suwayomi
-        is ConnectionError.Other -> MR.strings.conn_error_other
-    }
+data class ServerPreferenceRows(
+    val auth: PreferenceMutableStateFlow<Auth>,
+    val authChoices: ImmutableMap<Auth, StringResource>,
+    val username: PreferenceMutableStateFlow<String>,
+    val password: PreferenceMutableStateFlow<String>,
+    val proxy: PreferenceMutableStateFlow<Proxy>,
+    val proxyChoices: ImmutableMap<Proxy, StringResource>,
+    val httpHost: PreferenceMutableStateFlow<String>,
+    val httpPort: PreferenceMutableStateFlow<String>,
+    val socksHost: PreferenceMutableStateFlow<String>,
+    val socksPort: PreferenceMutableStateFlow<String>,
+)
+
+interface ServerSettingsActions {
+    fun saveAddress(address: ServerAddress)
+
+    fun checkConnection()
+
+    fun onSignIn(
+        username: String,
+        password: String,
+    )
+
+    fun onSignOut()
+}

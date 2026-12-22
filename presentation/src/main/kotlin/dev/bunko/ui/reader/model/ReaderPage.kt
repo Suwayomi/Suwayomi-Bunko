@@ -9,21 +9,20 @@ package dev.bunko.ui.reader.model
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntSize
-import dev.bunko.ui.base.model.StableHolder
 import dev.bunko.ui.reader.ReaderFailure
 import kotlinx.coroutines.flow.MutableStateFlow
 
-@Immutable
-data class ReaderPage(
+class ReaderPage(
     val url: String,
     val index2: Int,
-    val bitmap: MutableStateFlow<StableHolder<(suspend () -> ImageDecodeState)?>>,
+    val bitmap: MutableStateFlow<(suspend () -> ImageDecodeState)?>,
     val bitmapInfo: MutableStateFlow<BitmapInfo?>,
-    val progress: MutableStateFlow<Float>,
     val status: MutableStateFlow<Status>,
     val error: MutableStateFlow<ReaderFailure?>,
     val chapter: ReaderChapter,
 ): ReaderItem() {
+    override fun toString() = "ReaderPage(chapter ${chapter.chapter.id}, page $index2)"
+
     enum class Status {
         QUEUE,
         WORKING,

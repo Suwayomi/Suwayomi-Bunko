@@ -6,13 +6,17 @@
 
 package dev.bunko.ui.history
 
+import androidx.compose.runtime.Immutable
 import com.diamondedge.logging.logging
 import dev.bunko.domain.ServerListeners
 import dev.bunko.domain.history.ReadHistory
 import dev.bunko.domain.updates.model.MangaAndChapter
-import dev.bunko.ui.base.offline.OfflineChapters
+import dev.bunko.domain.offline.OfflineChapters
+import dev.bunko.ui.base.toastFailure
+import dev.bunko.ui.base.LoadState
 import dev.bunko.ui.base.userMessage
-import dev.bunko.ui.reader.ChapterProgress
+import dev.icerock.moko.resources.StringResource
+import dev.bunko.domain.chapter.model.ChapterProgress
 import dev.bunko.ui.reader.ReaderProgressSync
 import dev.bunko.ui.reader.withProgress
 import dev.bunko.uicore.vm.ContextWrapper
@@ -20,6 +24,7 @@ import dev.bunko.uicore.vm.ViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,11 +32,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.tatarka.inject.annotations.Inject
@@ -46,24 +54,10 @@ class ReadHistoryViewModel(
     serverListeners: ServerListeners,
     contextWrapper: ContextWrapper,
 ) : ViewModel(contextWrapper) {
-    sealed interface State {
-        data object Loading : State
-
-        data class Failed(val message: String) : State
-
-        data class Loaded(
-            val pending: List<HistoryEntry>,
-            val days: List<HistoryDay>,
-            val hasMore: Boolean,
-        ) : State {
-            val isEmpty get() = pending.isEmpty() && days.isEmpty()
-        }
-    }
-
     private sealed interface Server {
         data object Loading : Server
 
-        data class Failed(val message: String) : Server
+        data class Failed(val reason: StringResource) : Server
 
         data class Loaded(
             val clearedAt: Long,
@@ -76,9 +70,25 @@ class ReadHistoryViewModel(
     private val server = MutableStateFlow<Server>(Server.Loading)
     private var loadJob: Job? = null
 
-    val state: StateFlow<State> = combine(server, progressSync.queued) { server, queued -> server to queued }
+    private val changes = MutableStateFlow(0)
+    private var reloadedFor = 0
+
+    private val presented = combine(server, progressSync.queued) { server, queued -> server to queued }
         .map { (server, queued) -> withContext(Dispatchers.IO) { present(server, queued) } }
-        .stateIn(scope, SharingStarted.Eagerly, State.Loading)
+
+    val state: StateFlow<LoadState<HistoryPage>> = flow {
+        coroutineScope {
+            launch {
+                changes.debounce(RELOAD_DEBOUNCE).collect { count ->
+                    if (count != reloadedFor) {
+                        reloadedFor = count
+                        reload(keepLoaded = true)
+                    }
+                }
+            }
+            emitAll(presented)
+        }
+    }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), LoadState.Loading)
 
     init {
         reload()
@@ -87,8 +97,7 @@ class ReadHistoryViewModel(
             serverListeners.libraryUpdated,
             progressSync.queued.map { it.keys }.distinctUntilChanged().drop(1).map { },
         )
-            .debounce(RELOAD_DEBOUNCE)
-            .onEach { reload(keepLoaded = true) }
+            .onEach { changes.update { it + 1 } }
             .launchIn(scope)
     }
 
@@ -106,7 +115,7 @@ class ReadHistoryViewModel(
                 .onSuccess { server.value = it }
                 .onFailure { e ->
                     log.warn(e) { "Read history failed to load" }
-                    if (server.value !is Server.Loaded) server.value = Server.Failed(e.userMessage.toPlatformString())
+                    if (server.value !is Server.Loaded) server.value = Server.Failed(e.userMessage)
                 }
         }
     }
@@ -120,7 +129,7 @@ class ReadHistoryViewModel(
                     server.value =
                         Server.Loaded(current.clearedAt, (current.entries + page.entries).distinctBy { it.chapter.id }, current.offset + ReadHistory.PAGE_SIZE, page.hasNextPage)
                 }
-                .onFailure { toast(it.userMessage.toPlatformString()) }
+                .onFailure { toastFailure(it) }
         }
     }
 
@@ -129,7 +138,7 @@ class ReadHistoryViewModel(
         server.value = current.copy(entries = current.entries.filterNot { it.chapter.id == entry.chapter.id })
         scope.launch {
             readHistory.remove(entry.chapter).onFailure {
-                toast(it.userMessage.toPlatformString())
+                toastFailure(it)
                 reload(keepLoaded = true)
             }
         }
@@ -143,7 +152,7 @@ class ReadHistoryViewModel(
             readHistory.clear(newest)
                 .onSuccess { reload() }
                 .onFailure {
-                    toast(it.userMessage.toPlatformString())
+                    toastFailure(it)
                     reload()
                 }
         }
@@ -152,18 +161,20 @@ class ReadHistoryViewModel(
     private fun present(
         server: Server,
         queued: Map<Long, ChapterProgress>,
-    ): State =
+    ): LoadState<HistoryPage> =
         when (server) {
-            Server.Loading -> State.Loading
-            is Server.Failed -> State.Failed(server.message)
+            Server.Loading -> LoadState.Loading
+            is Server.Failed -> LoadState.Failed(server.reason)
             is Server.Loaded -> {
                 val (pendingRows, syncedRows) = server.entries.partition { it.chapter.id in queued }
                 val pending = pendingRows.map { it.toEntry(queued, pending = true) } +
                     offlineOnly(queued.values.filter { p -> server.entries.none { it.chapter.id == p.chapterId } })
-                State.Loaded(
-                    pending = pending,
-                    days = syncedRows.map { it.toEntry(queued, pending = false) }.groupByDay(),
-                    hasMore = server.hasMore,
+                LoadState.Loaded(
+                    HistoryPage(
+                        pending = pending,
+                        days = syncedRows.map { it.toEntry(queued, pending = false) }.groupByDay(),
+                        hasMore = server.hasMore,
+                    ),
                 )
             }
         }
@@ -195,4 +206,13 @@ class ReadHistoryViewModel(
         val RELOAD_DEBOUNCE = 2.seconds
         val log = logging()
     }
+}
+
+@Immutable
+data class HistoryPage(
+    val pending: List<HistoryEntry>,
+    val days: List<HistoryDay>,
+    val hasMore: Boolean,
+) {
+    val isEmpty get() = pending.isEmpty() && days.isEmpty()
 }

@@ -6,23 +6,23 @@
 
 package dev.bunko.ui.migration
 
+import dev.bunko.ui.base.toastFailure
 import androidx.compose.runtime.Immutable
 import dev.bunko.domain.chapter.interactor.GetChapters
 import dev.bunko.domain.chapter.interactor.RefreshChapters
 import dev.bunko.domain.chapter.model.Chapter
 import dev.bunko.domain.manga.interactor.GetManga
 import dev.bunko.domain.manga.interactor.MigrateManga
-import dev.bunko.domain.manga.interactor.MigrationOptions
 import dev.bunko.domain.manga.model.Manga
 import dev.bunko.domain.source.service.CatalogPreferences
 import dev.bunko.i18n.MR
-import dev.bunko.ui.base.userMessage
 import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import me.tatarka.inject.annotations.Assisted
@@ -34,7 +34,7 @@ class MigrationViewModel(
     private val getChapters: GetChapters,
     private val refreshChapters: RefreshChapters,
     private val migrateManga: MigrateManga,
-    catalogPreferences: CatalogPreferences,
+    private val catalogPreferences: CatalogPreferences,
     contextWrapper: ContextWrapper,
     @Assisted private val params: Params,
 ) : ViewModel(contextWrapper) {
@@ -52,24 +52,22 @@ class MigrationViewModel(
     private val loadedTargetSummaries = mutableMapOf<Long, ChapterSummary.Loaded>()
     private val targetChapterFetches = mutableMapOf<Long, Job>()
 
-    val chapters = catalogPreferences.migrateChapters().asStateFlow()
-    val categories = catalogPreferences.migrateCategories().asStateFlow()
-    val tracking = catalogPreferences.migrateTracking().asStateFlow()
-    val entrySettings = catalogPreferences.migrateEntrySettings().asStateFlow()
-    val deleteDownloads = catalogPreferences.migrateDeleteDownloads().asStateFlow()
+    val options = MigrationOptionPref.entries
+        .map { MigrationOptionToggle(it, it.preference(catalogPreferences).asStateFlow()) }
+        .toImmutableList()
 
     private val _running = MutableStateFlow(false)
     val running = _running.asStateFlow()
 
-    private val _finished = MutableSharedFlow<Manga>()
-    val finished = _finished.asSharedFlow()
+    private val _finished = Channel<Manga>(Channel.BUFFERED)
+    val finished = _finished.receiveAsFlow()
 
     init {
-        scope.launch { _from.value = getManga.await(params.mangaId, onError = { toast(it.userMessage.toPlatformString()) }) }
-        scope.launch { _fromChapters.value = ChapterSummary.of(getChapters.await(params.mangaId)) }
+        scope.launch { _from.value = getManga.await(params.mangaId).onFailure { toastFailure(it) }.getOrNull() }
+        scope.launch { _fromChapters.value = ChapterSummary.of(getChapters.await(params.mangaId).getOrNull()) }
         params.targetId?.let { targetId ->
             scope.launch {
-                val target = getManga.await(targetId, onError = { toast(it.userMessage.toPlatformString()) })
+                val target = getManga.await(targetId).onFailure { toastFailure(it) }.getOrNull()
                 if (target != null && _target.value == null) selectTarget(target)
             }
         }
@@ -82,7 +80,7 @@ class MigrationViewModel(
         _targetChapters.value = cached ?: ChapterSummary.Loading
         if (cached != null || targetChapterFetches[manga.id]?.isActive == true) return
         targetChapterFetches[manga.id] = scope.launch {
-            val chapters = if (manga.id == params.mangaId) getChapters.await(manga.id) else refreshChapters.await(manga.id)
+            val chapters = (if (manga.id == params.mangaId) getChapters.await(manga.id) else refreshChapters.await(manga.id)).getOrNull()
             val summary = ChapterSummary.of(chapters)
             if (summary is ChapterSummary.Loaded) loadedTargetSummaries[manga.id] = summary
             if (_target.value?.id == manga.id) _targetChapters.value = summary
@@ -101,26 +99,20 @@ class MigrationViewModel(
         _running.value = true
         scope.launch {
             targetChapterFetches[target.id]?.join()
-            val from = _from.value ?: getManga.await(params.mangaId)
+            val from = _from.value ?: getManga.await(params.mangaId).getOrNull()
             if (from == null) {
                 toast(MR.strings.migrate_failed.toPlatformString())
                 _running.value = false
                 return@launch
             }
-            val options = MigrationOptions(
-                chapters = chapters.value,
-                categories = categories.value,
-                tracking = tracking.value,
-                entrySettings = entrySettings.value,
-                deleteDownloads = deleteDownloads.value,
-            )
+            val options = catalogPreferences.migrationOptions()
             migrateManga.await(from, target, options, replace)
                 .onSuccess {
                     toast((if (replace) MR.strings.migrate_done else MR.strings.migrate_copied).toPlatformString(target.title))
                     _target.value = null
-                    _finished.emit(target)
+                    _finished.send(target)
                 }
-                .onFailure { toast(MR.strings.migrate_failed_reason.toPlatformString(it.userMessage.toPlatformString())) }
+                .onFailure { toastFailure(it, MR.strings.migrate_failed_reason) }
             _running.value = false
         }
     }

@@ -6,29 +6,24 @@
 
 package dev.bunko.ui.sources
 
+import dev.bunko.ui.base.screenEdges
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,66 +43,75 @@ import dev.bunko.ui.sources.home.components.SourceHomeScreenContent
 import dev.bunko.ui.stateViewModel
 import dev.bunko.ui.viewModel
 import dev.bunko.uicore.resources.stringResource
+import dev.icerock.moko.resources.StringResource
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import dev.bunko.ui.base.dialog.rememberDialogState
 
-@OptIn(ExperimentalMaterial3Api::class)
+enum class BrowseTab(
+    val title: StringResource,
+) {
+    Sources(MR.strings.location_sources),
+    Extensions(MR.strings.location_extensions),
+    Migrate(MR.strings.action_migrate),
+}
+
 class BrowseScreen(
-    private val initialTab: Int = 0,
+    private val initialTab: Int = BrowseTab.Sources.ordinal,
 ) : BaseScreen() {
+    constructor(tab: BrowseTab) : this(tab.ordinal)
+
     @Composable
     override fun Content() {
         val sourcesVm = stateViewModel { sourceHomeViewModel(it) }
         val extensionsVm = viewModel { extensionsViewModel() }
         val migrationVm = viewModel { migrationLibraryViewModel() }
         val navigator = LocalNavigator.currentOrThrow
-        val extensionsState by extensionsVm.state.collectAsState()
+        val extensionsState by extensionsVm.state.collectAsStateWithLifecycle()
 
         val sourcesLanguageDialog = rememberDialogState()
         val extensionsLanguageDialog = rememberDialogState()
         val chooser = rememberNamedFileChooser(extensionsVm::install)
 
-        val pagerState = rememberPagerState(initialTab) { 3 }
+        val tabs = BrowseTab.entries
+        val pagerState = rememberPagerState(initialTab.coerceIn(tabs.indices)) { tabs.size }
         val scope = rememberCoroutineScope()
-        val tabs = listOf(MR.strings.location_sources, MR.strings.location_extensions, MR.strings.action_migrate)
+        val currentTab = tabs[pagerState.currentPage]
 
         Scaffold(
             contentWindowInsets = WindowInsets(0),
             modifier = Modifier.windowInsetsPadding(
-                WindowInsets.statusBars.add(
-                    WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
-                ),
+                WindowInsets.screenEdges,
             ),
             topBar = {
                 Column {
-                    key(pagerState.currentPage) {
-                        if (pagerState.currentPage == 0) {
-                            val query = sourcesVm.query.collectAsState().value
-                            Toolbar(
-                                stringResource(MR.strings.location_browse),
-                                closable = false,
-                                searchText = query,
-                                search = sourcesVm::setQuery,
-                                searchSubmit = {
-                                    if (query.isNotBlank()) navigator push GlobalSearchScreen(query)
-                                },
-                                actions = {
-                                    persistentListOf(
-                                        ActionItem(
-                                            stringResource(MR.strings.enabled_languages),
-                                            Icons.Rounded.Translate,
-                                            doAction = sourcesLanguageDialog::show,
-                                        ),
-                                    )
-                                },
-                            )
-                        } else if (pagerState.currentPage == 2) {
-                            Toolbar(stringResource(MR.strings.location_browse), closable = false)
-                        } else {
-                            Toolbar(
+                    key(currentTab) {
+                        when (currentTab) {
+                            BrowseTab.Sources -> {
+                                val query = sourcesVm.query.collectAsStateWithLifecycle().value
+                                Toolbar(
+                                    stringResource(MR.strings.location_browse),
+                                    closable = false,
+                                    searchText = query,
+                                    search = sourcesVm::setQuery,
+                                    searchSubmit = {
+                                        if (query.isNotBlank()) navigator push GlobalSearchScreen(query)
+                                    },
+                                    actions = {
+                                        persistentListOf(
+                                            ActionItem(
+                                                stringResource(MR.strings.enabled_languages),
+                                                Icons.Rounded.Translate,
+                                                doAction = sourcesLanguageDialog::show,
+                                            ),
+                                        )
+                                    },
+                                )
+                            }
+
+                            BrowseTab.Extensions -> Toolbar(
                                 stringResource(MR.strings.location_browse),
                                 closable = false,
                                 searchText = extensionsState.searchQuery,
@@ -127,14 +131,16 @@ class BrowseScreen(
                                     )
                                 },
                             )
+
+                            BrowseTab.Migrate -> Toolbar(stringResource(MR.strings.location_browse), closable = false)
                         }
                     }
                     PrimaryTabRow(selectedTabIndex = pagerState.currentPage) {
-                        tabs.forEachIndexed { index, title ->
+                        tabs.forEach { tab ->
                             Tab(
-                                selected = pagerState.currentPage == index,
-                                onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                                text = { Text(stringResource(title)) },
+                                selected = tab == currentTab,
+                                onClick = { scope.launch { pagerState.animateScrollToPage(tab.ordinal) } },
+                                text = { Text(stringResource(tab.title)) },
                             )
                         }
                     }
@@ -147,25 +153,25 @@ class BrowseScreen(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 beyondViewportPageCount = 1,
             ) { page ->
-                when (page) {
-                    0 -> SourceHomeScreenContent(
+                when (tabs[page]) {
+                    BrowseTab.Sources -> SourceHomeScreenContent(
                         onSourceClick = { navigator push SourceScreen(it) },
                         onLatestClick = { navigator push SourceScreen(it, startLatest = true) },
                         onTogglePinned = sourcesVm::togglePinned,
-                        isLoading = sourcesVm.isLoading.collectAsState().value,
-                        sources = sourcesVm.sources.collectAsState().value,
+                        isLoading = sourcesVm.isLoading.collectAsStateWithLifecycle().value,
+                        sources = sourcesVm.sources.collectAsStateWithLifecycle().value,
                     )
 
-                    2 -> MigrationSourcesContent(
-                        state = migrationVm.state.collectAsState().value,
+                    BrowseTab.Migrate -> MigrationSourcesContent(
+                        state = migrationVm.state.collectAsStateWithLifecycle().value,
                         start = migrationVm::start,
                         retry = { migrationVm.load() },
                         onSourceClick = { navigator push MigrationMangaScreen(it.sourceId, it.source?.name) },
                     )
 
-                    else -> ExtensionsScreenContent(
-                        extensions = extensionsVm.extensions.collectAsState().value,
-                        isLoading = extensionsVm.isLoading.collectAsState().value,
+                    BrowseTab.Extensions -> ExtensionsScreenContent(
+                        extensions = extensionsVm.extensions.collectAsStateWithLifecycle().value,
+                        isLoading = extensionsVm.isLoading.collectAsStateWithLifecycle().value,
                         installExtension = extensionsVm::install,
                         updateExtension = extensionsVm::update,
                         uninstallExtension = extensionsVm::uninstall,
@@ -176,14 +182,14 @@ class BrowseScreen(
 
         LanguageDialog(
             sourcesLanguageDialog,
-            sourcesVm.languages.collectAsState().value,
-            sourcesVm.sourceLanguages.collectAsState().value,
+            sourcesVm.languages.collectAsStateWithLifecycle().value,
+            sourcesVm.sourceLanguages.collectAsStateWithLifecycle().value,
             sourcesVm::setEnabledLanguages,
         )
         LanguageDialog(
             extensionsLanguageDialog,
-            extensionsVm.enabledLangs.collectAsState().value,
-            extensionsVm.availableLangs.collectAsState().value,
+            extensionsVm.enabledLangs.collectAsStateWithLifecycle().value,
+            extensionsVm.availableLangs.collectAsStateWithLifecycle().value,
             extensionsVm::setEnabledLanguages,
         )
     }

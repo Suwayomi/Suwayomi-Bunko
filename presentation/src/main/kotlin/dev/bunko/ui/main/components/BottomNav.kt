@@ -10,7 +10,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
-import dev.bunko.presentation.R
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,7 +34,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,12 +43,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import dev.bunko.ui.main.TopLevelMenus
+import dev.bunko.uicore.components.LocalBottomNavHeight
 import dev.bunko.uicore.resources.stringResource
 import cafe.adriel.voyager.navigator.Navigator
 
 private val BottomNavHeight = 80.dp
-
-private val LocalBottomNavHeight = compositionLocalOf { 0.dp }
 
 private class BottomNavHider {
     var hidden by mutableStateOf(false)
@@ -67,9 +64,6 @@ fun HideBottomNav(hidden: Boolean) {
         onDispose { hider.hidden = false }
     }
 }
-
-val WindowInsets.Companion.bottomNav
-    @Composable get() = WindowInsets(bottom = LocalBottomNavHeight.current)
 
 @Composable
 fun WithBottomNav(
@@ -105,7 +99,7 @@ fun BottomNav(navigator: Navigator) {
             NavigationBarItem(
                 selected = isSelected,
                 onClick = {
-                    if (!isSelected) navigator replace it.createScreen()
+                    if (!isSelected) navigator replace it.route.create()
                 },
                 icon = { AnimatedNavIcon(it, isSelected, title) },
                 label = {
@@ -148,21 +142,12 @@ fun NavigationBar(
     }
 }
 
-private val TopLevelMenus.enterAnimation: Int
-    get() = when (this) {
-        TopLevelMenus.Library -> R.drawable.anim_nav_library
-        TopLevelMenus.History -> R.drawable.anim_nav_history
-        TopLevelMenus.Schedule -> R.drawable.anim_nav_schedule
-        TopLevelMenus.Browse -> R.drawable.anim_nav_browse
-        TopLevelMenus.More -> R.drawable.anim_nav_more
-    }
-
 @Composable
 private fun AnimatedNavIcon(
     menu: TopLevelMenus,
     selected: Boolean,
     contentDescription: String,
 ) {
-    val image = AnimatedImageVector.animatedVectorResource(menu.enterAnimation)
+    val image = AnimatedImageVector.animatedVectorResource(menu.icon)
     Icon(rememberAnimatedVectorPainter(image, atEnd = selected), contentDescription = contentDescription)
 }

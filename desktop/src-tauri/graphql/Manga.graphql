@@ -1,0 +1,37 @@
+mutation RefreshManga($id: Int!) {
+  fetchManga(input: {id: $id}) {
+    manga {
+      ...MangaFragment
+      source {
+        ...SourceFragment
+      }
+    }
+  }
+}
+
+query GetManga($id: Int!) {
+  manga(id: $id) {
+    ...MangaFragment
+    source {
+      ...SourceFragment
+    }
+  }
+}
+
+query GetMangaLibrary($id: Int!) {
+  manga(id: $id) {
+    ...LibraryMangaFragment
+  }
+}
+
+mutation SetMangaMeta($mangaId: Int!, $key: String!, $value: String!) {
+  setMangaMeta(input: {meta: {key: $key, mangaId: $mangaId, value: $value}}) {
+    clientMutationId
+  }
+}
+
+mutation DeleteMangaMeta($mangaId: Int!, $key: String!) {
+  deleteMangaMeta(input: {key: $key, mangaId: $mangaId}) {
+    clientMutationId
+  }
+}

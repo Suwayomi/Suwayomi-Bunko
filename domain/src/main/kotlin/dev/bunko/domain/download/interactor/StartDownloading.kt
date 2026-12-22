@@ -6,25 +6,16 @@
 
 package dev.bunko.domain.download.interactor
 
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.download.service.DownloadRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
 import me.tatarka.inject.annotations.Inject
 
 @Inject
 class StartDownloading(
     private val downloadRepository: DownloadRepository,
 ) {
-    suspend fun await(onError: suspend (Throwable) -> Unit = {}) =
-        asFlow()
-            .catch {
-                onError(it)
-                log.warn(it) { "Failed to start downloader" }
-            }
-            .collect()
-
-    fun asFlow() = downloadRepository.startDownloading()
+    suspend fun await(): Result<Unit> = log.logged({ "Failed to start downloader" }) { downloadRepository.startDownloading() }
 
     companion object {
         private val log = logging()

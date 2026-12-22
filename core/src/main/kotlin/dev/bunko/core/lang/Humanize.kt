@@ -6,25 +6,26 @@
 
 package dev.bunko.core.lang
 
-fun Long.bytesIntoHumanReadable(si: Boolean = true): String {
-    val bytes = this
-    val unit = if (si) 1000L else 1024
-    val i = if (si) "" else "i"
-    val kilobyte: Long = unit
-    val megabyte = kilobyte * unit
-    val gigabyte = megabyte * unit
-    val terabyte = gigabyte * unit
-    return if (bytes in 0 until kilobyte) {
-        "$bytes B"
-    } else if (bytes in kilobyte until megabyte) {
-        "${(bytes / kilobyte)} K${i}B"
-    } else if (bytes in megabyte until gigabyte) {
-        "${(bytes / megabyte)} M${i}B"
-    } else if (bytes in gigabyte until terabyte) {
-        "${(bytes / gigabyte)} G${i}B"
-    } else if (bytes >= terabyte) {
-        "${(bytes / terabyte)} T${i}B"
-    } else {
-        "$bytes Bytes"
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToLong
+
+private val SI_UNITS = listOf("B", "kB", "MB", "GB", "TB", "PB", "EB")
+
+fun Long.bytesIntoHumanReadable(locale: Locale = Locale.getDefault()): String {
+    val sign = if (this < 0) "-" else ""
+    var value = abs(toDouble())
+    var unit = 0
+    while (unit < SI_UNITS.lastIndex && rounded(value) >= 1000) {
+        value /= 1000
+        unit++
     }
+    val number = when {
+        unit == 0 -> value.roundToLong().toString()
+        value < 9.95 -> String.format(locale, "%.1f", value)
+        else -> value.roundToLong().toString()
+    }
+    return "$sign$number ${SI_UNITS[unit]}"
 }
+
+private fun rounded(value: Double): Double = if (value < 9.95) value else value.roundToLong().toDouble()

@@ -34,8 +34,8 @@ import dev.bunko.ui.base.dialog.DialogContentPadding
 import dev.bunko.ui.base.localDateOf
 import dev.bunko.ui.base.relativeDate
 import dev.bunko.uicore.components.LoadStateCrossfade
-import dev.bunko.uicore.components.SkeletonPulseBlock
-import dev.bunko.uicore.components.rememberSkeletonPulse
+import dev.bunko.uicore.components.SkeletonBlock
+import dev.bunko.uicore.components.SkeletonHost
 import dev.bunko.uicore.resources.stringResource
 
 private const val NO_VALUE = "–"
@@ -136,7 +136,9 @@ private fun RowScope.SummaryCell(
         when (state) {
             ChapterSummary.Loading -> Box(contentAlignment = Alignment.CenterStart) {
                 Text("")
-                SkeletonPulseBlock(rememberSkeletonPulse(), Modifier.fillMaxWidth(0.6f).height(12.dp))
+                SkeletonHost(Modifier.fillMaxWidth(0.6f), fadeOut = false) {
+                    SkeletonBlock(Modifier.fillMaxWidth().height(12.dp))
+                }
             }
             ChapterSummary.Failed -> Text(NO_VALUE)
             is ChapterSummary.Loaded -> Text(

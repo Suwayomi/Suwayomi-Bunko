@@ -7,12 +7,10 @@
 package dev.bunko.domain.category.interactor
 
 import dev.bunko.domain.ServerListeners
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.category.model.Category
 import dev.bunko.domain.category.service.CategoryRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.singleOrNull
 import me.tatarka.inject.annotations.Inject
 
 @Inject
@@ -20,19 +18,10 @@ class CreateCategory(
     private val categoryRepository: CategoryRepository,
     private val serverListeners: ServerListeners,
 ) {
-    suspend fun await(
-        name: String,
-        onError: suspend (Throwable) -> Unit = {},
-    ): Category? = asFlow(name)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to create category $name" }
+    suspend fun await(name: String): Result<Category> =
+        log.logged({ "Failed to create category $name" }) {
+            categoryRepository.createCategory(name).also { serverListeners.updateCategoryManga(it.id) }
         }
-        .singleOrNull()
-
-    fun asFlow(name: String) =
-        categoryRepository.createCategory(name)
-            .onEach { serverListeners.updateCategoryManga(it.id) }
 
     companion object {
         private val log = logging()

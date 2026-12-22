@@ -7,11 +7,9 @@
 package dev.bunko.domain.library.interactor
 
 import dev.bunko.domain.ServerListeners
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.library.service.LibraryRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.singleOrNull
 import me.tatarka.inject.annotations.Inject
 
 @Inject
@@ -19,22 +17,13 @@ class RemoveMangaFromLibrary(
     private val libraryRepository: LibraryRepository,
     private val serverListeners: ServerListeners,
 ) {
-    suspend fun await(
-        mangaIds: List<Long>,
-        onError: suspend (Throwable) -> Unit = {},
-    ): Boolean {
-        if (mangaIds.isEmpty()) return true
-        return asFlow(mangaIds)
-            .catch {
-                onError(it)
-                log.warn(it) { "Failed to remove $mangaIds from library" }
-            }
-            .singleOrNull() != null
+    suspend fun await(mangaIds: List<Long>): Result<Unit> {
+        if (mangaIds.isEmpty()) return Result.success(Unit)
+        return log.logged({ "Failed to remove $mangaIds from library" }) {
+            libraryRepository.removeMangaFromLibrary(mangaIds)
+            serverListeners.updateManga(mangaIds)
+        }
     }
-
-    fun asFlow(mangaIds: List<Long>) =
-        libraryRepository.removeMangaFromLibrary(mangaIds)
-            .onEach { serverListeners.updateManga(mangaIds) }
 
     companion object {
         private val log = logging()

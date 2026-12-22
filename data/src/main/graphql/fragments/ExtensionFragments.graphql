@@ -1,5 +1,4 @@
 fragment ExtensionFragment on ExtensionType {
-  apkName
   hasUpdate
   iconUrl
   isInstalled

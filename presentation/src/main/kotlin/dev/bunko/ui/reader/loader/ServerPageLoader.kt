@@ -6,28 +6,23 @@
 
 package dev.bunko.ui.reader.loader
 
-import okio.IOException
 import dev.bunko.ui.reader.toReaderFailure
 import dev.bunko.ui.reader.ReaderFailure
 import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.compose.ui.graphics.ImageBitmapConfig
 import androidx.compose.ui.unit.IntSize
-import dev.bunko.core.io.source
 import dev.bunko.core.lang.PriorityChannel
 import dev.bunko.core.lang.throwIfCancellation
 import dev.bunko.domain.chapter.interactor.GetChapterPages
 import dev.bunko.domain.reader.service.ReaderPreferences
-import dev.bunko.domain.server.Http
 import dev.bunko.ui.base.image.BitmapDecoderFactory
-import dev.bunko.ui.base.model.StableHolder
-import dev.bunko.ui.base.offline.OfflineChapterStore
+import dev.bunko.domain.offline.service.OfflineChapterStore
 import dev.bunko.ui.reader.model.ReaderChapter
 import dev.bunko.ui.reader.model.ReaderPage
 import cafe.adriel.voyager.core.concurrent.AtomicInt32
 import com.diamondedge.logging.logging
 import com.seiko.imageloader.asImageBitmap
-import com.seiko.imageloader.cache.disk.DiskCache
 import com.seiko.imageloader.component.decoder.DecodeResult
 import com.seiko.imageloader.model.ImageResult
 import com.seiko.imageloader.model.ImageSource
@@ -44,15 +39,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,12 +57,11 @@ import okio.use
 class ServerPageLoader(
     val chapter: ReaderChapter,
     readerPreferences: ReaderPreferences,
-    private val http: Http,
-    private val chapterCache: DiskCache,
+    private val pageCache: ChapterPageCache,
     private val offlineStore: OfflineChapterStore,
     private val bitmapDecoderFactory: BitmapDecoderFactory,
     private val getChapterPages: GetChapterPages,
-) : PageLoader() {
+) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val channel = PriorityChannel<PriorityPage>(
@@ -88,9 +75,7 @@ class ServerPageLoader(
 
     private val active = MutableStateFlow<Map<Int, Job>>(emptyMap())
 
-    private val pagesFlow by lazy {
-        MutableStateFlow<PagesState>(PagesState.Loading)
-    }
+    private val pagesFlow = MutableStateFlow<PagesState>(PagesState.Loading)
 
     init {
         readerPreferences.threads()
@@ -126,7 +111,6 @@ class ServerPageLoader(
                 active.update { if (it[page.index2] === job) it - page.index2 else it }
                 if (job.isCancelled && page.status.value == ReaderPage.Status.WORKING) {
                     page.status.value = ReaderPage.Status.QUEUE
-                    page.progress.value = 0F
                 }
             }
         }
@@ -134,9 +118,7 @@ class ServerPageLoader(
     private val offline by lazy { offlineStore.isDownloaded(chapter.chapter.mangaId, chapter.chapter.id) }
 
     private suspend fun isCached(page: ReaderPage): Boolean =
-        withContext(Dispatchers.IO) {
-            chapterCache.openSnapshot(page.cacheKey)?.use { true } ?: false
-        }
+        withContext(Dispatchers.IO) { pageCache.has(chapter.chapter.id, page.url) }
 
     private suspend fun fetchImage(page: ReaderPage) {
         if (offline) {
@@ -144,11 +126,11 @@ class ServerPageLoader(
                 offlineStore.hasPage(chapter.chapter.mangaId, chapter.chapter.id, page.index2)
             }
             if (ready) {
-                page.bitmap.value = StableHolder { getImageFromCache(page) }
+                page.bitmap.value = { getImageFromCache(page) }
                 page.status.value = ReaderPage.Status.READY
                 page.error.value = null
             } else {
-                page.bitmap.value = StableHolder(null)
+                page.bitmap.value = null
                 page.status.value = ReaderPage.Status.ERROR
                 page.error.value = ReaderFailure.OfflinePageMissing
             }
@@ -156,49 +138,30 @@ class ServerPageLoader(
         }
         if (isCached(page)) {
             log.debug { "Page ${page.index2} served from chapter cache" }
-            page.bitmap.value = StableHolder { getImageFromCache(page) }
+            page.bitmap.value = { getImageFromCache(page) }
             page.status.value = ReaderPage.Status.READY
             page.error.value = null
             return
         }
         log.debug { "Loading page ${page.index2}" }
-        flow { emitAll(getChapterPages.asFlow(page.url) {}) }
-            .retryWhen { cause, attempt ->
-                (cause is ServerResponseException && attempt < 1).also { if (it) delay(SERVER_RETRY_DELAY_MS) }
-            }
-            .onEach {
-                putImageInCache(it, page)
-                page.bitmap.value = StableHolder { getImageFromCache(page) }
-                page.status.value = ReaderPage.Status.READY
-                page.error.value = null
-            }
-            .catch {
-                if (it is CancellationException) throw it
-                page.bitmap.value = StableHolder(null)
-                page.status.value = ReaderPage.Status.ERROR
-                page.error.value = it.toReaderFailure()
-                log.warn(it) { "Failed to get page ${page.index2} for chapter ${chapter.chapter.index} for ${chapter.chapter.mangaId}" }
-            }
-            .flowOn(Dispatchers.IO)
-            .collect()
-    }
-
-    private suspend fun putImageInCache(
-        response: ByteArray,
-        page: ReaderPage,
-    ) {
-        val editor = chapterCache.openEditor(page.cacheKey)
-            ?: throw Exception("Couldn't open cache")
         try {
-            FileSystem.SYSTEM.write(editor.data) {
-                response.source().use {
-                    writeAll(it)
+            val bytes = getChapterPages.await(page.url) {}
+                .recoverCatching {
+                    if (it !is ServerResponseException) throw it
+                    delay(SERVER_RETRY_DELAY_MS)
+                    getChapterPages.await(page.url) {}.getOrThrow()
                 }
-            }
-            editor.commit()
+                .getOrThrow()
+            withContext(Dispatchers.IO) { pageCache.write(chapter.chapter.id, page.url, bytes) }
+            page.bitmap.value = { getImageFromCache(page) }
+            page.status.value = ReaderPage.Status.READY
+            page.error.value = null
         } catch (e: Exception) {
-            editor.abortQuietly()
-            throw e
+            if (e is CancellationException) throw e
+            page.bitmap.value = null
+            page.status.value = ReaderPage.Status.ERROR
+            page.error.value = e.toReaderFailure()
+            log.warn(e) { "Failed to get page ${page.index2} for chapter ${chapter.chapter.index} for ${chapter.chapter.mangaId}" }
         }
     }
 
@@ -218,7 +181,7 @@ class ServerPageLoader(
                 offlineStore.pagePath(chapter.chapter.mangaId, chapter.chapter.id, page.index2)
                     ?.let { decode(FileSystem.SYSTEM.source(it).buffer(), gpu, page) }
             } else {
-                chapterCache.openSnapshot(page.cacheKey)?.use { decode(it.source(), gpu, page) }
+                pageCache.open(chapter.chapter.id, page.url)?.let { decode(it, gpu, page) }
             }
         }.throwIfCancellation()
             .onFailure { log.warn(it) { "Page ${page.index2} could not be opened" } }
@@ -262,17 +225,16 @@ class ServerPageLoader(
         return if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) min(side, MAX_GPU_SIDE) else side
     }
 
-    private fun preloadAround(
+    private fun around(
         currentPage: ReaderPage,
         amount: Int,
-    ) {
+    ): List<PriorityPage> {
         val pages = (pagesFlow.value as? PagesState.Success)?.pages.orEmpty()
         val pageIndex = currentPage.index2.coerceIn(0, pages.size)
         val ahead = pages.subList((pageIndex + 1).coerceAtMost(pages.size), (pageIndex + 1 + amount).coerceAtMost(pages.size))
         val behind = pages.subList((pageIndex - PRELOAD_BEHIND).coerceAtLeast(0), pageIndex).asReversed()
         setWanted((ahead + behind).mapTo(mutableSetOf(currentPage.index2)) { it.index2 })
-        enqueue(ahead, 0)
-        enqueue(behind, -1)
+        return listOf(PriorityPage(currentPage, 1)) + ahead.map { PriorityPage(it, 0) } + behind.map { PriorityPage(it, -1) }
     }
 
     private fun setWanted(indices: Set<Int>) {
@@ -282,43 +244,36 @@ class ServerPageLoader(
         }
     }
 
-    override fun cancelPending() = setWanted(emptySet())
+    fun cancelPending() = setWanted(emptySet())
 
-    override suspend fun <T> readPage(page: ReaderPage, block: (BufferedSource) -> T): T? =
+    suspend fun <T> readPage(page: ReaderPage, block: (BufferedSource) -> T): T? =
         withContext(Dispatchers.IO) {
             if (offline) {
                 offlineStore.pagePath(chapter.chapter.mangaId, chapter.chapter.id, page.index2)?.let { FileSystem.SYSTEM.source(it).buffer().use(block) }
             } else {
-                chapterCache.openSnapshot(page.cacheKey)?.use { block(it.source()) }
+                pageCache.open(chapter.chapter.id, page.url)?.use(block)
             }
         }
 
-    private fun enqueue(
-        pages: List<ReaderPage>,
-        priority: Int,
-    ) {
-        pages.forEach {
-            if (it.status.value == ReaderPage.Status.QUEUE) {
-                scope.launch { channel.send(PriorityPage(it, priority)) }
-            }
-        }
+    private suspend fun enqueue(batch: List<PriorityPage>) {
+        channel.sendAll(batch.filter { it.page.status.value == ReaderPage.Status.QUEUE })
     }
 
-    override fun preloadFirstPages(count: Int) {
+    fun preloadFirstPages(count: Int) {
         val pages = (pagesFlow.value as? PagesState.Success)?.pages ?: return
         val first = pages.take(count)
         wanted.update { wanted -> wanted + first.map { it.index2 } }
-        enqueue(first, 0)
+        scope.launch { enqueue(first.map { PriorityPage(it, 0) }) }
     }
 
-    override fun getPages(): StateFlow<PagesState> {
+    fun getPages(): StateFlow<PagesState> {
         scope.launch {
             if (pagesFlow.value != PagesState.Loading) return@launch
             val pages = if (offline) {
                 val meta = withContext(Dispatchers.IO) { offlineStore.readMeta(chapter.chapter.mangaId, chapter.chapter.id) }
                 List(meta?.pageCount ?: 0) { "offline/$it" }
             } else {
-                getChapterPages.await(chapter.chapter.id)
+                chapterPages(chapter.chapter.id)
             }
             pagesFlow.value = if (pages.isNullOrEmpty()) {
                 PagesState.Empty
@@ -328,9 +283,8 @@ class ServerPageLoader(
                         ReaderPage(
                             url = url,
                             index2 = index,
-                            bitmap = MutableStateFlow(StableHolder(null)),
+                            bitmap = MutableStateFlow(null),
                             bitmapInfo = MutableStateFlow(null),
-                            progress = MutableStateFlow(0.0F),
                             status = MutableStateFlow(ReaderPage.Status.QUEUE),
                             error = MutableStateFlow(null),
                             chapter = chapter,
@@ -342,24 +296,28 @@ class ServerPageLoader(
         return pagesFlow.asStateFlow()
     }
 
-    override fun loadPage(page: ReaderPage) {
+    private suspend fun chapterPages(chapterId: Long): List<String>? {
+        val kept = withContext(Dispatchers.IO) { pageCache.readList(chapterId) }
+        if (kept?.complete == true) return kept.urls
+        return getChapterPages.await(chapterId)
+            .onSuccess { withContext(Dispatchers.IO) { pageCache.writeList(chapterId, it) } }
+            .getOrElse { kept?.urls }
+    }
+
+    fun loadPage(page: ReaderPage) {
         scope.launch {
             if (page.status.value == ReaderPage.Status.ERROR) {
                 page.status.value = ReaderPage.Status.QUEUE
             }
-
-            preloadAround(page, preloadSize.value)
-            if (page.status.value == ReaderPage.Status.QUEUE) {
-                channel.send(PriorityPage(page, 1))
-            }
+            enqueue(around(page, preloadSize.value))
         }
     }
 
-    override fun retryPage(page: ReaderPage) {
+    fun retryPage(page: ReaderPage) {
         wanted.update { it + page.index2 }
         scope.launch {
             if (page.status.value == ReaderPage.Status.ERROR || page.status.value == ReaderPage.Status.READY) {
-                if (!offline) withContext(Dispatchers.IO) { chapterCache.remove(page.cacheKey) }
+                if (!offline) withContext(Dispatchers.IO) { pageCache.remove(chapter.chapter.id, page.url) }
                 page.status.value = ReaderPage.Status.QUEUE
             }
             channel.send(PriorityPage(page, 2))
@@ -382,8 +340,7 @@ class ServerPageLoader(
         }
     }
 
-    override fun recycle() {
-        super.recycle()
+    fun recycle() {
         wanted.value = emptySet()
         scope.cancel()
         channel.close()
@@ -396,17 +353,5 @@ class ServerPageLoader(
         private const val FALLBACK_MAX_PIXELS = 4_000_000.0
         private const val MAX_GPU_SIDE = 8192
         private val log = logging()
-    }
-
-    private val ReaderPage.cacheKey
-        get() = "${chapter.chapter.id}-$url"
-
-    private fun DiskCache.Snapshot.source(): BufferedSource = FileSystem.SYSTEM.source(data).buffer()
-
-    private fun DiskCache.Editor.abortQuietly() {
-        try {
-            abort()
-        } catch (_: IOException) {
-        }
     }
 }

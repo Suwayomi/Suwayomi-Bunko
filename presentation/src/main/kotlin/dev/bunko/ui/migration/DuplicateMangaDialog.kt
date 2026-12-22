@@ -20,7 +20,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
@@ -32,7 +31,7 @@ import dev.bunko.ui.base.dialog.AppDialog
 import dev.bunko.ui.base.dialog.DialogButton
 import dev.bunko.ui.base.dialog.DialogContentPadding
 import dev.bunko.ui.base.dialog.DialogMessage
-import dev.bunko.ui.base.dialog.DialogState
+import dev.bunko.ui.base.dialog.rememberDialogState
 import dev.bunko.ui.base.localDateOf
 import dev.bunko.ui.base.relativeDate
 import dev.bunko.ui.library.components.libraryCoverFrame
@@ -54,7 +53,7 @@ fun DuplicateMangaDialog(
     onDismiss: () -> Unit,
 ) {
     if (duplicates.isEmpty()) return
-    val state = remember(duplicates) { DialogState(showing = true) }
+    val state = rememberDialogState(duplicates, showing = true)
     val closeThen: (() -> Unit) -> Unit = { action ->
         state.hide()
         onDismiss()

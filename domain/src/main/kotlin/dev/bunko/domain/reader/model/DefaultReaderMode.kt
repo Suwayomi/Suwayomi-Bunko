@@ -6,9 +6,7 @@
 
 package dev.bunko.domain.reader.model
 
-import androidx.compose.runtime.Stable
 
-@Stable
 enum class DefaultReaderMode(
     val res: String,
     val continuous: Boolean,
@@ -21,5 +19,9 @@ enum class DefaultReaderMode(
     LTR("LTR", false, Direction.Right, navigationMode = NavigationMode.RightAndLeftNavigation),
     Vertical("Vertical", false),
     ContinuesVertical("Continues Vertical", true),
-    LongStrip("Long Strip", true),
+    LongStrip("Long Strip", true);
+
+    companion object {
+        fun of(mode: String): DefaultReaderMode? = entries.find { it.res == mode }
+    }
 }

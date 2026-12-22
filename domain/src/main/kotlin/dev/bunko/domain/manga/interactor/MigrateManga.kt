@@ -6,9 +6,12 @@
 
 package dev.bunko.domain.manga.interactor
 
+import dev.bunko.domain.base.MetaKey
 import com.diamondedge.logging.logging
 import dev.bunko.core.lang.throwIfCancellation
 import dev.bunko.domain.ServerListeners
+import dev.bunko.domain.base.logged
+import dev.bunko.domain.category.model.Category
 import dev.bunko.domain.category.service.CategoryRepository
 import dev.bunko.domain.chapter.model.Chapter
 import dev.bunko.domain.chapter.model.ChapterListOptions
@@ -18,7 +21,6 @@ import dev.bunko.domain.manga.model.Manga
 import dev.bunko.domain.manga.model.MangaMeta
 import dev.bunko.domain.manga.service.MangaRepository
 import dev.bunko.domain.track.service.TrackRepository
-import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import me.tatarka.inject.annotations.Inject
 
@@ -45,13 +47,10 @@ class MigrateManga(
         options: MigrationOptions,
         replace: Boolean,
     ): Result<Unit> = try {
-        require(from.id != to.id) { "can't migrate an entry onto itself" }
-        migrate(from, to, options, replace)
-        Result.success(Unit)
-    } catch (e: Exception) {
-        e.throwIfCancellation()
-        log.warn(e) { "Failed to migrate ${from.id} to ${to.id}" }
-        Result.failure(e)
+        log.logged({ "Failed to migrate ${from.id} to ${to.id}" }) {
+            require(from.id != to.id) { "can't migrate an entry onto itself" }
+            migrate(from, to, options, replace)
+        }
     } finally {
         serverListeners.updateManga(from.id, to.id)
         serverListeners.updateLibrary()
@@ -63,20 +62,21 @@ class MigrateManga(
         options: MigrationOptions,
         replace: Boolean,
     ) {
-        if (!to.initialized) runCatching { mangaRepository.refreshManga(to.id).first() }.onFailure { it.throwIfCancellation() }
-        val oldChapters = if (options.chapters || options.deleteDownloads) chapterRepository.getChapters(from.id).first() else emptyList()
-        val oldCategories = if (options.categories) categoryRepository.getMangaCategories(from.id).first() else emptyList()
+        if (!to.initialized) runCatching { mangaRepository.refreshManga(to.id) }.onFailure { it.throwIfCancellation() }
+        val oldChapters = if (options.chapters || options.deleteDownloads) chapterRepository.getChapters(from.id) else emptyList()
+        val oldCategories = if (options.categories) categoryRepository.getMangaCategories(from.id) else emptyList()
         val oldRecords = if (options.tracking || replace) trackRepository.records(from.id) else emptyList()
 
         if (options.chapters) {
-            val newChapters = chapterRepository.fetchChapters(to.id).first()
+            val newChapters = chapterRepository.fetchChapters(to.id)
             copyChapters(oldChapters, newChapters)
         }
 
-        if (!to.inLibrary) libraryRepository.addMangaToLibrary(to.id).first()
-        oldCategories.filter { it.id != 0L }.forEach { category ->
-            categoryRepository.addMangaToCategory(to.id, category.id).first()
-            serverListeners.updateCategoryManga(category.id)
+        if (!to.inLibrary) libraryRepository.addMangaToLibrary(to.id)
+        val copiedCategories = oldCategories.map { it.id }.filter { it != Category.DEFAULT_ID }
+        if (copiedCategories.isNotEmpty()) {
+            categoryRepository.updateMangasCategories(listOf(to.id), add = copiedCategories, remove = emptyList())
+            copiedCategories.forEach(serverListeners::updateCategoryManga)
         }
 
         if (options.tracking && oldRecords.isNotEmpty()) {
@@ -98,9 +98,9 @@ class MigrateManga(
         }
         if (options.deleteDownloads) {
             val downloaded = oldChapters.filter { it.downloaded }.map { it.id }
-            if (downloaded.isNotEmpty()) chapterRepository.deleteDownloadedChapters(downloaded).first()
+            if (downloaded.isNotEmpty()) chapterRepository.deleteDownloadedChapters(downloaded)
         }
-        if (from.inLibrary) libraryRepository.removeMangaFromLibrary(listOf(from.id)).first()
+        if (from.inLibrary) libraryRepository.removeMangaFromLibrary(listOf(from.id))
         oldCategories.filter { it.id != 0L }.forEach { serverListeners.updateCategoryManga(it.id) }
     }
 
@@ -109,10 +109,10 @@ class MigrateManga(
         mangaId: Long,
     ) {
         listOfNotNull(
-            meta.bunkoReaderMode.takeIf { it.isNotEmpty() }?.let { MangaMeta.READER_MODE_KEY to it },
-            meta.chapterOptions?.let { ChapterListOptions.META_KEY to Json.encodeToString(ChapterListOptions.serializer(), it.asDefault()) },
-            meta.orientation?.let { MangaMeta.ORIENTATION_KEY to it },
-        ).forEach { (key, value) -> mangaRepository.updateMangaMeta(mangaId, key, value).first() }
+            meta.bunkoReaderMode.takeIf { it.isNotEmpty() }?.let { MetaKey.ReaderMode to it },
+            meta.chapterOptions?.let { MetaKey.ChapterOptions to Json.encodeToString(ChapterListOptions.serializer(), it.asDefault()) },
+            meta.orientation?.let { MetaKey.Orientation to it },
+        ).forEach { (key, value) -> mangaRepository.updateMangaMeta(mangaId, key, value) }
     }
 
     private suspend fun copyChapters(
@@ -134,9 +134,9 @@ class MigrateManga(
         val started = old.filter { !it.read && it.lastPageRead > 0 && it.chapterNumber >= 0 }
             .mapNotNull { chapter -> byNumber[chapter.chapterNumber]?.firstOrNull()?.takeIf { !it.read && it.id !in read }?.let { it to chapter.lastPageRead } }
 
-        if (read.isNotEmpty()) chapterRepository.updateChapters(read, read = true).first()
-        if (bookmarked.isNotEmpty()) chapterRepository.updateChapters(bookmarked, bookmarked = true).first()
-        started.forEach { (chapter, page) -> chapterRepository.updateChapter(chapter.id, lastPageRead = page).first() }
+        if (read.isNotEmpty()) chapterRepository.updateChapters(read, read = true)
+        if (bookmarked.isNotEmpty()) chapterRepository.updateChapters(bookmarked, bookmarked = true)
+        started.forEach { (chapter, page) -> chapterRepository.updateChapter(chapter.id, lastPageRead = page) }
     }
 
     private companion object {

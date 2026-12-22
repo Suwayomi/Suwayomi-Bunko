@@ -6,14 +6,11 @@
 
 package dev.bunko.ui.main.components
 
+import dev.bunko.uicore.components.bottomBars
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +31,7 @@ fun SyncStatusChip(
     AnimatedVisibility(status.queued > 0, modifier, enter = fadeIn(), exit = fadeOut()) {
         Surface(
             modifier = Modifier
-                .windowInsetsPadding(WindowInsets.bottomNav.add(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
+                .windowInsetsPadding(WindowInsets.bottomBars)
                 .padding(bottom = 8.dp),
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.secondaryContainer,

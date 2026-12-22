@@ -6,10 +6,13 @@
 
 package dev.bunko.ui.base.prefs
 
+import dev.bunko.uicore.theme.DISABLED_ALPHA
+import dev.bunko.uicore.theme.BunkoMetrics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -25,10 +28,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,6 +53,8 @@ import dev.bunko.ui.base.dialog.DialogTextField
 import dev.bunko.ui.base.dialog.MultiChoiceList
 import dev.bunko.ui.base.dialog.SingleChoiceList
 import dev.bunko.ui.base.dialog.rememberDialogState
+import dev.bunko.uicore.components.SkeletonHost
+import dev.bunko.uicore.components.SkeletonTextLine
 import dev.bunko.uicore.resources.stringResource
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
@@ -64,7 +71,7 @@ fun PreferenceRow(
     enabled: Boolean = true,
     action: @Composable (BoxScope.() -> Unit)? = null,
 ) {
-    val height = if (subtitle != null) 72.dp else 56.dp
+    val height = if (subtitle != null) BunkoMetrics.TwoLineRowHeight else BunkoMetrics.RowHeight
 
     var modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = height)
     if (enabled) {
@@ -80,12 +87,12 @@ fun PreferenceRow(
         if (icon != null) {
             Icon(
                 imageVector = icon,
-                modifier = Modifier.padding(start = 16.dp).size(24.dp),
+                modifier = Modifier.padding(start = BunkoMetrics.RowGutter).size(BunkoMetrics.RowIcon),
                 tint = MaterialTheme.colorScheme.primary,
                 contentDescription = null,
             )
         }
-        Column(Modifier.padding(horizontal = 16.dp).weight(1f)) {
+        Column(Modifier.padding(horizontal = BunkoMetrics.RowGutter).weight(1f)) {
             Text(
                 text = title,
                 overflow = TextOverflow.Ellipsis,
@@ -94,7 +101,7 @@ fun PreferenceRow(
                 color = if (enabled) {
                     MaterialTheme.colorScheme.onSurface
                 } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
                 },
             )
             if (subtitle != null) {
@@ -103,14 +110,14 @@ fun PreferenceRow(
                     color = if (enabled) {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }
         if (action != null) {
-            Box(Modifier.widthIn(min = 56.dp)) {
+            Box(Modifier.padding(end = BunkoMetrics.RowGutter).widthIn(min = 56.dp), contentAlignment = Alignment.CenterEnd) {
                 action()
             }
         }
@@ -131,13 +138,30 @@ fun SwitchPreference(
         subtitle = subtitle,
         icon = icon,
         action = {
-            val prefValue by preference.collectAsState()
+            val prefValue by preference.collectAsStateWithLifecycle()
             Switch(checked = prefValue, onCheckedChange = null, enabled = enabled)
         },
         onClick = {
             preference.value = !preference.value
             changeListener()
         },
+        enabled = enabled,
+    )
+}
+
+@Composable
+fun SwitchPreference(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    title: String,
+    subtitle: String? = null,
+    enabled: Boolean = true,
+) {
+    PreferenceRow(
+        title = title,
+        subtitle = subtitle,
+        action = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
+        onClick = { onCheckedChange(!checked) },
         enabled = enabled,
     )
 }
@@ -154,6 +178,62 @@ fun EditTextPreference(
     singleLine: Boolean = true,
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
+    TextDialogPreference(
+        current = { preference.value },
+        onSave = {
+            preference.value = it
+            changeListener()
+        },
+        title = title,
+        subtitle = subtitle,
+        icon = icon,
+        enabled = enabled,
+        maxLines = maxLines,
+        singleLine = singleLine,
+        visualTransformation = visualTransformation,
+    )
+}
+
+@Composable
+fun EditTextPreference(
+    value: String,
+    onSave: (String) -> Unit,
+    title: String,
+    subtitle: String? = null,
+    enabled: Boolean = true,
+    accepts: (String) -> Boolean = { true },
+    hint: String? = null,
+    keyboardType: KeyboardType = KeyboardType.Unspecified,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+) {
+    TextDialogPreference(
+        current = { value },
+        onSave = onSave,
+        title = title,
+        subtitle = subtitle,
+        enabled = enabled,
+        accepts = accepts,
+        hint = hint,
+        keyboardType = keyboardType,
+        visualTransformation = visualTransformation,
+    )
+}
+
+@Composable
+private fun TextDialogPreference(
+    current: () -> String,
+    onSave: (String) -> Unit,
+    title: String,
+    subtitle: String?,
+    icon: ImageVector? = null,
+    enabled: Boolean,
+    maxLines: Int = 1,
+    singleLine: Boolean = true,
+    accepts: (String) -> Boolean = { true },
+    hint: String? = null,
+    keyboardType: KeyboardType = KeyboardType.Unspecified,
+    visualTransformation: VisualTransformation,
+) {
     val dialogState = rememberDialogState()
     PreferenceRow(
         title = title,
@@ -163,14 +243,16 @@ fun EditTextPreference(
         enabled = enabled,
     )
     if (dialogState.isShowing) {
-        var text by remember { mutableStateOf(preference.value) }
+        var text by if (visualTransformation == VisualTransformation.None) {
+            rememberSaveable { mutableStateOf(current()) }
+        } else {
+            remember { mutableStateOf(current()) }
+        }
+        val valid = accepts(text)
         AppDialog(
             state = dialogState,
             title = title,
-            confirm = DialogButton(stringResource(MR.strings.action_ok)) {
-                preference.value = text
-                changeListener()
-            },
+            confirm = DialogButton(stringResource(MR.strings.action_ok), enabled = valid) { onSave(text) },
             dismissText = stringResource(MR.strings.action_cancel),
         ) {
             DialogTextField(
@@ -178,6 +260,9 @@ fun EditTextPreference(
                 onValueChange = { text = it },
                 singleLine = singleLine,
                 maxLines = maxLines,
+                isError = !valid,
+                supportingText = hint.takeUnless { valid },
+                keyboardType = keyboardType,
                 visualTransformation = visualTransformation,
             )
         }
@@ -193,23 +278,42 @@ fun <Key> ChoicePreference(
     changeListener: () -> Unit = {},
     enabled: Boolean = true,
 ) {
-    val prefValue by preference.collectAsState()
+    val prefValue by preference.collectAsStateWithLifecycle()
+    ChoicePreference(
+        selected = prefValue,
+        onSelect = {
+            preference.value = it
+            changeListener()
+        },
+        choices = choices,
+        title = title,
+        subtitle = subtitle,
+        enabled = enabled,
+    )
+}
+
+@Composable
+fun <Key> ChoicePreference(
+    selected: Key,
+    onSelect: (Key) -> Unit,
+    choices: ImmutableMap<Key, String>,
+    title: String,
+    subtitle: String? = null,
+    enabled: Boolean = true,
+) {
     val dialogState = rememberDialogState()
     PreferenceRow(
         title = title,
-        subtitle = subtitle ?: choices[prefValue],
+        subtitle = subtitle ?: choices[selected],
         onClick = dialogState::show,
         enabled = enabled,
     )
     ChoiceDialog(
         state = dialogState,
-        items = choices.toList().toImmutableList(),
-        selected = prefValue,
+        items = remember(choices) { choices.toList().toImmutableList() },
+        selected = selected,
         title = title,
-        onSelected = { selected ->
-            preference.value = selected
-            changeListener()
-        },
+        onSelected = onSelect,
     )
 }
 
@@ -267,7 +371,7 @@ fun ColorPreference(
     enabled: Boolean = true,
     unsetColor: Color = Color.Unspecified,
 ) {
-    val prefValue by preference.collectAsState()
+    val prefValue by preference.collectAsStateWithLifecycle()
     val initialColor = prefValue.takeOrElse { unsetColor }
     val dialogState = rememberDialogState()
     PreferenceRow(
@@ -298,4 +402,24 @@ fun ColorPreference(
         },
         initialColor = initialColor,
     )
+}
+
+@Composable
+fun PreferenceRowsSkeleton(rows: Int = 1) {
+    SkeletonHost(fadeOut = rows > 2) {
+        Column {
+            repeat(rows) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = BunkoMetrics.TwoLineRowHeight)
+                        .padding(horizontal = BunkoMetrics.RowGutter),
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                ) {
+                    SkeletonTextLine(fraction = 0.45f, height = 14.dp)
+                    SkeletonTextLine(fraction = 0.7f)
+                }
+            }
+        }
+    }
 }

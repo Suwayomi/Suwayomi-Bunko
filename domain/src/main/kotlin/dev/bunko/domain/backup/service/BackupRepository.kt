@@ -3,20 +3,19 @@ package dev.bunko.domain.backup.service
 import dev.bunko.domain.backup.model.BackupValidationResult
 import dev.bunko.domain.backup.model.RestoreStatus
 import io.ktor.client.request.HttpRequestBuilder
-import kotlinx.coroutines.flow.Flow
 import okio.Path
-import okio.Source
 
 interface BackupRepository {
-    fun validateBackup(file: Path): Flow<BackupValidationResult>
+    suspend fun validateBackup(file: Path): BackupValidationResult
 
-    fun restoreBackup(file: Path): Flow<Pair<String, RestoreStatus?>>
+    suspend fun restoreBackup(file: Path): Pair<String, RestoreStatus?>
 
-    fun restoreStatus(id: String): Flow<RestoreStatus?>
+    suspend fun restoreStatus(id: String): RestoreStatus?
 
-    fun createBackup(
+    suspend fun createBackup(
         includeCategories: Boolean,
         includeChapters: Boolean,
+        directory: Path,
         block: HttpRequestBuilder.() -> Unit,
-    ): Flow<Pair<String, Source>>
+    ): Path
 }

@@ -6,6 +6,7 @@
 
 package dev.bunko.ui.categories
 
+import dev.bunko.ui.base.toastFailure
 import dev.bunko.ui.base.userMessage
 import androidx.compose.runtime.Stable
 import dev.bunko.domain.category.interactor.CreateCategory
@@ -15,6 +16,7 @@ import dev.bunko.domain.category.interactor.ModifyCategory
 import dev.bunko.domain.category.interactor.ReorderCategory
 import dev.bunko.domain.category.model.Category
 import dev.bunko.uicore.vm.ContextWrapper
+import dev.bunko.uicore.vm.Length
 import dev.bunko.uicore.vm.ViewModel
 import com.diamondedge.logging.logging
 import kotlinx.collections.immutable.ImmutableList
@@ -23,10 +25,14 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.plus
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.tatarka.inject.annotations.Inject
+import dev.bunko.core.di.ApplicationScope
 
 @Inject
 class CategoriesScreenViewModel(
@@ -35,7 +41,8 @@ class CategoriesScreenViewModel(
     private val deleteCategory: DeleteCategory,
     private val modifyCategory: ModifyCategory,
     private val reorderCategory: ReorderCategory,
-    contextWrapper: ContextWrapper,
+    private val appScope: ApplicationScope,
+    private val contextWrapper: ContextWrapper,
 ) : ViewModel(contextWrapper) {
     private var originalCategories = emptyList<Category>()
     private val _categories = MutableStateFlow<ImmutableList<MenuCategory>>(persistentListOf())
@@ -49,43 +56,54 @@ class CategoriesScreenViewModel(
 
     private suspend fun getCategories() {
         _categories.value = persistentListOf()
-        val categories = getCategories.await(true, onError = { toast(it.userMessage.toPlatformString()) })
-        if (categories != null) {
-            _categories.value = categories
-                .sortedBy { it.order }
-                .also { originalCategories = it }
-                .map { it.toMenuCategory() }
-                .toImmutableList()
-        }
+        getCategories.await(true)
+            .onSuccess { categories ->
+                _categories.value = categories
+                    .sortedBy { it.order }
+                    .also { originalCategories = it }
+                    .map { it.toMenuCategory() }
+                    .toImmutableList()
+            }
+            .onFailure { toastFailure(it) }
     }
 
-    suspend fun updateRemoteCategories(manualUpdate: Boolean = false) {
-        val categories = _categories.value
-        val newCategories = categories.filter { it.id == null }
-        newCategories.forEach {
-            createCategory.await(it.name, onError = { toast(it.userMessage.toPlatformString()) })
+    override fun onDispose() {
+        val wanted = _categories.value
+        val original = originalCategories
+        appScope.launch(CoroutineExceptionHandler { _, e -> log.warn(e) { "Error updating remote categories" } }) {
+            updateRemoteCategories(wanted, original)
         }
-        originalCategories.forEach { originalCategory ->
-            val category = categories.find { it.id == originalCategory.id }
-            if (category == null) {
-                deleteCategory.await(originalCategory, onError = { toast(it.userMessage.toPlatformString()) })
-            } else if (category.name != originalCategory.name) {
-                modifyCategory.await(originalCategory, category.name, onError = { toast(it.userMessage.toPlatformString()) })
-            }
-        }
-        var updatedCategories = getCategories.await(true, onError = { toast(it.userMessage.toPlatformString()) })
-        categories.sortedBy { it.order }.forEach { category ->
-            val updatedCategory =
-                updatedCategories?.find { it.id == category.id || it.name == category.name } ?: return@forEach
-            if (category.order != updatedCategory.order) {
-                log.debug { "${category.name}: ${updatedCategory.order} to ${category.order}" }
-                reorderCategory.await(category.id!!, category.order, onError = { toast(it.userMessage.toPlatformString()) })
-            }
-            updatedCategories = getCategories.await(true, onError = { toast(it.userMessage.toPlatformString()) })
-        }
+        super.onDispose()
+    }
 
-        if (manualUpdate) {
-            getCategories()
+    private suspend fun updateRemoteCategories(
+        wanted: List<MenuCategory>,
+        original: List<Category>,
+    ) {
+        val onError: suspend (Throwable) -> Unit = {
+            val message = it.userMessage.toPlatformString()
+            withContext(Dispatchers.Main) { contextWrapper.toast(message, Length.SHORT) }
+        }
+        wanted.filter { it.id == null }.forEach { createCategory.await(it.name).onFailure { failure -> onError(failure) } }
+        original.forEach { originalCategory ->
+            val category = wanted.find { it.id == originalCategory.id }
+            if (category == null) {
+                deleteCategory.await(originalCategory).onFailure { onError(it) }
+            } else if (category.name != originalCategory.name) {
+                modifyCategory.await(originalCategory, category.name).onFailure { onError(it) }
+            }
+        }
+        if (wanted.map { it.id } == original.map { it.id }) return
+        val server = getCategories.await(true).onFailure { onError(it) }.getOrNull()?.sortedBy { it.order }?.toMutableList() ?: return
+        var position = 0
+        wanted.sortedBy { it.order }.forEach { category ->
+            val current = server.indexOfFirst { if (category.id != null) it.id == category.id else it.name == category.name }
+            if (current == -1) return@forEach
+            if (current != position) {
+                reorderCategory.await(server[current].id, position + 1).onFailure { onError(it) }
+                server.add(position, server.removeAt(current))
+            }
+            position++
         }
     }
 
@@ -102,38 +120,32 @@ class CategoriesScreenViewModel(
         _categories.value = _categories.value.toPersistentList() - category
     }
 
+    private var nextNewKey = 0
+
     fun createCategory(name: String) {
         _categories.value =
             _categories.value.toPersistentList() + MenuCategory(
                 order = categories.value.size + 1,
                 name = name,
                 default = false,
+                newKey = ++nextNewKey,
             )
     }
 
-    fun moveUp(category: MenuCategory) {
-        val categories = _categories.value.toMutableList()
-        val index = categories.indexOf(category)
-        if (index == -1) throw Exception("Invalid index")
-        categories.add(index - 1, categories.removeAt(index))
-        _categories.value = categories
-            .mapIndexed { i, menuCategory ->
-                menuCategory.copy(order = i + 1)
-            }
-            .sortedBy { it.order }
-            .toImmutableList()
-    }
+    fun moveUp(category: MenuCategory) = move(category, -1)
 
-    fun moveDown(category: MenuCategory) {
+    fun moveDown(category: MenuCategory) = move(category, 1)
+
+    private fun move(
+        category: MenuCategory,
+        by: Int,
+    ) {
         val categories = _categories.value.toMutableList()
         val index = categories.indexOf(category)
-        if (index == -1) throw Exception("Invalid index")
-        categories.add(index + 1, categories.removeAt(index))
+        if (index == -1 || index + by !in categories.indices) return
+        categories.add(index + by, categories.removeAt(index))
         _categories.value = categories
-            .mapIndexed { i, menuCategory ->
-                menuCategory.copy(order = i + 1)
-            }
-            .sortedBy { it.order }
+            .mapIndexed { i, menuCategory -> menuCategory.copy(order = i + 1) }
             .toImmutableList()
     }
 
@@ -146,7 +158,10 @@ class CategoriesScreenViewModel(
         val name: String,
         val default: Boolean = false,
         val size: Int = 0,
-    )
+        val newKey: Int = 0,
+    ) {
+        val key: Any get() = id ?: "new-$newKey"
+    }
 
     private companion object {
         private val log = logging()

@@ -923,7 +923,7 @@ input ExtensionOrderInput {
 }
 
 type ExtensionType {
-  apkName: String!
+  apkName: String
 
   hasUpdate: Boolean!
 
@@ -1708,6 +1708,54 @@ type MultiSelectListPreference {
   visible: Boolean!
 }
 
+input StartSyncInput {
+  clientMutationId: String
+}
+
+type StartSyncPayload {
+  clientMutationId: String
+
+  result: StartSyncResult!
+}
+
+enum StartSyncResult {
+  SUCCESS
+
+  SYNC_IN_PROGRESS
+
+  SYNC_DISABLED
+}
+
+type SyncStatus {
+  backupRestoreId: String
+
+  endDate: LongString
+
+  errorMessage: String
+
+  startDate: LongString!
+
+  state: SyncState!
+}
+
+enum SyncState {
+  STARTED
+
+  CREATING_BACKUP
+
+  DOWNLOADING
+
+  MERGING
+
+  UPLOADING
+
+  RESTORING
+
+  SUCCESS
+
+  ERROR
+}
+
 type Mutation {
   createBackup(input: CreateBackupInput): CreateBackupPayload!
 
@@ -1758,6 +1806,8 @@ type Mutation {
   enqueueChapterDownloads(input: EnqueueChapterDownloadsInput!): EnqueueChapterDownloadsPayload
 
   reorderChapterDownload(input: ReorderChapterDownloadInput!): ReorderChapterDownloadPayload
+
+  startSync(input: StartSyncInput!): StartSyncPayload!
 
   startDownloader(input: StartDownloaderInput!): StartDownloaderPayload
 
@@ -2177,6 +2227,24 @@ input PartialSettingsTypeInput {
 
   socksProxyVersion: Int
 
+  syncDataCategories: Boolean
+
+  syncDataChapters: Boolean
+
+  syncDataHistory: Boolean
+
+  syncDataManga: Boolean
+
+  syncDataTracking: Boolean
+
+  syncInterval: Duration
+
+  syncYomiApiKey: String
+
+  syncYomiEnabled: Boolean
+
+  syncYomiHost: String
+
   systemTrayEnabled: Boolean
 
   updateMangas: Boolean
@@ -2274,6 +2342,8 @@ type Query {
   tracker(id: Int!): TrackerType!
 
   trackers(condition: TrackerConditionInput, orderBy: TrackerOrderBy, orderByType: SortOrder, order: [TrackerOrderInput!], before: Cursor, after: Cursor, first: Int, last: Int, offset: Int): TrackerNodeList!
+
+  lastSyncStatus: SyncStatus
 
   lastUpdateTimestamp: LastUpdateTimestampPayload!
 
@@ -2740,6 +2810,24 @@ type SettingsType implements Settings {
   socksProxyUsername: String!
 
   socksProxyVersion: Int!
+
+  syncDataCategories: Boolean!
+
+  syncDataChapters: Boolean!
+
+  syncDataHistory: Boolean!
+
+  syncDataManga: Boolean!
+
+  syncDataTracking: Boolean!
+
+  syncInterval: Duration!
+
+  syncYomiApiKey: String!
+
+  syncYomiEnabled: Boolean!
+
+  syncYomiHost: String!
 
   systemTrayEnabled: Boolean!
 

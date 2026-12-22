@@ -9,7 +9,7 @@ package dev.bunko.ui.library.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import dev.bunko.domain.library.model.FilterState
@@ -22,11 +22,11 @@ fun getLibraryFilters(vm: LibrarySettingsViewModel): @Composable () -> Unit =
     remember(vm) {
         @Composable {
             LibraryFilters(
-                downloaded = vm.filterDownloaded.collectAsState().value,
-                unread = vm.filterUnread.collectAsState().value,
-                completed = vm.filterCompleted.collectAsState().value,
-                started = vm.filterStarted.collectAsState().value,
-                bookmarked = vm.filterBookmarked.collectAsState().value,
+                downloaded = vm.filterDownloaded.collectAsStateWithLifecycle().value,
+                unread = vm.filterUnread.collectAsStateWithLifecycle().value,
+                completed = vm.filterCompleted.collectAsStateWithLifecycle().value,
+                started = vm.filterStarted.collectAsStateWithLifecycle().value,
+                bookmarked = vm.filterBookmarked.collectAsStateWithLifecycle().value,
                 setDownloadedFilter = { vm.filterDownloaded.value = it },
                 setUnreadFilter = { vm.filterUnread.value = it },
                 setCompletedFilter = { vm.filterCompleted.value = it },

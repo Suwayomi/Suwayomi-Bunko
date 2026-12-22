@@ -7,6 +7,8 @@
 package dev.bunko.uicore.resources
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import dev.icerock.moko.resources.PluralsResource
 import dev.icerock.moko.resources.StringResource
@@ -15,6 +17,8 @@ import dev.icerock.moko.resources.desc.PluralFormatted
 import dev.icerock.moko.resources.desc.Resource
 import dev.icerock.moko.resources.desc.ResourceFormatted
 import dev.icerock.moko.resources.desc.StringDesc
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.toImmutableMap
 
 @Composable
 fun stringResource(resource: StringResource): String {
@@ -48,4 +52,13 @@ fun stringResource(
 ): String {
     val context = LocalContext.current
     return StringDesc.PluralFormatted(resource, quantity, *args).toString(context)
+}
+
+@Composable
+fun <K> rememberLabels(choices: ImmutableMap<K, StringResource>): ImmutableMap<K, String> {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    return remember(choices, context, configuration) {
+        choices.mapValues { (_, resource) -> StringDesc.Resource(resource).toString(context) }.toImmutableMap()
+    }
 }

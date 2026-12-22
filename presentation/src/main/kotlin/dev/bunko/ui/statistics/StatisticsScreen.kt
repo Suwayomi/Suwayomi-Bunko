@@ -6,22 +6,18 @@
 
 package dev.bunko.ui.statistics
 
+import dev.bunko.ui.base.screen.BaseScreen
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import dev.bunko.ui.statistics.components.StatisticsScreenContent
 import dev.bunko.ui.viewModel
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.ScreenKey
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
 
-class StatisticsScreen : Screen {
-    override val key: ScreenKey = uniqueScreenKey
-
+class StatisticsScreen : BaseScreen() {
     @Composable
     override fun Content() {
         val vm = viewModel { statisticsViewModel() }
-        val state by vm.state.collectAsState()
+        val state by vm.state.collectAsStateWithLifecycle()
         StatisticsScreenContent(
             state = state,
             onRetry = vm::load,

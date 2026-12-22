@@ -19,7 +19,7 @@ subscription LibraryUpdateStatusChanged {
 query GetReleaseSchedule($since: LongString!) {
   mangas(condition: {inLibrary: true}) {
     nodes {
-      ...MangaFragment
+      ...MangaItemFragment
       latestUploadedChapter {
         uploadDate
       }

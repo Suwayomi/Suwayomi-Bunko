@@ -24,8 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,19 +35,17 @@ import dev.bunko.domain.chapter.model.formatChapterNumber
 import dev.bunko.i18n.MR
 import dev.bunko.ui.base.chapter.ChapterDownloadIcon
 import dev.bunko.ui.base.chapter.ChapterDownloadItem
-import dev.bunko.ui.base.offline.OfflineState
+import dev.bunko.domain.offline.model.OfflineState
 import dev.bunko.uicore.components.selectedBackground
 import dev.bunko.uicore.resources.stringResource
+import dev.bunko.uicore.theme.extraColors
 import kotlin.time.Instant
-
-private const val SecondaryAlpha = 0.78f
-
-private const val DisabledAlpha = 0.38f
 
 @Composable
 fun ChapterItem(
     chapterDownload: ChapterDownloadItem,
     format: (Instant) -> String,
+    selected: Boolean,
     onClick: (Long) -> Unit,
     onClickDownload: (Long) -> Unit,
     onClickStopDownload: (Long) -> Unit,
@@ -62,16 +58,16 @@ fun ChapterItem(
     display: ChapterDisplay = ChapterDisplay.NAME,
 ) {
     val chapter = chapterDownload.chapter
-    val isSelected by chapterDownload.isSelected.collectAsState()
     val inProgress = !chapter.read && chapter.lastPageRead > 0
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier
             .fillMaxWidth()
-            .selectedBackground(isSelected)
+            .selectedBackground(selected)
             .combinedClickable(
-                onClick = { if (isSelected) onUnselectChapter(chapter.id) else onClick(chapter.id) },
+                onClick = { if (selected) onUnselectChapter(chapter.id) else onClick(chapter.id) },
                 onLongClick = { onLongClick(chapter.id) },
             )
             .padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
@@ -98,7 +94,7 @@ fun ChapterItem(
                         imageVector = Icons.Filled.Bookmark,
                         contentDescription = stringResource(MR.strings.action_filter_bookmarked),
                         modifier = Modifier.size(16.dp),
-                        tint = primary.copy(alpha = if (chapter.read) DisabledAlpha else 1f),
+                        tint = if (chapter.read) muted else primary,
                     )
                     Spacer(Modifier.width(4.dp))
                 }
@@ -107,17 +103,18 @@ fun ChapterItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = onSurface.copy(alpha = if (chapter.read) DisabledAlpha else 1f),
+                    color = if (chapter.read) muted else onSurface,
                 )
             }
-            val details = remember(chapter.uploadDate, chapter.scanlator, format) {
+            val separator = stringResource(MR.strings.list_separator)
+            val details = remember(chapter.uploadDate, chapter.scanlator, format, separator) {
                 listOfNotNull(
                     chapter.uploadDate.takeIf { it > 0 }?.let { format(Instant.fromEpochMilliseconds(it)) },
                     chapter.scanlator?.takeIf { it.isNotBlank() },
-                ).joinToString(" • ")
+                ).joinToString(separator)
             }
             if (inProgress || details.isNotEmpty()) {
-                val subtitleColor: Color = onSurface.copy(alpha = if (chapter.read) DisabledAlpha else SecondaryAlpha)
+                val subtitleColor: Color = if (chapter.read) muted else MaterialTheme.extraColors.softText
                 Row {
                     if (inProgress) {
                         Text(
@@ -128,7 +125,7 @@ fun ChapterItem(
                             color = primary,
                         )
                         if (details.isNotEmpty()) {
-                            Text(" • ", style = MaterialTheme.typography.bodySmall, color = subtitleColor)
+                            Text(separator, style = MaterialTheme.typography.bodySmall, color = subtitleColor)
                         }
                     }
                     if (details.isNotEmpty()) {

@@ -6,6 +6,7 @@
 
 package dev.bunko.ui.library.components
 
+import dev.bunko.ui.base.screenEdges
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.rounded.Delete
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.RemoveDone
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.MaterialTheme
+import dev.bunko.ui.util.compose.rememberLastKept
 import dev.bunko.domain.category.model.Category
 import dev.bunko.i18n.MR
 import dev.bunko.ui.base.dialog.AppDialog
@@ -39,21 +41,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import dev.bunko.ui.main.components.bottomNav
+import dev.bunko.uicore.components.bottomBars
 import dev.bunko.uicore.theme.BunkoMotion
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -62,20 +57,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import dev.bunko.domain.base.WebsocketService
-import dev.bunko.domain.library.model.DisplayMode
 import dev.bunko.domain.manga.model.Manga
 import dev.bunko.ui.library.CategoryState
 import dev.bunko.ui.library.LibraryState
 import dev.bunko.ui.library.ResumeEntry
-import dev.bunko.ui.library.settings.LibrarySheet
+import dev.bunko.ui.library.LibraryActions
+import dev.bunko.ui.library.LibraryControls
+import dev.bunko.ui.library.LibraryLayout
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalConfiguration
 import dev.bunko.uicore.components.ErrorScreen
 import dev.bunko.uicore.components.RefreshBox
 import kotlinx.collections.immutable.ImmutableList
@@ -87,53 +84,24 @@ import kotlinx.coroutines.launch
 fun LibraryScreenContent(
     libraryState: LibraryState,
     selectedCategoryIndex: Int,
-    displayMode: DisplayMode,
-    gridColumns: Int,
-    gridSize: Int,
-    query: String,
-    updateQuery: (String) -> Unit,
-    onDeviceOnly: Boolean,
-    toggleOnDeviceOnly: () -> Unit,
-    getLibraryForPage: @Composable (Long) -> State<CategoryState>,
-    onPageChanged: (Int) -> Unit,
+    layout: LibraryLayout,
+    controls: LibraryControls,
     resume: ResumeEntry?,
-    onResume: (chapterId: Long, mangaId: Long) -> Unit,
-    onClickManga: (Long) -> Unit,
-    onRemoveMangaClicked: (Set<Long>) -> Unit,
-    onDeleteDownloadsClicked: (Set<Long>) -> Unit,
-    onSetRead: (Set<Long>, Boolean) -> Unit,
-    onDownloadUnread: (Set<Long>) -> Unit,
-    onMigrate: (Set<Long>) -> Unit,
-    categoriesOf: suspend (Set<Long>) -> ImmutableList<Category>?,
-    onSetCategories: (Set<Long>, List<Category>, List<Category>) -> Unit,
-    onCreateCategory: suspend (String) -> Category?,
     editableCategories: ImmutableList<Category>,
-    isRefreshing: Boolean,
-    onRefreshCategory: (Int) -> Unit,
-    onGlobalSearch: (String) -> Unit,
-    onUpdateLibrary: () -> Unit,
-    showingMenu: Boolean,
-    setShowingMenu: (Boolean) -> Unit,
-    libraryFilters: @Composable () -> Unit,
-    librarySort: @Composable () -> Unit,
-    libraryDisplay: @Composable () -> Unit,
-    hasActiveFilters: Boolean,
-    showUnread: Boolean,
-    showDownloaded: Boolean,
-    showLanguage: Boolean,
-    showLocal: Boolean,
-    updateWebsocketStatus: WebsocketService.Status,
-    restartLibraryUpdates: () -> Unit,
+    updatesStopped: Boolean,
+    updating: Boolean,
+    getLibraryForPage: @Composable (Long) -> State<CategoryState>,
+    sheet: @Composable () -> Unit,
+    actions: LibraryActions,
 ) {
     val pagerState = rememberPagerState(selectedCategoryIndex) {
         (libraryState as? LibraryState.Loaded)?.categories?.size ?: 1
     }
     val currentSelectedIndex by rememberUpdatedState(selectedCategoryIndex)
-    val currentOnPageChanged by rememberUpdatedState(onPageChanged)
-    LaunchedEffect(pagerState) {
+    LaunchedEffect(pagerState, actions) {
         snapshotFlow { pagerState.isScrollInProgress to pagerState.currentPage }
             .collect { (scrolling, page) ->
-                if (!scrolling && page != currentSelectedIndex) currentOnPageChanged(page)
+                if (!scrolling && page != currentSelectedIndex) actions.setSelectedPage(page)
             }
     }
     LaunchedEffect(selectedCategoryIndex) {
@@ -148,7 +116,7 @@ fun LibraryScreenContent(
         ?.categories
         ?.getOrNull(pagerState.settledPage)
         ?.let { category ->
-            (getLibraryForPage(category.id).value as? CategoryState.Loaded)?.items?.collectAsState()?.value
+            (getLibraryForPage(category.id).value as? CategoryState.Loaded)?.items?.collectAsStateWithLifecycle()?.value
         }
         ?: persistentListOf()
     val toggleSelection = { id: Long ->
@@ -175,80 +143,153 @@ fun LibraryScreenContent(
     val scope = rememberCoroutineScope()
     HideBottomNav(selection.isNotEmpty())
 
-    ThinLibraryScreenContent(
-        pagerState = pagerState,
-        libraryState = libraryState,
-        displayMode = displayMode,
-        gridColumns = gridColumns,
-        gridSize = gridSize,
-        query = query,
-        updateQuery = updateQuery,
-        onDeviceOnly = onDeviceOnly,
-        toggleOnDeviceOnly = toggleOnDeviceOnly,
-        getLibraryForPage = getLibraryForPage,
-        onPageChanged = onPageChanged,
-        selection = selection,
-        mangaCount = currentItems.size,
-        resume = resume,
-        onResume = onResume,
-        onClickManga = { if (selection.isEmpty()) onClickManga(it) else toggleSelection(it) },
-        onLongClickManga = longPress,
-        onClickUnselectAll = { selection = emptySet() },
-        onClickSelectAll = { selection = currentItems.mapTo(HashSet()) { it.id } },
-        onClickInvertSelection = {
-            selection = currentItems.mapNotNullTo(HashSet()) { manga -> manga.id.takeIf { it !in selection } }
+    val bottomActions = libraryBottomActions(
+        markRead = {
+            actions.setRead(selection, true)
+            selection = emptySet()
         },
-        bottomActions = libraryBottomActions(
-            markRead = {
-                onSetRead(selection, true)
-                selection = emptySet()
-            },
-            markUnread = {
-                onSetRead(selection, false)
-                selection = emptySet()
-            },
-            downloadUnread = {
-                onDownloadUnread(selection)
-                selection = emptySet()
-            },
-            changeCategories = {
-                val picked = selection
-                scope.launch {
-                    sharedCategories = categoriesOf(picked) ?: return@launch
-                    if (selection == picked) categoryDialog.show()
-                }
-            },
-            migrate = {
-                onMigrate(selection)
-                selection = emptySet()
-            },
-            deleteDownloads = deleteDialog::show,
-            remove = removeDialog::show,
-        ),
-        isRefreshing = isRefreshing,
-        onRefresh = { onRefreshCategory(pagerState.currentPage) },
-        onGlobalSearch = { onGlobalSearch(query) }.takeIf { query.isNotBlank() },
-        onClickOpenRandomManga = { currentItems.randomOrNull()?.let { onClickManga(it.id) } },
-        onUpdateLibrary = onUpdateLibrary,
-        showingSheet = showingMenu,
-        setShowingSheet = setShowingMenu,
-        libraryFilters = libraryFilters,
-        librarySort = librarySort,
-        libraryDisplay = libraryDisplay,
-        hasActiveFilters = hasActiveFilters,
-        showUnread = showUnread,
-        showDownloaded = showDownloaded,
-        showLanguage = showLanguage,
-        showLocal = showLocal,
-        updateWebsocketStatus = updateWebsocketStatus,
-        restartLibraryUpdates = restartLibraryUpdates,
+        markUnread = {
+            actions.setRead(selection, false)
+            selection = emptySet()
+        },
+        downloadUnread = {
+            actions.downloadUnread(selection)
+            selection = emptySet()
+        },
+        changeCategories = {
+            val picked = selection
+            scope.launch {
+                sharedCategories = actions.categoriesOf(picked) ?: return@launch
+                if (selection == picked) categoryDialog.show()
+            }
+        },
+        migrate = {
+            actions.migrate(selection)
+            selection = emptySet()
+        },
+        deleteDownloads = deleteDialog::show,
+        remove = removeDialog::show,
     )
+    var resumeExpanded by rememberSaveable { mutableStateOf(true) }
+    val collapseResumeOnScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (available.y < -1f) {
+                    resumeExpanded = false
+                } else if (available.y > 1f) {
+                    resumeExpanded = true
+                }
+                return Offset.Zero
+            }
+        }
+    }
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val gridColumns = layout.columns(landscape)
+    Scaffold(
+        modifier = Modifier.windowInsetsPadding(
+            WindowInsets.screenEdges,
+        ),
+        contentWindowInsets = WindowInsets(0),
+        bottomBar = { BottomActionMenu(visible = selection.isNotEmpty(), items = bottomActions) },
+        floatingActionButton = {
+            AnimatedVisibility(
+                visible = resume != null && libraryState is LibraryState.Loaded && controls.query.isBlank() && selection.isEmpty(),
+                enter = scaleIn(tween(BunkoMotion.LONG_MS, easing = BunkoMotion.EmphasizedDecelerate), initialScale = 0.6f) +
+                    fadeIn(tween(BunkoMotion.MEDIUM_MS)),
+                exit = scaleOut(tween(BunkoMotion.MEDIUM_MS, easing = BunkoMotion.EmphasizedAccelerate), targetScale = 0.6f) +
+                    fadeOut(tween(BunkoMotion.MEDIUM_MS)),
+                modifier = Modifier.windowInsetsPadding(
+                    WindowInsets.bottomBars,
+                ),
+            ) {
+                rememberLastKept(resume) { it != null }?.let { ResumeCard(it, expanded = resumeExpanded, onResume = actions::resume) }
+            }
+        },
+        topBar = {
+            Column {
+                LibraryToolbar(
+                    hasActiveFilters = controls.hasActiveFilters,
+                    selectedCount = selection.size,
+                    mangaCount = currentItems.size,
+                    searchQuery = controls.query,
+                    onSearchQueryChange = actions::updateQuery,
+                    onDeviceOnly = controls.onDeviceOnly,
+                    onToggleOnDeviceOnly = actions::toggleOnDeviceOnly,
+                    onClickFilter = { actions.setShowingMenu(true) },
+                    onClickUpdateLibrary = actions::updateLibrary,
+                    onClickStopUpdate = if (updating) actions::stopUpdate else null,
+                    onClickOpenRandomManga = { currentItems.randomOrNull()?.let { actions.openManga(it.id) } },
+                    onClickRestartLibraryUpdates = if (updatesStopped) actions::restartLibraryUpdates else null,
+                    onClickUnselectAll = { selection = emptySet() },
+                    onClickSelectAll = { selection = currentItems.mapTo(HashSet()) { it.id } },
+                    onClickInvertSelection = {
+                        selection = currentItems.mapNotNullTo(HashSet()) { manga -> manga.id.takeIf { it !in selection } }
+                    },
+                )
+                if (libraryState is LibraryState.Loaded) {
+                    LibraryTabs(
+                        pagerState = pagerState,
+                        categories = libraryState.categories,
+                        onPageChanged = actions::setSelectedPage,
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding)) {
+            Box(Modifier.weight(1f).nestedScroll(collapseResumeOnScroll)) {
+                when (libraryState) {
+                    LibraryState.Loading -> {
+                        LibrarySkeleton(layout.displayMode, gridColumns, layout.gridSize)
+                    }
+
+                    LibraryState.Empty -> EmptyScreen(stringResource(MR.strings.library_empty))
+
+                    is LibraryState.Failed -> {
+                        ErrorScreen(stringResource(libraryState.e.userMessage))
+                    }
+
+                    is LibraryState.Loaded -> RefreshBox(
+                        isRefreshing = controls.isRefreshing,
+                        onRefresh = { actions.refreshCategory(pagerState.currentPage) },
+                    ) {
+                        LibraryPager(
+                            pagerState = pagerState,
+                            categories = libraryState.categories,
+                            displayMode = layout.displayMode,
+                            gridColumns = gridColumns,
+                            gridSize = layout.gridSize,
+                            getLibraryForPage = getLibraryForPage,
+                            selection = selection,
+                            onClickManga = { if (selection.isEmpty()) actions.openManga(it) else toggleSelection(it) },
+                            onLongClickManga = longPress,
+                            badges = layout.badges,
+                            onGlobalSearch = { actions.globalSearch(controls.query) }.takeIf { controls.query.isNotBlank() },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (controls.showingMenu) {
+        ModalBottomSheet(
+            onDismissRequest = { actions.setShowingMenu(false) },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            sheet()
+        }
+    }
 
     AppDialog(
         state = removeDialog,
         title = null,
         confirm = DialogButton(stringResource(MR.strings.action_remove)) {
-            onRemoveMangaClicked(selection)
+            actions.removeManga(selection)
             selection = emptySet()
         },
         dismissText = stringResource(MR.strings.action_cancel),
@@ -259,15 +300,15 @@ fun LibraryScreenContent(
         state = deleteDialog,
         title = null,
         confirm = DialogButton(stringResource(MR.strings.action_delete)) {
-            onDeleteDownloadsClicked(selection)
+            actions.deleteDownloads(selection)
             selection = emptySet()
         },
         dismissText = stringResource(MR.strings.action_cancel),
     ) {
         DialogMessage(stringResource(MR.plurals.library_delete_downloads_confirm, selection.size, selection.size))
     }
-    CategorySelectDialog(categoryDialog, editableCategories, sharedCategories, onCreateCategory) { picked, old ->
-        onSetCategories(selection, picked, old)
+    CategorySelectDialog(categoryDialog, editableCategories, sharedCategories, { actions.createCategory(it) }) { picked, old ->
+        actions.setCategories(selection, picked, old)
         selection = emptySet()
     }
 }
@@ -291,170 +332,3 @@ private fun libraryBottomActions(
         BottomActionItem(stringResource(MR.strings.action_delete_downloads), Icons.Rounded.DeleteSweep, deleteDownloads),
         BottomActionItem(stringResource(MR.strings.action_remove_favorite), Icons.Rounded.Delete, remove),
     ).toImmutableList()
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ThinLibraryScreenContent(
-    pagerState: PagerState,
-    libraryState: LibraryState,
-    displayMode: DisplayMode,
-    gridColumns: Int,
-    gridSize: Int,
-    query: String,
-    updateQuery: (String) -> Unit,
-    onDeviceOnly: Boolean,
-    toggleOnDeviceOnly: () -> Unit,
-    getLibraryForPage: @Composable (Long) -> State<CategoryState>,
-    onPageChanged: (Int) -> Unit,
-    selection: Set<Long>,
-    mangaCount: Int,
-    resume: ResumeEntry?,
-    onResume: (chapterId: Long, mangaId: Long) -> Unit,
-    onClickManga: (Long) -> Unit,
-    onLongClickManga: (Long) -> Unit,
-    onClickUnselectAll: () -> Unit,
-    onClickSelectAll: () -> Unit,
-    onClickInvertSelection: () -> Unit,
-    bottomActions: ImmutableList<BottomActionItem>,
-    isRefreshing: Boolean,
-    onRefresh: () -> Unit,
-    onGlobalSearch: (() -> Unit)?,
-    onClickOpenRandomManga: () -> Unit,
-    onUpdateLibrary: () -> Unit,
-    showingSheet: Boolean,
-    setShowingSheet: (Boolean) -> Unit,
-    libraryFilters: @Composable () -> Unit,
-    librarySort: @Composable () -> Unit,
-    libraryDisplay: @Composable () -> Unit,
-    hasActiveFilters: Boolean,
-    showUnread: Boolean,
-    showDownloaded: Boolean,
-    showLanguage: Boolean,
-    showLocal: Boolean,
-    updateWebsocketStatus: WebsocketService.Status,
-    restartLibraryUpdates: () -> Unit,
-) {
-    var resumeExpanded by rememberSaveable { mutableStateOf(true) }
-    val collapseResumeOnScroll = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset {
-                if (available.y < -1f) {
-                    resumeExpanded = false
-                } else if (available.y > 1f) {
-                    resumeExpanded = true
-                }
-                return Offset.Zero
-            }
-        }
-    }
-    Scaffold(
-        modifier = Modifier.windowInsetsPadding(
-            WindowInsets.statusBars.add(
-                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
-            ),
-        ),
-        contentWindowInsets = WindowInsets(0),
-        bottomBar = { BottomActionMenu(visible = selection.isNotEmpty(), items = bottomActions) },
-        floatingActionButton = {
-            AnimatedVisibility(
-                visible = resume != null && libraryState is LibraryState.Loaded && query.isBlank() && selection.isEmpty(),
-                enter = scaleIn(tween(BunkoMotion.LONG_MS, easing = BunkoMotion.EmphasizedDecelerate), initialScale = 0.6f) +
-                    fadeIn(tween(BunkoMotion.MEDIUM_MS)),
-                exit = scaleOut(tween(BunkoMotion.MEDIUM_MS, easing = BunkoMotion.EmphasizedAccelerate), targetScale = 0.6f) +
-                    fadeOut(tween(BunkoMotion.MEDIUM_MS)),
-                modifier = Modifier.windowInsetsPadding(
-                    WindowInsets.bottomNav.add(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
-                ),
-            ) {
-                val last = remember { ResumeHolder() }
-                resume?.let { last.entry = it }
-                last.entry?.let { ResumeCard(it, expanded = resumeExpanded, onResume = onResume) }
-            }
-        },
-        topBar = {
-            Column {
-                LibraryToolbar(
-                    hasActiveFilters = hasActiveFilters,
-                    selectedCount = selection.size,
-                    mangaCount = mangaCount,
-                    searchQuery = query,
-                    onSearchQueryChange = updateQuery,
-                    onDeviceOnly = onDeviceOnly,
-                    onToggleOnDeviceOnly = toggleOnDeviceOnly,
-                    onClickFilter = { setShowingSheet(true) },
-                    onClickUpdateLibrary = onUpdateLibrary,
-                    onClickOpenRandomManga = onClickOpenRandomManga,
-                    onClickRestartLibraryUpdates = restartLibraryUpdates.takeIf {
-                        updateWebsocketStatus == WebsocketService.Status.STOPPED
-                    },
-                    onClickUnselectAll = onClickUnselectAll,
-                    onClickSelectAll = onClickSelectAll,
-                    onClickInvertSelection = onClickInvertSelection,
-                )
-                if (libraryState is LibraryState.Loaded) {
-                    LibraryTabs(
-                        pagerState = pagerState,
-                        categories = libraryState.categories,
-                        onPageChanged = onPageChanged,
-                    )
-                }
-            }
-        },
-    ) { padding ->
-        Column(Modifier.padding(padding)) {
-            Box(Modifier.weight(1f).nestedScroll(collapseResumeOnScroll)) {
-                when (libraryState) {
-                    LibraryState.Loading -> {
-                        LibrarySkeleton(displayMode, gridColumns, gridSize)
-                    }
-
-                    LibraryState.Empty -> EmptyScreen(stringResource(MR.strings.library_empty))
-
-                    is LibraryState.Failed -> {
-                        ErrorScreen(stringResource(libraryState.e.userMessage))
-                    }
-
-                    is LibraryState.Loaded -> RefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh) {
-                        LibraryPager(
-                            pagerState = pagerState,
-                            categories = libraryState.categories,
-                            displayMode = displayMode,
-                            gridColumns = gridColumns,
-                            gridSize = gridSize,
-                            getLibraryForPage = getLibraryForPage,
-                            selection = selection,
-                            onClickManga = onClickManga,
-                            onLongClickManga = onLongClickManga,
-                            showUnread = showUnread,
-                            showDownloaded = showDownloaded,
-                            showLanguage = showLanguage,
-                            showLocal = showLocal,
-                            onGlobalSearch = onGlobalSearch,
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    if (showingSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { setShowingSheet(false) },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            LibrarySheet(
-                libraryFilters = libraryFilters,
-                librarySort = librarySort,
-                libraryDisplay = libraryDisplay,
-            )
-        }
-    }
-}
-
-private class ResumeHolder {
-    var entry: ResumeEntry? = null
-}

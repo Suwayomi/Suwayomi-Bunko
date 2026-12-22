@@ -9,6 +9,7 @@ package dev.bunko.ui.library.components
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.rounded.SearchOff
+import dev.bunko.ui.util.compose.rememberLastKept
 import dev.bunko.i18n.MR
 import dev.bunko.uicore.components.EmptyScreen
 import dev.bunko.uicore.resources.stringResource
@@ -17,7 +18,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.derivedStateOf
@@ -27,9 +28,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
-import dev.bunko.domain.manga.model.Manga
 import dev.bunko.uicore.theme.BunkoMotion
-import kotlinx.collections.immutable.persistentListOf
 import dev.bunko.domain.category.model.Category
 import dev.bunko.domain.library.model.DisplayMode
 import dev.bunko.ui.library.CategoryState
@@ -48,15 +47,12 @@ fun LibraryPager(
     selection: Set<Long>,
     onClickManga: (Long) -> Unit,
     onLongClickManga: (Long) -> Unit,
-    showUnread: Boolean,
-    showDownloaded: Boolean,
-    showLanguage: Boolean,
-    showLocal: Boolean,
+    badges: LibraryBadges,
     onGlobalSearch: (() -> Unit)?,
 ) {
     if (categories.isEmpty()) return
 
-    HorizontalPager(state = pagerState) { page ->
+    HorizontalPager(state = pagerState, key = { categories[it].id }) { page ->
         val state = getLibraryForPage(categories[page].id).value
         val content: @Composable (CategoryState) -> Unit = { library ->
             when (library) {
@@ -72,10 +68,7 @@ fun LibraryPager(
                     selection = selection,
                     onClickManga = onClickManga,
                     onLongClickManga = onLongClickManga,
-                    showUnread = showUnread,
-                    showDownloaded = showDownloaded,
-                    showLanguage = showLanguage,
-                    showLocal = showLocal,
+                    badges = badges,
                     onGlobalSearch = onGlobalSearch,
                 )
             }
@@ -94,15 +87,11 @@ private fun LibraryLoadedPage(
     selection: Set<Long>,
     onClickManga: (Long) -> Unit,
     onLongClickManga: (Long) -> Unit,
-    showUnread: Boolean,
-    showDownloaded: Boolean,
-    showLanguage: Boolean,
-    showLocal: Boolean,
+    badges: LibraryBadges,
     onGlobalSearch: (() -> Unit)?,
 ) {
-    val current by library.items.collectAsState()
-    val lastShown = remember { LastShown() }
-    if (current.isNotEmpty()) lastShown.items = current
+    val current by library.items.collectAsStateWithLifecycle()
+    val shown = rememberLastKept(current) { it.isNotEmpty() }
     val empty = current.isEmpty()
     val emptyAlpha = animateFloatAsState(
         targetValue = if (empty) 1f else 0f,
@@ -116,23 +105,20 @@ private fun LibraryLoadedPage(
         if (showGrid) {
             Box(Modifier.graphicsLayer { alpha = 1f - emptyAlpha.value }) {
                 LibraryItems(
-                    items = if (current.isEmpty()) lastShown.items else current,
+                    items = shown,
                     displayMode = displayMode,
                     gridColumns = gridColumns,
                     gridSize = gridSize,
                     selection = selection,
                     onClickManga = onClickManga,
                     onLongClickManga = onLongClickManga,
-                    showUnread = showUnread,
-                    showDownloaded = showDownloaded,
-                    showLanguage = showLanguage,
-                    showLocal = showLocal,
+                    badges = badges,
                 )
             }
         }
         if (showEmpty) {
             Box(Modifier.graphicsLayer { alpha = emptyAlpha.value }) {
-                val nothingInCategory = library.unfilteredItems.collectAsState().value.isEmpty()
+                val nothingInCategory = library.unfilteredItems.collectAsStateWithLifecycle().value.isEmpty()
                 if (nothingInCategory) {
                     EmptyScreen(stringResource(MR.strings.library_empty), icon = Icons.Outlined.CollectionsBookmark)
                 } else {
@@ -145,76 +131,5 @@ private fun LibraryLoadedPage(
                 }
             }
         }
-    }
-}
-
-private class LastShown {
-    var items: ImmutableList<Manga> = persistentListOf()
-}
-
-@Composable
-private fun LibraryItems(
-    items: ImmutableList<Manga>,
-    displayMode: DisplayMode,
-    gridColumns: Int,
-    gridSize: Int,
-    selection: Set<Long>,
-    onClickManga: (Long) -> Unit,
-    onLongClickManga: (Long) -> Unit,
-    showUnread: Boolean,
-    showDownloaded: Boolean,
-    showLanguage: Boolean,
-    showLocal: Boolean,
-) {
-    when (displayMode) {
-        DisplayMode.CompactGrid -> LibraryMangaCompactGrid(
-            library = items,
-            gridColumns = gridColumns,
-            gridSize = gridSize,
-            selection = selection,
-            onClickManga = onClickManga,
-            onLongClickManga = onLongClickManga,
-            showUnread = showUnread,
-            showDownloaded = showDownloaded,
-            showLanguage = showLanguage,
-            showLocal = showLocal,
-        )
-
-        DisplayMode.ComfortableGrid -> LibraryMangaComfortableGrid(
-            library = items,
-            gridColumns = gridColumns,
-            gridSize = gridSize,
-            selection = selection,
-            onClickManga = onClickManga,
-            onLongClickManga = onLongClickManga,
-            showUnread = showUnread,
-            showDownloaded = showDownloaded,
-            showLanguage = showLanguage,
-            showLocal = showLocal,
-        )
-
-        DisplayMode.CoverOnlyGrid -> LibraryMangaCoverOnlyGrid(
-            library = items,
-            gridColumns = gridColumns,
-            gridSize = gridSize,
-            selection = selection,
-            onClickManga = onClickManga,
-            onLongClickManga = onLongClickManga,
-            showUnread = showUnread,
-            showDownloaded = showDownloaded,
-            showLanguage = showLanguage,
-            showLocal = showLocal,
-        )
-
-        DisplayMode.List -> LibraryMangaList(
-            library = items,
-            selection = selection,
-            onClickManga = onClickManga,
-            onLongClickManga = onLongClickManga,
-            showUnread = showUnread,
-            showDownloaded = showDownloaded,
-            showLanguage = showLanguage,
-            showLocal = showLocal,
-        )
     }
 }

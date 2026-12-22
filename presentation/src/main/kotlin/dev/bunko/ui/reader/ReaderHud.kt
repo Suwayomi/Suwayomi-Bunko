@@ -6,6 +6,9 @@
 
 package dev.bunko.ui.reader
 
+import dev.bunko.uicore.theme.BunkoShapes
+import dev.bunko.uicore.theme.BunkoMotion
+import androidx.compose.material3.Surface
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -22,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -48,6 +50,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,17 +72,19 @@ import dev.bunko.domain.manga.model.MangaMeta
 import dev.bunko.domain.reader.model.Direction
 import dev.bunko.domain.reader.model.ImageScale
 import dev.bunko.i18n.MR
-import dev.bunko.ui.base.dialog.DialogState
+import dev.bunko.ui.base.dialog.rememberDialogState
 import dev.bunko.ui.reader.model.ReaderChapter
 import dev.bunko.ui.reader.model.ReaderItem
 import dev.bunko.ui.reader.model.ReaderPage
 import dev.bunko.ui.reader.model.ReaderPageSeparator
 import dev.bunko.uicore.resources.stringResource
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
+import dev.bunko.ui.base.res
 
-private val BarSlide = tween<IntOffset>(200)
-private val BarFade = tween<Float>(150)
+private val BarSlide = tween<IntOffset>(BunkoMotion.MEDIUM_MS)
+private val BarFade = tween<Float>(BunkoMotion.FADE_MS)
 
 private val QuickScales = listOf(ImageScale.FitScreen, ImageScale.FitWidth, ImageScale.FitHeight, ImageScale.OriginalSize)
 
@@ -141,67 +146,92 @@ fun ReaderTopBar(
 @Composable
 fun ReaderBottomBar(
     visible: Boolean,
-    previousChapter: ReaderChapter?,
     chapter: ReaderChapter,
-    nextChapter: ReaderChapter?,
-    direction: Direction,
-    continuous: Boolean,
-    pages: ImmutableList<ReaderItem>,
-    currentPage: ReaderItem?,
-    readerModes: ImmutableList<String>,
-    seriesReaderMode: String,
-    imageScale: ImageScale,
-    navigate: (Int) -> Unit,
-    movePrevChapter: () -> Unit,
-    moveNextChapter: () -> Unit,
-    setReaderMode: (String) -> Unit,
+    chapters: ReaderChapters,
+    viewer: ViewerSettings,
+    hud: ReaderHudState,
+    currentPage: StateFlow<ReaderItem?>,
+    actions: ReaderActions,
     setOrientation: (OrientationLock) -> Unit,
-    setImageScale: (ImageScale) -> Unit,
-    autoScroll: Boolean,
-    setAutoScroll: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val pages = chapters.pages
     AnimatedVisibility(
         visible,
         enter = slideInVertically(BarSlide) { it } + fadeIn(BarFade),
         exit = slideOutVertically(BarSlide) { it } + fadeOut(BarFade),
         modifier = modifier,
     ) {
-        val chapterPages = remember(pages, chapter) {
-            pages.filter { it is ReaderPage && it.chapter.chapter.id == chapter.chapter.id }
-        }
-        val currentIndex = when (currentPage) {
-            is ReaderPage -> currentPage.index2.takeIf { currentPage.chapter.chapter.id == chapter.chapter.id }
-            is ReaderPageSeparator -> chapterPages.lastIndex.takeIf { currentPage.previousChapter?.chapter?.id == chapter.chapter.id }
-            else -> null
-        } ?: 0
+        val chapterPages = rememberChapterPages(pages, chapter)
+        val shown by currentPage.collectAsStateWithLifecycle()
+        val currentIndex = shown.indexIn(chapter, chapterPages) ?: 0
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChapterNavigator(
-                    isRtl = direction == Direction.Left,
-                    hasPrevious = previousChapter != null,
-                    hasNext = nextChapter != null,
-                    onPrevious = movePrevChapter,
-                    onNext = moveNextChapter,
+                    isRtl = viewer.direction == Direction.Left,
+                    hasPrevious = chapters.previous != null,
+                    hasNext = chapters.next != null,
+                    onPrevious = actions::prevChapter,
+                    onNext = actions::nextChapter,
                     count = chapterPages.size,
                     currentIndex = currentIndex,
-                    onPageSelected = { navigate(pages.indexOf(chapterPages.getOrNull(it) ?: return@ChapterNavigator)) },
+                    onPageSelected = { actions.navigate(pages.indexOf(chapterPages.getOrNull(it) ?: return@ChapterNavigator)) },
                 )
                 QuickActions(
-                    continuous = continuous,
-                    vertical = direction.isVertical,
-                    readerModes = readerModes,
-                    seriesReaderMode = seriesReaderMode,
-                    setReaderMode = setReaderMode,
+                    viewer = viewer,
+                    hud = hud,
+                    actions = actions,
                     setOrientation = setOrientation,
-                    imageScale = imageScale,
-                    setImageScale = setImageScale,
-                    autoScroll = autoScroll,
-                    setAutoScroll = setAutoScroll,
                     onOpenSettings = onOpenSettings,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun rememberChapterPages(
+    pages: ImmutableList<ReaderItem>,
+    chapter: ReaderChapter,
+): List<ReaderItem> =
+    remember(pages, chapter) {
+        pages.filter { it is ReaderPage && it.chapter.chapter.id == chapter.chapter.id }
+    }
+
+private fun ReaderItem?.indexIn(
+    chapter: ReaderChapter,
+    chapterPages: List<ReaderItem>,
+): Int? =
+    when (this) {
+        is ReaderPage -> index2.takeIf { this.chapter.chapter.id == chapter.chapter.id }
+        is ReaderPageSeparator -> chapterPages.lastIndex.takeIf { previousChapter?.chapter?.id == chapter.chapter.id }
+        else -> null
+    }
+
+@Composable
+fun ReaderPageNumber(
+    visible: Boolean,
+    chapter: ReaderChapter,
+    pages: ImmutableList<ReaderItem>,
+    currentPage: StateFlow<ReaderItem?>,
+    modifier: Modifier = Modifier,
+) {
+    val chapterPages = rememberChapterPages(pages, chapter)
+    val shown by currentPage.collectAsStateWithLifecycle()
+    val index = shown.indexIn(chapter, chapterPages) ?: return
+    AnimatedVisibility(visible, enter = fadeIn(BarFade), exit = fadeOut(BarFade), modifier = modifier) {
+        Surface(
+            Modifier.navigationBarsPadding().padding(bottom = 8.dp),
+            shape = MaterialTheme.shapes.small,
+            color = hudColor(),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            Text(
+                "${index + 1} / ${chapterPages.size}",
+                Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                style = MaterialTheme.typography.labelMedium,
+            )
         }
     }
 }
@@ -264,7 +294,7 @@ private fun PageSlider(
     val last = (count - 1).toFloat()
     val value = (if (dragging) dragValue else currentIndex.toFloat()).coerceIn(0F, last)
     Row(
-        modifier.clip(RoundedCornerShape(24.dp)).background(hudColor()).padding(horizontal = 16.dp),
+        modifier.clip(BunkoShapes.Bar).background(hudColor()).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(contentAlignment = Alignment.CenterEnd) {
@@ -297,20 +327,15 @@ private fun PageSlider(
 
 @Composable
 private fun QuickActions(
-    continuous: Boolean,
-    vertical: Boolean,
-    readerModes: ImmutableList<String>,
-    seriesReaderMode: String,
-    setReaderMode: (String) -> Unit,
+    viewer: ViewerSettings,
+    hud: ReaderHudState,
+    actions: ReaderActions,
     setOrientation: (OrientationLock) -> Unit,
-    imageScale: ImageScale,
-    setImageScale: (ImageScale) -> Unit,
-    autoScroll: Boolean,
-    setAutoScroll: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val modeDialog = remember { DialogState() }
-    val orientationDialog = remember { DialogState() }
+    val autoScroll = hud.autoScroll
+    val modeDialog = rememberDialogState()
+    val orientationDialog = rememberDialogState()
     val orientation = LocalOrientationController.current
     Row(
         Modifier.fillMaxWidth().background(hudColor()).navigationBarsPadding().padding(horizontal = 8.dp),
@@ -319,9 +344,9 @@ private fun QuickActions(
     ) {
         IconButton(modeDialog::show) {
             Icon(
-                if (continuous) Icons.Outlined.ViewDay else Icons.AutoMirrored.Outlined.MenuBook,
+                if (viewer.continuous) Icons.Outlined.ViewDay else Icons.AutoMirrored.Outlined.MenuBook,
                 stringResource(MR.strings.reader_mode),
-                tint = activeTint(seriesReaderMode != MangaMeta.DEFAULT_READER_MODE),
+                tint = activeTint(hud.seriesReaderMode != MangaMeta.DEFAULT_READER_MODE),
             )
         }
         if (orientation != null) {
@@ -333,9 +358,9 @@ private fun QuickActions(
                 )
             }
         }
-        if (continuous) {
-            if (vertical) {
-                IconButton({ setAutoScroll(!autoScroll) }) {
+        if (viewer.continuous) {
+            if (viewer.direction.isVertical) {
+                IconButton({ actions.setAutoScroll(!autoScroll) }) {
                     Icon(
                         if (autoScroll) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                         stringResource(MR.strings.reader_auto_scroll),
@@ -344,11 +369,11 @@ private fun QuickActions(
                 }
             }
         } else {
-            ScalePicker(imageScale, setImageScale)
+            ScalePicker(viewer.imageScale, actions::setImageScale)
         }
         IconButton(onOpenSettings) { Icon(Icons.Outlined.Settings, stringResource(MR.strings.reader_settings)) }
     }
-    ReaderModePickerDialog(modeDialog, readerModes, seriesReaderMode, setReaderMode)
+    ReaderModePickerDialog(modeDialog, hud.readerModes, hud.seriesReaderMode, actions::setMangaReaderMode)
     if (orientation != null) {
         OrientationPickerDialog(orientationDialog, orientation.current, setOrientation)
     }

@@ -6,27 +6,23 @@
 
 package dev.bunko.ui.extensions.components
 
+import dev.bunko.uicore.theme.BunkoShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material3.ButtonDefaults
@@ -41,14 +37,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
-import dev.bunko.core.lang.getDisplayName
+import dev.bunko.ui.base.LanguageGroup
+import dev.bunko.ui.base.groupedByLanguage
+import dev.bunko.ui.base.languageName
 import dev.bunko.domain.extension.model.Extension
 import dev.bunko.i18n.MR
 import dev.bunko.ui.base.ListSectionHeader
 import dev.bunko.ui.extensions.ExtensionUI
-import dev.bunko.ui.main.components.bottomNav
+import dev.bunko.uicore.components.bottomBars
+import dev.bunko.ui.sources.components.ChipTone
 import dev.bunko.ui.sources.components.SourceStatusChip
 import dev.bunko.uicore.components.EmptyScreen
 import dev.bunko.uicore.components.LoadStateCrossfade
@@ -56,6 +54,8 @@ import dev.bunko.uicore.components.SkeletonList
 import dev.bunko.uicore.components.VerticalScrollbar
 import dev.bunko.uicore.components.rememberScrollbarAdapter
 import dev.bunko.uicore.image.ImageLoaderImage
+import dev.bunko.ui.base.label
+import dev.bunko.ui.extensions.ExtensionSection
 import dev.bunko.uicore.resources.stringResource
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
@@ -90,7 +90,7 @@ private fun ExtensionsList(
     uninstallExtension: (Extension) -> Unit,
 ) {
     if (loading) {
-        SkeletonList(coverHeight = 44.dp, lines = 2, coverAspectRatio = 1f, coverShape = RoundedCornerShape(10.dp))
+        SkeletonList(coverHeight = 44.dp, lines = 2, coverAspectRatio = 1f, coverShape = BunkoShapes.Icon)
     } else if (extensions.isEmpty()) {
         EmptyScreen(stringResource(MR.strings.extensions_empty), icon = Icons.Outlined.Extension)
     } else {
@@ -100,16 +100,12 @@ private fun ExtensionsList(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = state,
-                contentPadding = WindowInsets.bottomNav.add(
-                    WindowInsets.navigationBars.only(
-                        WindowInsetsSides.Bottom,
-                    ),
-                ).asPaddingValues(),
+                contentPadding = WindowInsets.bottomBars.asPaddingValues(),
             ) {
                 extensions.forEach { entry ->
                     when (entry) {
-                        is ExtensionUI.Header -> stickyHeader(key = entry.header, contentType = "header") {
-                            ListSectionHeader(entry.header, Modifier.animateItem())
+                        is ExtensionUI.Header -> stickyHeader(key = entry.section.key, contentType = "header") {
+                            ListSectionHeader(entry.section.label(), Modifier.animateItem())
                         }
 
                         is ExtensionUI.ExtensionItem -> item(key = entry.extension.pkgName, contentType = "extension") {
@@ -128,11 +124,7 @@ private fun ExtensionsList(
                 modifier = Modifier.align(Alignment.CenterEnd)
                     .fillMaxHeight()
                     .windowInsetsPadding(
-                        WindowInsets.bottomNav.add(
-                            WindowInsets.navigationBars.only(
-                                WindowInsetsSides.Bottom,
-                            ),
-                        ),
+                        WindowInsets.bottomBars,
                     ),
                 adapter = rememberScrollbarAdapter(state),
             )
@@ -158,7 +150,7 @@ fun ExtensionItem(
         ImageLoaderImage(
             data = extension,
             contentDescription = extension.name,
-            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)),
+            modifier = Modifier.size(44.dp).clip(BunkoShapes.Icon),
             filterQuality = FilterQuality.Medium,
         )
         Spacer(Modifier.width(12.dp))
@@ -178,18 +170,18 @@ fun ExtensionItem(
                 when {
                     extension.obsolete -> SourceStatusChip(
                         stringResource(MR.strings.obsolete),
-                        color = MaterialTheme.colorScheme.error,
+                        tone = ChipTone.Error,
                     )
 
                     extension.hasUpdate -> SourceStatusChip(
                         stringResource(MR.strings.update_available),
-                        color = MaterialTheme.colorScheme.primary,
+                        tone = ChipTone.Accent,
                     )
 
                     extension.installed -> SourceStatusChip(stringResource(MR.strings.installed))
                 }
                 if (extension.isNsfw) {
-                    SourceStatusChip("18+", color = MaterialTheme.colorScheme.error)
+                    SourceStatusChip("18+", tone = ChipTone.Error)
                 }
             }
         }
@@ -250,25 +242,18 @@ fun LanguageDialog(
     setLangs: (Set<String>) -> Unit,
 ) {
     if (!state.isShowing) return
-    val locale = remember { Locale.current }
     val all = stringResource(MR.strings.all)
     val other = stringResource(MR.strings.other)
     val list = remember(availableLangs, all, other) {
-        availableLangs.map { lang ->
-            lang to when (lang) {
-                "all" -> all
-                "other" -> other
-                else -> Locale(lang).getDisplayName(locale)
-            }
-        }.sortedWith(
-            compareBy<Pair<String, String>> { (lang, _) ->
-                when (lang) {
-                    "all" -> 1
-                    "other" -> 3
-                    else -> 2
+        availableLangs.groupedByLanguage { it }
+            .map { (group, langs) ->
+                langs.first() to when (group) {
+                    LanguageGroup.All -> all
+                    LanguageGroup.Other -> other
+                    is LanguageGroup.Language -> languageName(group.code)
                 }
-            }.thenBy(String.CASE_INSENSITIVE_ORDER, Pair<*, String>::second),
-        ).toImmutableList()
+            }
+            .toImmutableList()
     }
     var checked by remember { mutableStateOf(enabledLangs.toSet()) }
     AppDialog(
@@ -280,3 +265,11 @@ fun LanguageDialog(
         MultiChoiceList(list, checked) { checked = if (it in checked) checked - it else checked + it }
     }
 }
+
+@Composable
+private fun ExtensionSection.label(): String =
+    when (this) {
+        is ExtensionSection.Updates -> "${stringResource(MR.strings.updates_available)} ($count)"
+        ExtensionSection.Installed -> stringResource(MR.strings.installed)
+        is ExtensionSection.Available -> "${stringResource(MR.strings.available)} · ${language.label()}"
+    }

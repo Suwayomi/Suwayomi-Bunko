@@ -6,15 +6,14 @@
 
 package dev.bunko.ui.library
 
-import dev.bunko.domain.category.interactor.AddMangaToCategory
 import dev.bunko.domain.category.interactor.GetMangaCategories
-import dev.bunko.domain.category.interactor.RemoveMangaFromCategory
 import dev.bunko.domain.category.model.Category
 import dev.bunko.domain.chapter.interactor.GetChapters
 import dev.bunko.domain.chapter.interactor.UpdateChapter
 import dev.bunko.domain.chapter.model.Chapter
 import dev.bunko.domain.download.interactor.BatchChapterDownload
 import me.tatarka.inject.annotations.Inject
+import dev.bunko.domain.category.interactor.UpdateMangasCategories
 
 @Inject
 class LibraryBatchActions(
@@ -22,8 +21,7 @@ class LibraryBatchActions(
     private val updateChapter: UpdateChapter,
     private val batchChapterDownload: BatchChapterDownload,
     private val getMangaCategories: GetMangaCategories,
-    private val addMangaToCategory: AddMangaToCategory,
-    private val removeMangaFromCategory: RemoveMangaFromCategory,
+    private val updateMangasCategories: UpdateMangasCategories,
 ) {
     suspend fun setRead(
         mangaIds: Set<Long>,
@@ -32,7 +30,7 @@ class LibraryBatchActions(
     ) {
         val chapters = chaptersOf(mangaIds, onError).filter { it.read != read }
         if (chapters.isEmpty()) return
-        updateChapter.await(chapters, read = read, onError = onError)
+        updateChapter.await(chapters, read = read).onFailure { onError(it) }
     }
 
     suspend fun downloadUnread(
@@ -40,7 +38,7 @@ class LibraryBatchActions(
         onError: suspend (Throwable) -> Unit,
     ) {
         val ids = chaptersOf(mangaIds, onError).filter { !it.read && !it.downloaded }.map { it.id }
-        if (ids.isNotEmpty()) batchChapterDownload.await(ids, onError)
+        if (ids.isNotEmpty()) batchChapterDownload.await(ids).onFailure { onError(it) }
     }
 
     suspend fun sharedCategories(
@@ -48,7 +46,7 @@ class LibraryBatchActions(
         onError: suspend (Throwable) -> Unit,
     ): List<Category>? =
         mangaIds
-            .map { getMangaCategories.await(it, onError) ?: return null }
+            .map { getMangaCategories.await(it).onFailure { failure -> onError(failure) }.getOrNull() ?: return null }
             .reduceOrNull { shared, next -> shared.filter { category -> next.any { it.id == category.id } } }
 
     suspend fun setCategories(
@@ -62,22 +60,11 @@ class LibraryBatchActions(
         val added = pickedIds - oldIds
         val removed = oldIds - pickedIds
         if (added.isEmpty() && removed.isEmpty()) return
-        mangaIds.forEach { mangaId ->
-            val current = getMangaCategories.await(mangaId, onError)?.mapTo(HashSet()) { it.id } ?: return@forEach
-            val wanted = (current - removed + added).orDefault()
-            (current.orDefault() - wanted).forEach { removeMangaFromCategory.await(mangaId, it, onError) }
-            (wanted - current.orDefault()).forEach { addMangaToCategory.await(mangaId, it, onError) }
-        }
+        updateMangasCategories.await(mangaIds, add = added, remove = removed).onFailure { onError(it) }
     }
-
-    private fun Set<Long>.orDefault() = ifEmpty { setOf(DEFAULT_CATEGORY) }
 
     private suspend fun chaptersOf(
         mangaIds: Set<Long>,
         onError: suspend (Throwable) -> Unit,
-    ): List<Chapter> = mangaIds.flatMap { getChapters.await(it, onError).orEmpty() }
-
-    private companion object {
-        const val DEFAULT_CATEGORY = 0L
-    }
+    ): List<Chapter> = getChapters.awaitEach(mangaIds).values.flatMap { it.onFailure { failure -> onError(failure) }.getOrNull().orEmpty() }
 }

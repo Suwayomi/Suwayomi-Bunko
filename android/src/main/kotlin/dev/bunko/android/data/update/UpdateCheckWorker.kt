@@ -34,14 +34,7 @@ class UpdateCheckWorker(
 ) : CoroutineWorker(context, workerParams) {
     override suspend fun doWork(): Result =
         try {
-            val update = AppComponent.getInstance(context.applicationContext)
-                .let {
-                    if (it.updatePreferences.enabled().get()) {
-                        it.updateChecker.await(false)
-                    } else {
-                        null
-                    }
-                }
+            val update = AppComponent.getInstance(context.applicationContext).updateChecker.await(false).getOrNull()
 
             if (update is Update.UpdateFound) {
                 val openRelease = PendingIntent.getActivity(

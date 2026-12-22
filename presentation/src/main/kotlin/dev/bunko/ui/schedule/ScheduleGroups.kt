@@ -6,15 +6,14 @@
 
 package dev.bunko.ui.schedule
 
-import androidx.compose.runtime.Immutable
 import dev.bunko.domain.schedule.ReleaseEstimate
 import dev.bunko.domain.schedule.ScheduledSeries
 import dev.bunko.i18n.MR
 import dev.icerock.moko.resources.StringResource
 
 enum class ScheduleGroup(
-    val title: StringResource,
-) {
+    override val title: StringResource,
+) : FeedGroup {
     DueSoon(MR.strings.schedule_due_soon),
     NextWeek(MR.strings.schedule_next_week),
     Later(MR.strings.schedule_later),
@@ -22,18 +21,12 @@ enum class ScheduleGroup(
     Unknown(MR.strings.schedule_unknown),
 }
 
-@Immutable
-data class ScheduleSection(
-    val group: ScheduleGroup,
-    val series: List<ScheduledSeries>,
-)
-
 private const val DAY_MS = 24L * 60 * 60 * 1000
 private const val WEEK_MS = 7 * DAY_MS
 
-fun List<ScheduledSeries>.toSections(now: Long): List<ScheduleSection> =
+fun List<ScheduledSeries>.toSections(now: Long): List<FeedSection<ScheduledSeries, ScheduleGroup>> =
     groupBy { it.group(now) }
-        .map { (group, series) -> ScheduleSection(group, series.sortedWith(order)) }
+        .map { (group, series) -> FeedSection(group, series.sortedWith(order)) }
         .sortedBy { it.group.ordinal }
 
 private fun ScheduledSeries.group(now: Long): ScheduleGroup =

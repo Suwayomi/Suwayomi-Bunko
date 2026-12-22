@@ -6,6 +6,7 @@
 
 package dev.bunko.ui.main.about.components
 
+import dev.bunko.ui.base.ListScreen
 import android.content.ClipData
 import android.os.Build
 import androidx.compose.foundation.Image
@@ -15,29 +16,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -50,14 +38,12 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import dev.bunko.domain.settings.model.About
+import dev.bunko.ui.base.LoadState
+import dev.bunko.ui.base.prefs.PreferenceRowsSkeleton
 import dev.bunko.domain.updates.interactor.UpdateChecker
 import dev.bunko.i18n.MR
 import dev.bunko.presentation.BuildConfig
-import dev.bunko.ui.base.navigation.Toolbar
 import dev.bunko.ui.base.prefs.PreferenceRow
-import dev.bunko.ui.main.components.bottomNav
-import dev.bunko.uicore.components.VerticalScrollbar
-import dev.bunko.uicore.components.rememberScrollbarAdapter
 import dev.bunko.uicore.resources.stringResource
 import dev.bunko.uicore.resources.toPainter
 import dev.icerock.moko.resources.ImageResource
@@ -66,70 +52,36 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun AboutContent(
-    about: About?,
+    about: LoadState<About>,
+    retryAbout: () -> Unit,
     formattedBuildTime: String,
     checkForUpdates: () -> Unit,
     openSourceLicenses: () -> Unit,
 ) {
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        modifier = Modifier.windowInsetsPadding(
-            WindowInsets.statusBars.add(
-                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
-            ),
-        ),
-        topBar = {
-            Toolbar(stringResource(MR.strings.location_about))
-        },
-    ) {
-        Box(Modifier.padding(it)) {
-            val state = rememberLazyListState()
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
-                state = state,
-                contentPadding = WindowInsets.bottomNav.add(
-                    WindowInsets.navigationBars.only(
-                        WindowInsetsSides.Bottom,
-                    ),
-                ).asPaddingValues(),
-            ) {
-                item {
-                    IconImage()
-                }
-                item {
-                    HorizontalDivider()
-                }
-                item {
-                    CheckForUpdates(checkForUpdates)
-                }
-                item {
-                    ClientVersionInfo()
-                }
-                item {
-                    ServerVersionInfo(about, formattedBuildTime)
-                }
-                item {
-                    WhatsNew()
-                }
-                item {
-                    OpenSourceLicenses(openSourceLicenses)
-                }
-                item {
-                    LinkDisplay()
-                }
-            }
-            VerticalScrollbar(
-                modifier = Modifier.align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .windowInsetsPadding(
-                        WindowInsets.bottomNav.add(
-                            WindowInsets.navigationBars.only(
-                                WindowInsetsSides.Bottom,
-                            ),
-                        ),
-                    ),
-                adapter = rememberScrollbarAdapter(state),
-            )
+    ListScreen(stringResource(MR.strings.location_about)) {
+        item {
+            IconImage()
+        }
+        item {
+            HorizontalDivider()
+        }
+        item {
+            CheckForUpdates(checkForUpdates)
+        }
+        item {
+            ClientVersionInfo()
+        }
+        item {
+            ServerVersionInfo(about, formattedBuildTime, retryAbout)
+        }
+        item {
+            WhatsNew()
+        }
+        item {
+            OpenSourceLicenses(openSourceLicenses)
+        }
+        item {
+            LinkDisplay()
         }
     }
 }
@@ -168,17 +120,22 @@ private fun ClientVersionInfo() {
 
 @Composable
 private fun ServerVersionInfo(
-    about: About?,
+    about: LoadState<About>,
     formattedBuildTime: String,
+    retry: () -> Unit,
 ) {
-    if (about == null) {
-        Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
-    } else {
-        PreferenceRow(
+    when (about) {
+        LoadState.Loading -> PreferenceRowsSkeleton()
+
+        is LoadState.Failed -> PreferenceRow(
             title = stringResource(MR.strings.server_version),
-            subtitle = "${about.buildType.name} ${about.version} ($formattedBuildTime)",
+            subtitle = stringResource(about.reason),
+            onClick = retry,
+        )
+
+        is LoadState.Loaded -> PreferenceRow(
+            title = stringResource(MR.strings.server_version),
+            subtitle = "${about.value.buildType.name} ${about.value.version} ($formattedBuildTime)",
         )
     }
 }

@@ -7,19 +7,13 @@
 package dev.bunko.domain.chapter.interactor
 
 import dev.bunko.domain.ServerListeners
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.chapter.model.Chapter
 import dev.bunko.domain.chapter.service.ChapterRepository
 import dev.bunko.domain.download.interactor.AutoDeleteDownloads
 import dev.bunko.domain.track.interactor.SyncTrackProgress
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.onEach
 import me.tatarka.inject.annotations.Inject
-import kotlin.jvm.JvmName
 
 @Inject
 class UpdateChapter(
@@ -34,10 +28,12 @@ class UpdateChapter(
         bookmarked: Boolean? = null,
         read: Boolean? = null,
         lastPageRead: Int? = null,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = markByHand(chapterIds, mangaIds, bookmarked, read, lastPageRead) {
-        autoDeleteDownloads.unreadBeforeMarking(mangaIds, chapterIds)
-    }.collectReporting(onError) { "Failed to update chapters $chapterIds" }
+    ): Result<Unit> =
+        log.logged({ "Failed to update chapters $chapterIds" }) {
+            markByHand(chapterIds, mangaIds, bookmarked, read, lastPageRead) {
+                autoDeleteDownloads.unreadBeforeMarking(mangaIds, chapterIds)
+            }
+        }
 
     @JvmName("awaitChapters")
     suspend fun await(
@@ -45,26 +41,29 @@ class UpdateChapter(
         bookmarked: Boolean? = null,
         read: Boolean? = null,
         lastPageRead: Int? = null,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = markByHand(chapters.map { it.id }, chapters.map { it.mangaId }.distinct(), bookmarked, read, lastPageRead) {
-        chapters.filterNot { it.read }.map { it.id }
-    }.collectReporting(onError) { "Failed to update chapters ${chapters.joinToString { it.id.toString() }}" }
+    ): Result<Unit> =
+        log.logged({ "Failed to update chapters ${chapters.joinToString { it.id.toString() }}" }) {
+            markByHand(chapters.map { it.id }, chapters.map { it.mangaId }.distinct(), bookmarked, read, lastPageRead) {
+                chapters.filterNot { it.read }.map { it.id }
+            }
+        }
 
-    fun asFlow(
+    suspend fun await(
         chapterId: Long,
         mangaId: Long,
         bookmarked: Boolean? = null,
         read: Boolean? = null,
         lastPageRead: Int? = null,
         fromReader: Boolean = false,
-    ) = flow {
-        val unreadBefore = if (read == true && !fromReader) {
-            autoDeleteDownloads.unreadBeforeMarking(listOf(mangaId), listOf(chapterId))
-        } else {
-            emptySet()
-        }
-        val update = chapterRepository.updateChapter(chapterId, bookmarked, read, lastPageRead).onEach {
-            onStored(listOf(mangaId), read) {
+    ): Result<Unit> =
+        log.logged({ "Failed to update chapter $chapterId" }) {
+            val unreadBefore = if (read == true && !fromReader) {
+                autoDeleteDownloads.unreadBeforeMarking(listOf(mangaId), listOf(chapterId))
+            } else {
+                emptySet()
+            }
+            val tracked = chapterRepository.updateChapter(chapterId, bookmarked, read, lastPageRead)
+            onStored(listOf(mangaId), read, tracked) {
                 if (fromReader) {
                     autoDeleteDownloads.onReaderRead(mangaId, chapterId)
                 } else {
@@ -72,43 +71,32 @@ class UpdateChapter(
                 }
             }
         }
-        emitAll(update)
-    }
 
-    private fun markByHand(
+    private suspend fun markByHand(
         chapterIds: List<Long>,
         mangaIds: List<Long>,
         bookmarked: Boolean?,
         read: Boolean?,
         lastPageRead: Int?,
         unreadBefore: suspend () -> Collection<Long>,
-    ) = flow {
+    ) {
         val unread = if (read == true) unreadBefore() else emptySet()
-        val update = chapterRepository.updateChapters(chapterIds, bookmarked, read, lastPageRead).onEach {
-            onStored(mangaIds, read) { autoDeleteDownloads.onMarkedRead(mangaIds, unread) }
-        }
-        emitAll(update)
+        val tracked = chapterRepository.updateChapters(chapterIds, bookmarked, read, lastPageRead)
+        onStored(mangaIds, read, tracked) { autoDeleteDownloads.onMarkedRead(mangaIds, unread) }
     }
 
     private fun onStored(
         mangaIds: List<Long>,
         read: Boolean?,
+        tracked: Set<Long>,
         onRead: () -> Unit,
     ) {
         serverListeners.updateManga(mangaIds)
         if (read == true) {
-            syncTrackProgress.request(mangaIds)
+            syncTrackProgress.request(tracked)
             onRead()
         }
     }
-
-    private suspend fun Flow<*>.collectReporting(
-        onError: suspend (Throwable) -> Unit,
-        message: () -> String,
-    ) = catch {
-        onError(it)
-        log.warn(it) { message() }
-    }.collect()
 
     companion object {
         private val log = logging()

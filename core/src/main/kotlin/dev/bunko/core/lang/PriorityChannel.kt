@@ -8,18 +8,18 @@ package dev.bunko.core.lang
 
 import java.util.PriorityQueue
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ChannelIterator
 import kotlinx.coroutines.channels.ChannelResult
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 
 class PriorityChannel<T : Any>(
-    private val maxCapacity: Int = 4096,
+    private val maxCapacity: Int = MAX_BUFFERED,
     scope: CoroutineScope,
     comparator: Comparator<T>,
 ) {
-    private val inChannel = Channel<T>(Channel.RENDEZVOUS)
+    private val inChannel = Channel<List<T>>(Channel.RENDEZVOUS)
     private val outChannel = Channel<T>(Channel.RENDEZVOUS)
     private val buffer = PriorityQueue(INITIAL_CAPACITY, comparator)
     private var open = true
@@ -29,16 +29,20 @@ class PriorityChannel<T : Any>(
             "priorityChannel maxCapacity < 2 does not make any sense"
         }
 
-        scope.async {
+        scope.launch {
             try {
                 pump()
             } finally {
                 outChannel.close()
             }
-        }.start()
+        }
     }
 
-    suspend fun send(element: T) = inChannel.send(element)
+    suspend fun send(element: T) = inChannel.send(listOf(element))
+
+    suspend fun sendAll(elements: Collection<T>) {
+        if (elements.isNotEmpty()) inChannel.send(elements.toList())
+    }
 
     operator fun iterator(): ChannelIterator<T> = outChannel.iterator()
 
@@ -60,12 +64,14 @@ class PriorityChannel<T : Any>(
         }
     }
 
-    private fun accept(result: ChannelResult<T>) {
-        val element = result.getOrNull()
-        if (element != null) buffer.add(element) else open = false
+    private fun accept(result: ChannelResult<List<T>>) {
+        val elements = result.getOrNull()
+        if (elements != null) buffer.addAll(elements) else open = false
     }
 
     private companion object {
         const val INITIAL_CAPACITY = 11
+
+        const val MAX_BUFFERED = 4096
     }
 }

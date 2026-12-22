@@ -22,17 +22,15 @@ import dev.bunko.data.graphql.type.SortOrder
 import dev.bunko.data.graphql.type.WebUIChannel
 import dev.bunko.data.graphql.type.WebUIFlavor
 import dev.bunko.data.graphql.type.WebUIInterface
+import dev.bunko.data.util.fetch
+import dev.bunko.data.util.mutate
+import dev.bunko.data.util.sameNamed
 import dev.bunko.data.util.toOptional
 import dev.bunko.domain.settings.model.About
 import dev.bunko.domain.settings.model.AboutBuildType
 import dev.bunko.domain.settings.model.SetSettingsInput
 import dev.bunko.domain.settings.model.Settings
 import dev.bunko.domain.settings.service.SettingsRepository
-import com.apollographql.apollo.ApolloClient
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import dev.bunko.domain.settings.model.AuthMode as DomainAuthMode
 import dev.bunko.domain.settings.model.DatabaseType as DomainDatabaseType
 import dev.bunko.domain.settings.model.DownloadConversion as DomainDownloadConversion
@@ -44,24 +42,18 @@ import dev.bunko.domain.settings.model.WebUIFlavor as DomainWebUIFlavor
 import dev.bunko.domain.settings.model.WebUIInterface as DomainWebUIInterface
 
 class SettingsRepositoryImpl(
-    private val apolloAppClient: ApolloAppClient,
+    private val apollo: ApolloAppClient,
 ) : SettingsRepository {
-    val apolloClient: ApolloClient
-        get() = apolloAppClient.value
-
-    override fun clearServerCache(
+    override suspend fun clearServerCache(
         pages: Boolean,
         thumbnails: Boolean,
-    ): Flow<Unit> =
-        apolloClient.mutation(ClearServerCacheMutation(pages, thumbnails))
-            .toFlow()
-            .map { it.dataAssertNoErrors }
-            .flowOn(Dispatchers.IO)
-            .map { }
+    ) {
+        apollo.mutate(ClearServerCacheMutation(pages, thumbnails))
+    }
 
     private fun SettingsTypeFragment.toSettings() =
         Settings(
-            authMode = authMode.toDomain(),
+            authMode = authMode.sameNamed<DomainAuthMode>() ?: DomainAuthMode.UNKNOWN__,
             authPassword = authPassword,
             authUsername = authUsername,
             autoDownloadIgnoreReUploads = autoDownloadIgnoreReUploads,
@@ -72,7 +64,7 @@ class SettingsRepositoryImpl(
             backupTTL = backupTTL,
             backupTime = backupTime,
             databasePassword = databasePassword,
-            databaseType = databaseType.toDomain(),
+            databaseType = databaseType.sameNamed<DomainDatabaseType>() ?: DomainDatabaseType.UNKNOWN__,
             databaseUrl = databaseUrl,
             databaseUsername = databaseUsername,
             debugLogsEnabled = debugLogsEnabled,
@@ -97,12 +89,12 @@ class SettingsRepositoryImpl(
             jwtAudience = jwtAudience,
             jwtRefreshExpiry = jwtRefreshExpiry,
             jwtTokenExpiry = jwtTokenExpiry,
-            koreaderSyncChecksumMethod = koreaderSyncChecksumMethod.toDomain(),
+            koreaderSyncChecksumMethod = koreaderSyncChecksumMethod.sameNamed<DomainKoreaderSyncChecksumMethod>() ?: DomainKoreaderSyncChecksumMethod.UNKNOWN__,
             koreaderSyncDeviceId = koreaderSyncDeviceId,
             koreaderSyncPercentageTolerance = koreaderSyncPercentageTolerance,
             koreaderSyncServerUrl = koreaderSyncServerUrl,
-            koreaderSyncStrategyBackward = koreaderSyncStrategyBackward.toDomain(),
-            koreaderSyncStrategyForward = koreaderSyncStrategyForward.toDomain(),
+            koreaderSyncStrategyBackward = koreaderSyncStrategyBackward.sameNamed<DomainKoreaderSyncConflictStrategy>() ?: DomainKoreaderSyncConflictStrategy.UNKNOWN__,
+            koreaderSyncStrategyForward = koreaderSyncStrategyForward.sameNamed<DomainKoreaderSyncConflictStrategy>() ?: DomainKoreaderSyncConflictStrategy.UNKNOWN__,
             koreaderSyncUserkey = koreaderSyncUserkey,
             koreaderSyncUsername = koreaderSyncUsername,
             localSourcePath = localSourcePath,
@@ -110,7 +102,7 @@ class SettingsRepositoryImpl(
             maxLogFiles = maxLogFiles,
             maxLogFolderSize = maxLogFolderSize,
             maxSourcesInParallel = maxSourcesInParallel,
-            opdsChapterSortOrder = opdsChapterSortOrder.toDomain(),
+            opdsChapterSortOrder = opdsChapterSortOrder.sameNamed<DomainSortOrder>() ?: DomainSortOrder.UNKNOWN__,
             opdsEnablePageReadProgress = opdsEnablePageReadProgress,
             opdsItemsPerPage = opdsItemsPerPage,
             opdsMarkAsReadOnDownload = opdsMarkAsReadOnDownload,
@@ -126,27 +118,11 @@ class SettingsRepositoryImpl(
             socksProxyVersion = socksProxyVersion,
             systemTrayEnabled = systemTrayEnabled,
             updateMangas = updateMangas,
-            webUIChannel = webUIChannel.toDomain(),
-            webUIFlavor = webUIFlavor.toDomain(),
-            webUIInterface = webUIInterface.toDomain(),
+            webUIChannel = webUIChannel.sameNamed<DomainWebUIChannel>() ?: DomainWebUIChannel.UNKNOWN__,
+            webUIFlavor = webUIFlavor.sameNamed<DomainWebUIFlavor>() ?: DomainWebUIFlavor.UNKNOWN__,
+            webUIInterface = webUIInterface.sameNamed<DomainWebUIInterface>() ?: DomainWebUIInterface.UNKNOWN__,
             webUIUpdateCheckInterval = webUIUpdateCheckInterval,
         )
-
-    private fun AuthMode.toDomain() =
-        when (this) {
-            AuthMode.NONE -> DomainAuthMode.NONE
-            AuthMode.BASIC_AUTH -> DomainAuthMode.BASIC_AUTH
-            AuthMode.SIMPLE_LOGIN -> DomainAuthMode.SIMPLE_LOGIN
-            AuthMode.UI_LOGIN -> DomainAuthMode.UI_LOGIN
-            AuthMode.UNKNOWN__ -> DomainAuthMode.UNKNOWN__
-        }
-
-    private fun DatabaseType.toDomain() =
-        when (this) {
-            DatabaseType.H2 -> DomainDatabaseType.H2
-            DatabaseType.POSTGRESQL -> DomainDatabaseType.POSTGRESQL
-            DatabaseType.UNKNOWN__ -> DomainDatabaseType.UNKNOWN__
-        }
 
     private fun DownloadConversion.toDomain() =
         DomainDownloadConversion(
@@ -155,72 +131,6 @@ class SettingsRepositoryImpl(
             target = target,
         )
 
-    private fun KoreaderSyncConflictStrategy.toDomain() =
-        when (this) {
-            KoreaderSyncConflictStrategy.PROMPT -> DomainKoreaderSyncConflictStrategy.PROMPT
-            KoreaderSyncConflictStrategy.KEEP_LOCAL -> DomainKoreaderSyncConflictStrategy.KEEP_LOCAL
-            KoreaderSyncConflictStrategy.KEEP_REMOTE -> DomainKoreaderSyncConflictStrategy.KEEP_REMOTE
-            KoreaderSyncConflictStrategy.DISABLED -> DomainKoreaderSyncConflictStrategy.DISABLED
-            KoreaderSyncConflictStrategy.UNKNOWN__ -> DomainKoreaderSyncConflictStrategy.UNKNOWN__
-        }
-
-    private fun KoreaderSyncChecksumMethod.toDomain() =
-        when (this) {
-            KoreaderSyncChecksumMethod.BINARY -> DomainKoreaderSyncChecksumMethod.BINARY
-            KoreaderSyncChecksumMethod.FILENAME -> DomainKoreaderSyncChecksumMethod.FILENAME
-            KoreaderSyncChecksumMethod.UNKNOWN__ -> DomainKoreaderSyncChecksumMethod.UNKNOWN__
-        }
-
-    private fun SortOrder.toDomain() =
-        when (this) {
-            SortOrder.ASC -> DomainSortOrder.ASC
-            SortOrder.DESC -> DomainSortOrder.DESC
-            SortOrder.ASC_NULLS_FIRST -> DomainSortOrder.ASC_NULLS_FIRST
-            SortOrder.DESC_NULLS_FIRST -> DomainSortOrder.DESC_NULLS_FIRST
-            SortOrder.ASC_NULLS_LAST -> DomainSortOrder.ASC_NULLS_LAST
-            SortOrder.DESC_NULLS_LAST -> DomainSortOrder.DESC_NULLS_LAST
-            SortOrder.UNKNOWN__ -> DomainSortOrder.UNKNOWN__
-        }
-
-    private fun WebUIChannel.toDomain() =
-        when (this) {
-            WebUIChannel.BUNDLED -> DomainWebUIChannel.BUNDLED
-            WebUIChannel.STABLE -> DomainWebUIChannel.STABLE
-            WebUIChannel.PREVIEW -> DomainWebUIChannel.PREVIEW
-            WebUIChannel.UNKNOWN__ -> DomainWebUIChannel.UNKNOWN__
-        }
-
-    private fun WebUIFlavor.toDomain() =
-        when (this) {
-            WebUIFlavor.WEBUI -> DomainWebUIFlavor.WEBUI
-            WebUIFlavor.VUI -> DomainWebUIFlavor.VUI
-            WebUIFlavor.CUSTOM -> DomainWebUIFlavor.CUSTOM
-            WebUIFlavor.UNKNOWN__ -> DomainWebUIFlavor.UNKNOWN__
-        }
-
-    private fun WebUIInterface.toDomain() =
-        when (this) {
-            WebUIInterface.BROWSER -> DomainWebUIInterface.BROWSER
-            WebUIInterface.ELECTRON -> DomainWebUIInterface.ELECTRON
-            WebUIInterface.UNKNOWN__ -> DomainWebUIInterface.UNKNOWN__
-        }
-
-    private fun DomainAuthMode.toGraphQL() =
-        when (this) {
-            DomainAuthMode.NONE -> AuthMode.NONE
-            DomainAuthMode.BASIC_AUTH -> AuthMode.BASIC_AUTH
-            DomainAuthMode.SIMPLE_LOGIN -> AuthMode.SIMPLE_LOGIN
-            DomainAuthMode.UI_LOGIN -> AuthMode.UI_LOGIN
-            DomainAuthMode.UNKNOWN__ -> AuthMode.UNKNOWN__
-        }
-
-    private fun DomainDatabaseType.toGraphQL() =
-        when (this) {
-            DomainDatabaseType.H2 -> DatabaseType.H2
-            DomainDatabaseType.POSTGRESQL -> DatabaseType.POSTGRESQL
-            DomainDatabaseType.UNKNOWN__ -> DatabaseType.UNKNOWN__
-        }
-
     private fun DomainDownloadConversion.toGraphQL() =
         SettingsDownloadConversionTypeInput(
             compressionLevel = compressionLevel.toOptional(),
@@ -228,66 +138,11 @@ class SettingsRepositoryImpl(
             target = target,
         )
 
-    private fun DomainKoreaderSyncChecksumMethod.toGraphQL() =
-        when (this) {
-            DomainKoreaderSyncChecksumMethod.BINARY -> KoreaderSyncChecksumMethod.BINARY
-            DomainKoreaderSyncChecksumMethod.FILENAME -> KoreaderSyncChecksumMethod.FILENAME
-            DomainKoreaderSyncChecksumMethod.UNKNOWN__ -> KoreaderSyncChecksumMethod.UNKNOWN__
-        }
-
-    private fun DomainKoreaderSyncConflictStrategy.toGraphQL() =
-        when (this) {
-            DomainKoreaderSyncConflictStrategy.PROMPT -> KoreaderSyncConflictStrategy.PROMPT
-            DomainKoreaderSyncConflictStrategy.KEEP_LOCAL -> KoreaderSyncConflictStrategy.KEEP_LOCAL
-            DomainKoreaderSyncConflictStrategy.KEEP_REMOTE -> KoreaderSyncConflictStrategy.KEEP_REMOTE
-            DomainKoreaderSyncConflictStrategy.DISABLED -> KoreaderSyncConflictStrategy.DISABLED
-            DomainKoreaderSyncConflictStrategy.UNKNOWN__ -> KoreaderSyncConflictStrategy.UNKNOWN__
-        }
-
-    private fun DomainSortOrder.toGraphQL() =
-        when (this) {
-            DomainSortOrder.ASC -> SortOrder.ASC
-            DomainSortOrder.DESC -> SortOrder.DESC
-            DomainSortOrder.ASC_NULLS_FIRST -> SortOrder.ASC_NULLS_FIRST
-            DomainSortOrder.DESC_NULLS_FIRST -> SortOrder.DESC_NULLS_FIRST
-            DomainSortOrder.ASC_NULLS_LAST -> SortOrder.ASC_NULLS_LAST
-            DomainSortOrder.DESC_NULLS_LAST -> SortOrder.DESC_NULLS_LAST
-            DomainSortOrder.UNKNOWN__ -> SortOrder.UNKNOWN__
-        }
-
-    private fun DomainWebUIChannel.toGraphQL() =
-        when (this) {
-            DomainWebUIChannel.BUNDLED -> WebUIChannel.BUNDLED
-            DomainWebUIChannel.STABLE -> WebUIChannel.STABLE
-            DomainWebUIChannel.PREVIEW -> WebUIChannel.PREVIEW
-            DomainWebUIChannel.UNKNOWN__ -> WebUIChannel.UNKNOWN__
-        }
-
-    private fun DomainWebUIFlavor.toGraphQL() =
-        when (this) {
-            DomainWebUIFlavor.WEBUI -> WebUIFlavor.WEBUI
-            DomainWebUIFlavor.VUI -> WebUIFlavor.VUI
-            DomainWebUIFlavor.CUSTOM -> WebUIFlavor.CUSTOM
-            DomainWebUIFlavor.UNKNOWN__ -> WebUIFlavor.UNKNOWN__
-        }
-
-    private fun DomainWebUIInterface.toGraphQL() =
-        when (this) {
-            DomainWebUIInterface.BROWSER -> WebUIInterface.BROWSER
-            DomainWebUIInterface.ELECTRON -> WebUIInterface.ELECTRON
-            DomainWebUIInterface.UNKNOWN__ -> WebUIInterface.UNKNOWN__
-        }
-
-    override fun getSettings(): Flow<Settings> =
-        apolloClient.query(AllSettingsQuery()).toFlow()
-            .map {
-                it.dataOrThrow().settings.settingsTypeFragment.toSettings()
-            }
-            .flowOn(Dispatchers.IO)
+    override suspend fun getSettings(): Settings = apollo.fetch(AllSettingsQuery()).settings.settingsTypeFragment.toSettings()
 
     private fun SetSettingsInput.toMutation() =
         SetSettingsMutation(
-            authMode = authMode?.toGraphQL().toOptional(),
+            authMode = authMode?.sameNamed<AuthMode>().toOptional(),
             authPassword = authPassword.toOptional(),
             authUsername = authUsername.toOptional(),
             autoDownloadIgnoreReUploads = autoDownloadIgnoreReUploads.toOptional(),
@@ -298,7 +153,7 @@ class SettingsRepositoryImpl(
             backupTTL = backupTTL.toOptional(),
             backupTime = backupTime.toOptional(),
             databasePassword = databasePassword.toOptional(),
-            databaseType = databaseType?.toGraphQL().toOptional(),
+            databaseType = databaseType?.sameNamed<DatabaseType>().toOptional(),
             databaseUrl = databaseUrl.toOptional(),
             databaseUsername = databaseUsername.toOptional(),
             debugLogsEnabled = debugLogsEnabled.toOptional(),
@@ -323,12 +178,12 @@ class SettingsRepositoryImpl(
             jwtAudience = jwtAudience.toOptional(),
             jwtRefreshExpiry = jwtRefreshExpiry.toOptional(),
             jwtTokenExpiry = jwtTokenExpiry.toOptional(),
-            koreaderSyncChecksumMethod = koreaderSyncChecksumMethod?.toGraphQL().toOptional(),
+            koreaderSyncChecksumMethod = koreaderSyncChecksumMethod?.sameNamed<KoreaderSyncChecksumMethod>().toOptional(),
             koreaderSyncDeviceId = koreaderSyncDeviceId.toOptional(),
             koreaderSyncPercentageTolerance = koreaderSyncPercentageTolerance.toOptional(),
             koreaderSyncServerUrl = koreaderSyncServerUrl.toOptional(),
-            koreaderSyncStrategyBackward = koreaderSyncStrategyBackward?.toGraphQL().toOptional(),
-            koreaderSyncStrategyForward = koreaderSyncStrategyForward?.toGraphQL().toOptional(),
+            koreaderSyncStrategyBackward = koreaderSyncStrategyBackward?.sameNamed<KoreaderSyncConflictStrategy>().toOptional(),
+            koreaderSyncStrategyForward = koreaderSyncStrategyForward?.sameNamed<KoreaderSyncConflictStrategy>().toOptional(),
             koreaderSyncUserkey = koreaderSyncUserkey.toOptional(),
             koreaderSyncUsername = koreaderSyncUsername.toOptional(),
             localSourcePath = localSourcePath.toOptional(),
@@ -336,7 +191,7 @@ class SettingsRepositoryImpl(
             maxLogFiles = maxLogFiles.toOptional(),
             maxLogFolderSize = maxLogFolderSize.toOptional(),
             maxSourcesInParallel = maxSourcesInParallel.toOptional(),
-            opdsChapterSortOrder = opdsChapterSortOrder?.toGraphQL().toOptional(),
+            opdsChapterSortOrder = opdsChapterSortOrder?.sameNamed<SortOrder>().toOptional(),
             opdsEnablePageReadProgress = opdsEnablePageReadProgress.toOptional(),
             opdsItemsPerPage = opdsItemsPerPage.toOptional(),
             opdsMarkAsReadOnDownload = opdsMarkAsReadOnDownload.toOptional(),
@@ -352,39 +207,27 @@ class SettingsRepositoryImpl(
             socksProxyVersion = socksProxyVersion.toOptional(),
             systemTrayEnabled = systemTrayEnabled.toOptional(),
             updateMangas = updateMangas.toOptional(),
-            webUIChannel = webUIChannel?.toGraphQL().toOptional(),
-            webUIFlavor = webUIFlavor?.toGraphQL().toOptional(),
-            webUIInterface = webUIInterface?.toGraphQL().toOptional(),
+            webUIChannel = webUIChannel?.sameNamed<WebUIChannel>().toOptional(),
+            webUIFlavor = webUIFlavor?.sameNamed<WebUIFlavor>().toOptional(),
+            webUIInterface = webUIInterface?.sameNamed<WebUIInterface>().toOptional(),
             webUIUpdateCheckInterval = webUIUpdateCheckInterval.toOptional(),
         )
 
-    override fun setSettings(input: SetSettingsInput): Flow<Unit> =
-        apolloClient.mutation(input.toMutation())
-            .toFlow()
-            .map {
-                it.dataOrThrow()
-                Unit
-            }
-            .flowOn(Dispatchers.IO)
+    override suspend fun setSettings(input: SetSettingsInput): Settings =
+        apollo.mutate(input.toMutation()).setSettings.settings.settingsTypeFragment.toSettings()
 
-    override fun aboutServer(): Flow<About> =
-        apolloClient.query(
-            AboutServerQuery(),
+    override suspend fun aboutServer(): About {
+        val about = apollo.fetch(AboutServerQuery()).aboutServer
+        return About(
+            about.name,
+            about.version,
+            when (about.buildType) {
+                "Preview" -> AboutBuildType.Preview
+                else -> AboutBuildType.Stable
+            },
+            about.buildTime,
+            about.github,
+            about.discord,
         )
-            .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                About(
-                    data.aboutServer.name,
-                    data.aboutServer.version,
-                    when (data.aboutServer.buildType) {
-                        "Preview" -> AboutBuildType.Preview
-                        else -> AboutBuildType.Stable
-                    },
-                    data.aboutServer.buildTime,
-                    data.aboutServer.github,
-                    data.aboutServer.discord,
-                )
-            }
-            .flowOn(Dispatchers.IO)
+    }
 }

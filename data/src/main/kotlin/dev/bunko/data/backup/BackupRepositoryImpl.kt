@@ -1,80 +1,78 @@
 package dev.bunko.data.backup
 
-import dev.bunko.core.io.toSource
+import dev.bunko.core.io.deleteTemp
+import dev.bunko.core.lang.withIOContext
 import dev.bunko.core.prefs.Preference
 import dev.bunko.data.ApolloAppClient
+import dev.bunko.data.server.LongCall
+import dev.bunko.data.server.longCall
+import dev.bunko.data.util.fetch
+import dev.bunko.data.util.mutate
+import dev.bunko.data.util.sameNamed
 import dev.bunko.data.graphql.CreateBackupMutation
 import dev.bunko.data.graphql.RestoreBackupMutation
 import dev.bunko.data.graphql.RestoreStatusQuery
 import dev.bunko.data.graphql.ValidateBackupQuery
 import dev.bunko.data.graphql.fragment.RestoreStatusFragment
-import dev.bunko.data.graphql.type.BackupRestoreState
 import dev.bunko.domain.backup.model.BackupValidationResult
+import dev.bunko.domain.backup.model.MissingSource
 import dev.bunko.domain.backup.model.RestoreState
 import dev.bunko.domain.backup.model.RestoreStatus
 import dev.bunko.domain.backup.service.BackupRepository
 import dev.bunko.domain.server.Http
+import dev.bunko.core.budget.MAX_BACKUP_BYTES
+import dev.bunko.domain.server.copyCappedTo
 import dev.bunko.domain.server.model.serverResource
-import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.DefaultUpload
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsChannel
+import io.ktor.client.request.prepareGet
+import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import okio.FileSystem
 import okio.Path
-import okio.Source
+import okio.buffer
+import okio.use
 
 class BackupRepositoryImpl(
-    private val apolloAppClient: ApolloAppClient,
+    private val apollo: ApolloAppClient,
     private val http: Http,
     private val serverUrl: Preference<Url>,
 ) : BackupRepository {
-    val apolloClient: ApolloClient
-        get() = apolloAppClient.value
+    override suspend fun validateBackup(file: Path): BackupValidationResult =
+        BackupValidationResult(
+            missingSources = apollo.fetch(ValidateBackupQuery(file.toUpload()), LongCall)
+                .validateBackup.missingSources.map { MissingSource(it.id, it.name) },
+        )
 
-    override fun validateBackup(file: Path): Flow<BackupValidationResult> =
-        apolloClient.query(ValidateBackupQuery(file.toUpload()))
-            .toFlow()
-            .map {
-                BackupValidationResult(
-                    missingSources = it.dataAssertNoErrors.validateBackup.missingSources.map { source ->
-                        "${source.name} (${source.id})"
-                    },
-                    missingTrackers = emptyList(),
-                )
-            }
+    override suspend fun restoreBackup(file: Path): Pair<String, RestoreStatus?> {
+        val restore = apollo.mutate(RestoreBackupMutation(file.toUpload()), LongCall).restoreBackup
+        return restore.id to restore.status?.restoreStatusFragment?.toRestoreStatus()
+    }
 
-    override fun restoreBackup(file: Path): Flow<Pair<String, RestoreStatus?>> =
-        apolloClient.mutation(RestoreBackupMutation(file.toUpload()))
-            .toFlow()
-            .map {
-                val restore = it.dataAssertNoErrors.restoreBackup
-                restore.id to restore.status?.restoreStatusFragment?.toRestoreStatus()
-            }
+    override suspend fun restoreStatus(id: String): RestoreStatus? =
+        apollo.fetch(RestoreStatusQuery(id)).restoreStatus?.restoreStatusFragment?.toRestoreStatus()
 
-    override fun restoreStatus(id: String): Flow<RestoreStatus?> =
-        apolloClient.query(RestoreStatusQuery(id))
-            .toFlow()
-            .map { it.dataAssertNoErrors.restoreStatus?.restoreStatusFragment?.toRestoreStatus() }
-
-    override fun createBackup(
+    override suspend fun createBackup(
         includeCategories: Boolean,
         includeChapters: Boolean,
+        directory: Path,
         block: HttpRequestBuilder.() -> Unit,
-    ): Flow<Pair<String, Source>> =
-        apolloClient
-            .mutation(
-                CreateBackupMutation(includeCategories, includeChapters),
-            )
-            .toFlow()
-            .map {
-                val url = it.dataAssertNoErrors.createBackup.url
-                val response = http.value.get(serverResource(serverUrl.get().toString(), url), block)
-                backupFileName(response.headers["content-disposition"]) to response.bodyAsChannel().toSource()
+    ): Path {
+        val url = apollo.mutate(CreateBackupMutation(includeCategories, includeChapters), LongCall).createBackup.url
+        return http.value.prepareGet(serverResource(serverUrl.get().toString(), url)) {
+            longCall()
+            block()
+        }.execute { response ->
+            val file = directory.resolve(backupFileName(response.headers[HttpHeaders.ContentDisposition]))
+            try {
+                withIOContext { FileSystem.SYSTEM.sink(file).buffer().use { response.copyCappedTo(it, MAX_BACKUP_BYTES) } }
+            } catch (e: Throwable) {
+                file.deleteTemp()
+                throw e
             }
+            file
+        }
+    }
 
     companion object {
         private fun Path.toUpload() =
@@ -86,16 +84,7 @@ class BackupRepositoryImpl(
 
         private fun RestoreStatusFragment.toRestoreStatus() =
             RestoreStatus(
-                when (state) {
-                    BackupRestoreState.IDLE -> RestoreState.IDLE
-                    BackupRestoreState.SUCCESS -> RestoreState.SUCCESS
-                    BackupRestoreState.FAILURE -> RestoreState.FAILURE
-                    BackupRestoreState.RESTORING_CATEGORIES -> RestoreState.RESTORING_CATEGORIES
-                    BackupRestoreState.RESTORING_MANGA -> RestoreState.RESTORING_MANGA
-                    BackupRestoreState.RESTORING_META -> RestoreState.RESTORING_META
-                    BackupRestoreState.RESTORING_SETTINGS -> RestoreState.RESTORING_SETTINGS
-                    BackupRestoreState.UNKNOWN__ -> RestoreState.UNKNOWN
-                },
+                state.sameNamed<RestoreState>() ?: RestoreState.UNKNOWN,
                 mangaProgress,
                 totalManga,
             )

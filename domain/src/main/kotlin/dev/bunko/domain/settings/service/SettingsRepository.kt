@@ -9,17 +9,16 @@ package dev.bunko.domain.settings.service
 import dev.bunko.domain.settings.model.About
 import dev.bunko.domain.settings.model.SetSettingsInput
 import dev.bunko.domain.settings.model.Settings
-import kotlinx.coroutines.flow.Flow
 
 interface SettingsRepository {
-    fun getSettings(): Flow<Settings>
+    suspend fun getSettings(): Settings
 
-    fun setSettings(input: SetSettingsInput): Flow<Unit>
+    suspend fun setSettings(input: SetSettingsInput): Settings
 
-    fun aboutServer(): Flow<About>
+    suspend fun aboutServer(): About
 
-    fun clearServerCache(
+    suspend fun clearServerCache(
         pages: Boolean,
         thumbnails: Boolean,
-    ): Flow<Unit>
+    )
 }

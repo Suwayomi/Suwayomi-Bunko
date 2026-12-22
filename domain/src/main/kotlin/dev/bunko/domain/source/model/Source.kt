@@ -6,10 +6,8 @@
 
 package dev.bunko.domain.source.model
 
-import androidx.compose.runtime.Stable
 import java.io.Serializable as JvmSerializable
 
-@Stable
 data class Source(
     val id: Long,
     val name: String,

@@ -1,0 +1,40 @@
+fragment SyncSettingsFragment on SettingsType {
+  syncDataCategories
+  syncDataChapters
+  syncDataHistory
+  syncDataManga
+  syncDataTracking
+  syncInterval
+  syncYomiApiKey
+  syncYomiEnabled
+  syncYomiHost
+}
+
+query GetSyncSettings {
+  settings {
+    ...SyncSettingsFragment
+  }
+}
+
+mutation SetSyncSettings($settings: PartialSettingsTypeInput!) {
+  setSettings(input: {settings: $settings}) {
+    settings {
+      ...SyncSettingsFragment
+    }
+  }
+}
+
+query LastSyncStatus {
+  lastSyncStatus {
+    endDate
+    errorMessage
+    startDate
+    state
+  }
+}
+
+mutation StartSync {
+  startSync(input: {}) {
+    result
+  }
+}

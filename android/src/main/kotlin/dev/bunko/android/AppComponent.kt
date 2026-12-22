@@ -13,6 +13,7 @@ import dev.bunko.data.DataComponent
 import dev.bunko.domain.DomainComponent
 import dev.bunko.ui.ViewModelComponent
 import dev.bunko.ui.base.UiComponent
+import dev.bunko.ui.reader.ReaderIntents
 import me.tatarka.inject.annotations.Component
 import me.tatarka.inject.annotations.Provides
 
@@ -26,15 +27,11 @@ abstract class AppComponent(
     DataComponent,
     DomainComponent,
     UiComponent {
-    abstract val appMigrations: AppMigrations
-
-    @get:AppScope
-    @get:Provides
-    protected val appMigrationsFactory: AppMigrations
-        get() = AppMigrations(migrationPreferences, contextWrapper)
-
     val bind: ViewModelComponent
         @Provides get() = this
+
+    @Provides
+    fun readerActivityIntents(): ReaderIntents = ReaderActivity.Intents
 
     companion object {
         @SuppressLint("StaticFieldLeak")

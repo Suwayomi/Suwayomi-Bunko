@@ -6,17 +6,11 @@ query GetSourceList {
   }
 }
 
-query GetSource($id: LongString!) {
-  source(id: $id) {
-    ...SourceFragment
-  }
-}
-
 mutation FetchPopularManga($source: LongString!, $page: Int!) {
   fetchSourceManga(input: {page: $page, source: $source, type: POPULAR}) {
     hasNextPage
     mangas {
-      ...MangaFragment
+      ...MangaItemFragment
     }
   }
 }
@@ -25,7 +19,7 @@ mutation FetchLatestManga($source: LongString!, $page: Int!) {
   fetchSourceManga(input: {page: $page, source: $source, type: LATEST}) {
     hasNextPage
     mangas {
-      ...MangaFragment
+      ...MangaItemFragment
     }
   }
 }
@@ -36,7 +30,7 @@ mutation FetchSearchManga($source: LongString!, $page: Int!, $query: String, $fi
   ) {
     hasNextPage
     mangas {
-      ...MangaFragment
+      ...MangaItemFragment
     }
   }
 }

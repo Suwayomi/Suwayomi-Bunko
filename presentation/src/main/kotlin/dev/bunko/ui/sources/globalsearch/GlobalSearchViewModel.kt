@@ -10,14 +10,13 @@ import dev.bunko.domain.ServerListeners
 import dev.bunko.domain.category.model.Category
 import dev.bunko.domain.manga.interactor.GetManga
 import dev.bunko.ui.sources.browse.SourceLibraryActions
+import dev.bunko.ui.base.toastFailure
 import dev.bunko.ui.base.userMessage
-import androidx.compose.runtime.snapshots.SnapshotStateMap
 import dev.bunko.domain.manga.model.Manga
 import dev.bunko.domain.source.interactor.GetSearchManga
 import dev.bunko.domain.source.interactor.GetSourceList
 import dev.bunko.domain.source.model.Source
 import dev.bunko.domain.source.service.CatalogPreferences
-import dev.bunko.i18n.MR
 import dev.icerock.moko.resources.StringResource
 import androidx.lifecycle.SavedStateHandle
 import dev.bunko.ui.base.state.getStateFlow
@@ -25,6 +24,9 @@ import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
 import com.diamondedge.logging.logging
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.mutate
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +36,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Semaphore
@@ -85,9 +87,10 @@ class GlobalSearchViewModel(
 
     private val search by savedStateHandle.getStateFlow { params.initialQuery }
 
-    val results = SnapshotStateMap<Long, Search>()
+    private val _results = MutableStateFlow<PersistentMap<Long, Search>>(persistentMapOf())
+    val results = _results.asStateFlow()
 
-    val categories = libraryActions.categories(scope) { toast(it.userMessage.toPlatformString()) }
+    val categories = libraryActions.categories(scope) { toastFailure(it) }
 
     init {
         getSources()
@@ -99,19 +102,22 @@ class GlobalSearchViewModel(
 
     // results are a snapshot of each source, so titles changed elsewhere are fetched again to keep badges right
     private suspend fun refreshShown(changed: Set<Long>) {
-        val fresh = results.values.asSequence()
+        val fresh = _results.value.values.asSequence()
             .filterIsInstance<Search.Success>()
             .flatMap { it.mangaList }
             .filter { it.id in changed }
             .distinctBy { it.id }
             .toList()
-            .mapNotNull { getManga.await(it.id) }
+            .mapNotNull { getManga.await(it.id).getOrNull() }
             .associateBy { it.id }
         if (fresh.isEmpty()) return
-        results.keys.toList().forEach { sourceId ->
-            val search = results[sourceId] as? Search.Success ?: return@forEach
-            if (search.mangaList.any { it.id in fresh }) {
-                results[sourceId] = search.copy(mangaList = search.mangaList.map { fresh[it.id] ?: it }.toImmutableList())
+        _results.update { results ->
+            results.mutate { map ->
+                results.forEach { (sourceId, search) ->
+                    if (search is Search.Success && search.mangaList.any { it.id in fresh }) {
+                        map[sourceId] = search.copy(mangaList = search.mangaList.map { fresh[it.id] ?: it }.toImmutableList())
+                    }
+                }
             }
         }
     }
@@ -122,32 +128,27 @@ class GlobalSearchViewModel(
         manga: Manga,
         categories: List<Category>,
     ) {
-        scope.launch { libraryActions.add(manga, categories) { toast(it.userMessage.toPlatformString()) } }
+        scope.launch { libraryActions.add(manga, categories) { toastFailure(it) } }
     }
 
     fun removeFromLibrary(manga: Manga) {
-        scope.launch { libraryActions.remove(manga) { toast(it.userMessage.toPlatformString()) } }
+        scope.launch { libraryActions.remove(manga) { toastFailure(it) } }
     }
 
-    suspend fun createCategory(name: String) = libraryActions.createCategory(name) { toast(it.userMessage.toPlatformString()) }
+    suspend fun createCategory(name: String) = libraryActions.createCategory(name) { toastFailure(it) }
 
     private fun getSources() {
-        getSourceList.asFlow()
-            .onEach { sources ->
-                installedSources.value = sources.sortedWith(
-                    compareBy<Source, String>(String.CASE_INSENSITIVE_ORDER) { it.lang }
-                        .thenBy(String.CASE_INSENSITIVE_ORDER) {
-                            it.name
-                        },
-                )
-                _isLoading.value = false
-            }
-            .catch {
-                toast(it.userMessage.toPlatformString())
-                log.warn(it) { "Error getting sources" }
-                _isLoading.value = false
-            }
-            .launchIn(scope)
+        scope.launch {
+            getSourceList.await()
+                .onSuccess { sources ->
+                    installedSources.value = sources.sortedWith(
+                        compareBy<Source, String>(String.CASE_INSENSITIVE_ORDER) { it.lang }
+                            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
+                    )
+                }
+                .onFailure { toastFailure(it) }
+            _isLoading.value = false
+        }
     }
 
     private val semaphore = Semaphore(5)
@@ -161,29 +162,19 @@ class GlobalSearchViewModel(
             }
             .mapLatest { (query, sources) ->
                 if (query != searchedQuery) {
-                    results.clear()
+                    _results.value = persistentMapOf()
                     searchedQuery = query
                 }
+                val done = _results.value
                 supervisorScope {
-                    sources.filter { it.id !in results }.map { source ->
+                    sources.filter { it.id !in done }.map { source ->
                         async {
                             semaphore.withPermit {
-                                getSearchManga.asFlow(source, 1, query, null)
-                                    .map {
-                                        if (it.mangaList.isEmpty()) {
-                                            Search.Failure(MR.strings.no_results_found)
-                                        } else {
-                                            Search.Success(it.mangaList.toImmutableList())
-                                        }
-                                    }
-                                    .catch {
-                                        log.warn(it) { "Error getting search from ${source.displayName}" }
-                                        emit(Search.Failure(it.userMessage))
-                                    }
-                                    .onEach {
-                                        results[source.id] = it
-                                    }
-                                    .collect()
+                                val result = getSearchManga.await(source, 1, query, null).fold(
+                                    onSuccess = { if (it.mangaList.isEmpty()) Search.Empty else Search.Success(it.mangaList.toImmutableList()) },
+                                    onFailure = { Search.Failure(it.userMessage) },
+                                )
+                                _results.update { it.put(source.id, result) }
                             }
                         }
                     }.awaitAll()
@@ -214,6 +205,8 @@ class GlobalSearchViewModel(
 
     sealed class Search {
         data object Searching : Search()
+
+        data object Empty : Search()
 
         data class Success(
             val mangaList: ImmutableList<Manga>,

@@ -22,46 +22,46 @@ class LibraryPreferences(
     fun lastUsedCategory(): Preference<Int> = preferenceStore.getInt("last_used_category", 0)
 
     fun filterDownloaded(): Preference<FilterState> =
-        preferenceStore.getJsonObject(
+        preferenceStore.getEnum(
             "filter_downloaded",
             FilterState.IGNORED,
             FilterState.serializer(),
         )
 
     fun filterUnread(): Preference<FilterState> =
-        preferenceStore.getJsonObject(
+        preferenceStore.getEnum(
             "filter_unread",
             FilterState.IGNORED,
             FilterState.serializer(),
         )
 
     fun filterCompleted(): Preference<FilterState> =
-        preferenceStore.getJsonObject(
+        preferenceStore.getEnum(
             "filter_completed",
             FilterState.IGNORED,
             FilterState.serializer(),
         )
 
     fun filterStarted(): Preference<FilterState> =
-        preferenceStore.getJsonObject(
+        preferenceStore.getEnum(
             "filter_started",
             FilterState.IGNORED,
             FilterState.serializer(),
         )
 
     fun filterBookmarked(): Preference<FilterState> =
-        preferenceStore.getJsonObject(
+        preferenceStore.getEnum(
             "filter_bookmarked",
             FilterState.IGNORED,
             FilterState.serializer(),
         )
 
-    fun sortMode(): Preference<Sort> = preferenceStore.getJsonObject("sort_mode", Sort.ALPHABETICAL, Sort.serializer())
+    fun sortMode(): Preference<Sort> = preferenceStore.getEnum("sort_mode", Sort.ALPHABETICAL, Sort.serializer())
 
     fun sortAscending(): Preference<Boolean> = preferenceStore.getBoolean("sort_ascending", true)
 
     fun displayMode(): Preference<dev.bunko.domain.library.model.DisplayMode> =
-        preferenceStore.getJsonObject(
+        preferenceStore.getEnum(
             "display_mode",
             dev.bunko.domain.library.model.DisplayMode.CompactGrid,
             dev.bunko.domain.library.model.DisplayMode.serializer(),
@@ -89,4 +89,9 @@ class LibraryPreferences(
     fun localBadge(): Preference<Boolean> = preferenceStore.getBoolean("local_badge", false)
 
     fun showContinueReading(): Preference<Boolean> = preferenceStore.getBoolean("show_continue_reading", true)
+
+    companion object {
+        val GRID_COLUMNS: IntProgression = 0..10
+        val GRID_SIZE: IntProgression = 90..300 step 10
+    }
 }

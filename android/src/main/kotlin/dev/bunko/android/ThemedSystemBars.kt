@@ -10,15 +10,16 @@ import android.graphics.Color
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import dev.bunko.uicore.theme.extraColors
 
 private const val LIGHT_ICON_SCRIM = 0x4D000000
 
 @Composable
 internal fun ComponentActivity.ThemedSystemBars() {
-    val darkIcons = MaterialTheme.colors.isLight
+    val darkIcons = MaterialTheme.extraColors.isLight
     LaunchedEffect(darkIcons) {
         val style = if (darkIcons) {
             SystemBarStyle.light(Color.TRANSPARENT, LIGHT_ICON_SCRIM)

@@ -6,25 +6,21 @@
 
 package dev.bunko.ui.migration
 
+import dev.bunko.uicore.theme.BunkoShapes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.SwapHoriz
@@ -46,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import dev.bunko.domain.source.model.Source
 import dev.bunko.i18n.MR
 import dev.bunko.ui.base.userMessage
-import dev.bunko.ui.main.components.bottomNav
+import dev.bunko.uicore.components.bottomBars
 import dev.bunko.uicore.components.EmptyScreen
 import dev.bunko.uicore.components.ErrorScreen
 import dev.bunko.uicore.components.LoadStateCrossfade
@@ -65,7 +61,7 @@ fun MigrationSourcesContent(
     LoadStateCrossfade(state, contentKey = { it::class }) { current ->
         when (current) {
             MigrationLibraryState.Loading ->
-                SkeletonList(coverHeight = 44.dp, lines = 2, coverAspectRatio = 1f, coverShape = RoundedCornerShape(10.dp))
+                SkeletonList(coverHeight = 44.dp, lines = 2, coverAspectRatio = 1f, coverShape = BunkoShapes.Icon)
 
             is MigrationLibraryState.Failed -> ErrorScreen(stringResource(current.error.userMessage), retry = retry)
 
@@ -74,9 +70,7 @@ fun MigrationSourcesContent(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = WindowInsets.bottomNav.add(
-                        WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
-                    ).asPaddingValues(),
+                    contentPadding = WindowInsets.bottomBars.asPaddingValues(),
                 ) {
                     items(current.sources, key = { it.sourceId }, contentType = { "source" }) {
                         MigrationSourceItem(it, onClick = { onSourceClick(it) })
@@ -103,7 +97,7 @@ private fun MigrationSourceItem(
             ImageLoaderImage(
                 data = source,
                 contentDescription = source.displayName,
-                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)),
+                modifier = Modifier.size(44.dp).clip(BunkoShapes.Icon),
                 filterQuality = FilterQuality.Medium,
             )
         } else {

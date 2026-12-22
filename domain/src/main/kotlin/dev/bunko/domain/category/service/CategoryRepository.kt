@@ -11,42 +11,32 @@ import dev.bunko.domain.manga.model.Manga
 import kotlinx.coroutines.flow.Flow
 
 interface CategoryRepository {
-    fun getMangaCategories(mangaId: Long): Flow<List<Category>>
+    suspend fun getMangaCategories(mangaId: Long): List<Category>
 
-    fun addMangaToCategory(
-        mangaId: Long,
-        categoryId: Long,
-    ): Flow<Unit>
-
-    fun removeMangaFromCategory(
-        mangaId: Long,
-        categoryId: Long,
-    ): Flow<Unit>
+    suspend fun updateMangasCategories(
+        mangaIds: Collection<Long>,
+        add: Collection<Long>,
+        remove: Collection<Long>,
+    )
 
     fun getCategories(cacheFirst: Boolean = false): Flow<List<Category>>
 
-    fun createCategory(name: String): Flow<Category>
+    suspend fun createCategory(name: String): Category
 
-    fun modifyCategory(
+    suspend fun modifyCategory(
         categoryId: Long,
         name: String,
-    ): Flow<Unit>
+    )
 
-    fun reorderCategory(
+    suspend fun reorderCategory(
         categoryId: Long,
         position: Int,
-    ): Flow<Unit>
+    )
 
-    fun deleteCategory(categoryId: Long): Flow<Unit>
+    suspend fun deleteCategory(categoryId: Long)
 
     fun getMangaFromCategory(
         categoryId: Long,
         cacheFirst: Boolean = false,
     ): Flow<List<Manga>>
-
-    fun updateCategoryMeta(
-        categoryId: Long,
-        key: String,
-        value: String,
-    ): Flow<Unit>
 }

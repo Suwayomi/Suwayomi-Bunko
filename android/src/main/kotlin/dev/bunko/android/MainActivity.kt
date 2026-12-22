@@ -20,10 +20,6 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         val appComponent = AppComponent.getInstance(applicationContext)
-        if (savedInstanceState == null) {
-            appComponent.migrations.runMigrations()
-            appComponent.appMigrations.runMigrations()
-        }
 
         if (!isTaskRoot) {
             finish()

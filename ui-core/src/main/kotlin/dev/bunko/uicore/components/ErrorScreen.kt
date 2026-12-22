@@ -6,20 +6,14 @@
 
 package dev.bunko.uicore.components
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.bunko.i18n.MR
 import dev.bunko.uicore.resources.stringResource
 import kotlin.random.Random
@@ -28,35 +22,36 @@ import kotlin.random.Random
 fun ErrorScreen(
     errorMessage: String? = null,
     modifier: Modifier = Modifier,
+    errorDetail: String? = null,
     retryMessage: String = stringResource(MR.strings.action_retry),
     retry: (() -> Unit)? = null,
 ) {
-    Box(modifier then Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.align(Alignment.Center).padding(horizontal = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            val errorFace = remember { getRandomErrorFace() }
+    val errorFace = remember { getRandomErrorFace() }
+    CenteredMessage(spacing = 8.dp, modifier) {
+        Text(
+            errorFace,
+            style = MaterialTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        if (errorMessage != null) {
             Text(
-                text = errorFace,
-                fontSize = 36.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                errorMessage,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
             )
-            if (errorMessage != null) {
-                Text(
-                    errorMessage,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-            if (retry != null) {
-                TextButton(retry) {
-                    Text(retryMessage)
-                }
-            }
+        }
+        if (errorDetail != null) {
+            Text(
+                errorDetail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        if (retry != null) {
+            TextButton(retry) { Text(retryMessage) }
         }
     }
 }

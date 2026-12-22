@@ -6,6 +6,7 @@
 
 package dev.bunko.ui.schedule.components
 
+import dev.bunko.uicore.theme.BunkoShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -80,7 +80,7 @@ private fun DayCell(
     Surface(
         onClick = onClick,
         enabled = day.releases > 0 || selected,
-        shape = RoundedCornerShape(14.dp),
+        shape = BunkoShapes.Control,
         color = if (selected) colors.primaryContainer else colors.surfaceContainer,
         contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
         modifier = Modifier.width(46.dp).alpha(if (day.releases > 0 || selected) 1f else 0.45f),

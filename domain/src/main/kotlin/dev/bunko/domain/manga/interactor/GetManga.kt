@@ -7,12 +7,12 @@
 package dev.bunko.domain.manga.interactor
 
 import dev.bunko.domain.ServerListeners
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.manga.model.Manga
 import dev.bunko.domain.manga.service.MangaRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.singleOrNull
-import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import me.tatarka.inject.annotations.Inject
 
 @Inject
@@ -20,40 +20,22 @@ class GetManga(
     private val mangaRepository: MangaRepository,
     private val serverListeners: ServerListeners,
 ) {
-    suspend fun await(
-        mangaId: Long,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(mangaId)
-        .take(1)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to get manga $mangaId" }
-        }
-        .singleOrNull()
+    suspend fun await(mangaId: Long): Result<Manga> =
+        log.logged({ "Failed to get manga $mangaId" }) { mangaRepository.getManga(mangaId).first() }
 
-    suspend fun await(
-        manga: Manga,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(manga)
-        .take(1)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to get manga ${manga.title}(${manga.id})" }
-        }
-        .singleOrNull()
+    suspend fun await(manga: Manga): Result<Manga> =
+        log.logged({ "Failed to get manga ${manga.title}(${manga.id})" }) { mangaRepository.getManga(manga.id).first() }
 
     fun asFlow(
         mangaId: Long,
         cacheFirst: Boolean = false,
-    ) = serverListeners.combineMangaUpdates(
-        mangaRepository.getManga(mangaId),
-        cached = if (cacheFirst) mangaRepository.getManga(mangaId, cacheFirst = true) else null,
-    ) { mangaId in it }
-
-    fun asFlow(manga: Manga) =
+    ): Flow<Manga> =
         serverListeners.combineMangaUpdates(
-            mangaRepository.getManga(manga.id),
-        ) { manga.id in it }
+            mangaRepository.getManga(mangaId),
+            cached = if (cacheFirst) mangaRepository.getManga(mangaId, cacheFirst = true) else null,
+        ) { mangaId in it }
+
+    fun asFlow(manga: Manga): Flow<Manga> = asFlow(manga.id)
 
     companion object {
         private val log = logging()

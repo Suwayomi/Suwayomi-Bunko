@@ -6,11 +6,9 @@
 
 package dev.bunko.domain.updates.model
 
-import androidx.compose.runtime.Immutable
 import dev.bunko.domain.chapter.model.Chapter
 import dev.bunko.domain.manga.model.Manga
 
-@Immutable
 data class MangaAndChapter(
     val manga: Manga,
     val chapter: Chapter,

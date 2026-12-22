@@ -29,18 +29,20 @@ class ReaderPreferences(
 
     fun keepScreenOn(): Preference<Boolean> = preferenceStore.getBoolean("keep_screen_on", true)
 
+    fun showPageNumber(): Preference<Boolean> = preferenceStore.getBoolean("show_page_number", false)
+
     fun tappingInvertMode(): Preference<TappingInvertMode> =
-        preferenceStore.getJsonObject("tapping_invert_mode", TappingInvertMode.NONE, TappingInvertMode.serializer())
+        preferenceStore.getEnum("tapping_invert_mode", TappingInvertMode.NONE, TappingInvertMode.serializer())
 
     fun dimmer(): Preference<Float> = preferenceStore.getFloat("dimmer", 0f)
 
     fun background(): Preference<ReaderBackground> =
-        preferenceStore.getJsonObject("background", ReaderBackground.Black, ReaderBackground.serializer())
+        preferenceStore.getEnum("background", ReaderBackground.Black, ReaderBackground.serializer())
 
     fun autoScrollSpeed(): Preference<Int> = preferenceStore.getInt("auto_scroll_speed", 60)
 
     fun imageSaveTarget(): Preference<ImageSaveTarget> =
-        preferenceStore.getJsonObject("image_save_target", ImageSaveTarget.Ask, ImageSaveTarget.serializer())
+        preferenceStore.getEnum("image_save_target", ImageSaveTarget.Ask, ImageSaveTarget.serializer())
 
     fun imageSaveFolder(): Preference<String> = preferenceStore.getString("image_save_folder", "")
 

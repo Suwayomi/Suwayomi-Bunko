@@ -11,6 +11,7 @@ import dev.bunko.domain.discord.DiscordPresence
 import dev.bunko.domain.discord.service.DiscordPreferences
 import dev.bunko.core.CoreComponent
 import dev.bunko.core.di.AppScope
+import dev.bunko.core.di.ApplicationScope
 import dev.bunko.domain.server.ServerReachability
 import dev.bunko.domain.download.service.DownloadPreferences
 import dev.bunko.domain.download.service.DownloadService
@@ -18,12 +19,14 @@ import dev.bunko.domain.extension.service.ExtensionPreferences
 import dev.bunko.domain.library.service.LibraryPreferences
 import dev.bunko.domain.library.service.LibraryUpdateService
 import dev.bunko.domain.migration.interactor.RunMigrations
+import dev.bunko.domain.offline.OfflineChapters
 import dev.bunko.domain.migration.service.MigrationPreferences
 import dev.bunko.domain.reader.service.ReaderPreferences
 import dev.bunko.domain.server.Http
 import dev.bunko.domain.server.HttpNoAuth
-import dev.bunko.domain.server.httpClient
-import dev.bunko.domain.server.httpClientNoAuth
+import dev.bunko.domain.server.ExternalHttp
+import dev.bunko.domain.server.ServerConnection
+import dev.bunko.domain.server.serverConnection
 import dev.bunko.domain.server.service.ServerPreferences
 import dev.bunko.domain.source.service.CatalogPreferences
 import dev.bunko.domain.ui.service.UiPreferences
@@ -31,6 +34,9 @@ import dev.bunko.domain.updates.interactor.UpdateChecker
 import dev.bunko.domain.updates.service.UpdatePreferences
 import dev.bunko.domain.user.interactor.UserRefreshUI
 import dev.bunko.domain.user.service.UserPreferences
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
 import me.tatarka.inject.annotations.Provides
 
@@ -43,9 +49,13 @@ interface SharedDomainComponent : CoreComponent {
 
     val libraryUpdateService: LibraryUpdateService
 
+    val offlineChapters: OfflineChapters
+
     val http: Http
 
     val httpNoAuth: HttpNoAuth
+
+    val externalHttp: ExternalHttp
 
     val serverPreferences: ServerPreferences
 
@@ -84,23 +94,17 @@ interface SharedDomainComponent : CoreComponent {
     val lazyUserRefreshUIFactory: Lazy<UserRefreshUI>
         get() = lazy { userRefreshUI }
 
-    @AppScope
-    @Provides
-    fun httpFactory(
-        serverPreferences: ServerPreferences,
-        userPreferences: UserPreferences,
-        userRefreshUI: Lazy<UserRefreshUI>,
-        json: Json,
-    ): Http = httpClient(serverPreferences, userPreferences, userRefreshUI, json)
+    @get:AppScope
+    @get:Provides
+    val applicationScopeFactory: ApplicationScope
+        get() = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     @AppScope
     @Provides
-    fun httpNoAuthFactory(
+    fun serverConnectionFactory(
+        scope: ApplicationScope,
         serverPreferences: ServerPreferences,
-        userPreferences: UserPreferences,
-        userRefreshUI: Lazy<UserRefreshUI>,
-        json: Json,
-    ): HttpNoAuth = httpClientNoAuth(serverPreferences, userPreferences, userRefreshUI, json)
+    ): ServerConnection = serverConnection(scope, serverPreferences)
 
     @get:AppScope
     @get:Provides
@@ -158,11 +162,6 @@ interface SharedDomainComponent : CoreComponent {
     @get:Provides
     val userPreferencesFactory: UserPreferences
         get() = UserPreferences(preferenceFactory.create("user"))
-
-    @get:AppScope
-    @get:Provides
-    val serverListenersFactory: ServerListeners
-        get() = ServerListeners()
 
     @get:AppScope
     @get:Provides

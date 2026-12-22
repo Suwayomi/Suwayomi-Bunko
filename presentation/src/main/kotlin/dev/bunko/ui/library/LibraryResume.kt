@@ -49,7 +49,7 @@ class LibraryResume(
     val entry: Flow<ResumeEntry?> = combine(getLastReadChapter.asFlow(), progressSync.status) { last, _ -> last }
         .mapLatest { last ->
             if (last == null) return@mapLatest null
-            val chapters = getChapters.await(last.manga.id)?.let { progressSync.withPending(it) }
+            val chapters = getChapters.await(last.manga.id).getOrNull()?.let { progressSync.withPending(it) }
                 ?: return@mapLatest null
             resumeChapter(chapters, last.chapter.id)?.let { chapter ->
                 ResumeEntry(last.manga, chapter, inProgress = chapter.lastPageRead > 0)

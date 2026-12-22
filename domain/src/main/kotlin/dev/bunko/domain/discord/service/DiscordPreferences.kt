@@ -31,7 +31,7 @@ class DiscordPreferences(
     fun username(): Preference<String> = preferenceStore.getString("username", "")
 
     fun status(): Preference<DiscordStatus> =
-        preferenceStore.getJsonObject("status", DiscordStatus.Online, DiscordStatus.serializer())
+        preferenceStore.getEnum("status", DiscordStatus.Online, DiscordStatus.serializer())
 
     fun showChapter(): Preference<Boolean> = preferenceStore.getBoolean("show_chapter", true)
 

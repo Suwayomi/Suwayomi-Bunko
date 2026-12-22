@@ -6,40 +6,21 @@
 
 package dev.bunko.domain.source.interactor
 
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.source.model.Source
+import dev.bunko.domain.source.model.sourcepreference.SourcePreference
 import dev.bunko.domain.source.service.SourceRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.singleOrNull
 import me.tatarka.inject.annotations.Inject
 
 @Inject
 class GetSourceSettings(
     private val sourceRepository: SourceRepository,
 ) {
-    suspend fun await(
-        source: Source,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(source.id)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to get source settings for ${source.displayName}" }
-        }
-        .singleOrNull()
+    suspend fun await(source: Source): Result<List<SourcePreference>> =
+        log.logged({ "Failed to get source settings for ${source.displayName}" }) { sourceRepository.getSourceSettings(source.id) }
 
-    suspend fun await(
-        sourceId: Long,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(sourceId)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to get source settings for $sourceId" }
-        }
-        .singleOrNull()
-
-    fun asFlow(source: Source) = sourceRepository.getSourceSettings(source.id)
-
-    fun asFlow(sourceId: Long) = sourceRepository.getSourceSettings(sourceId)
+    suspend fun await(sourceId: Long): Result<List<SourcePreference>> = log.logged({ "Failed to get source settings for $sourceId" }) { sourceRepository.getSourceSettings(sourceId) }
 
     companion object {
         private val log = logging()

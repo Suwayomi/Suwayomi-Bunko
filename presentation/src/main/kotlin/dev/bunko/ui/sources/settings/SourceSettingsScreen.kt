@@ -6,26 +6,22 @@
 
 package dev.bunko.ui.sources.settings
 
+import dev.bunko.ui.base.screen.BaseScreen
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.bunko.ui.sources.settings.components.SourceSettingsScreenContent
 import dev.bunko.ui.viewModel
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.ScreenKey
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
 
 class SourceSettingsScreen(
     private val sourceId: Long,
-) : Screen {
-    override val key: ScreenKey = uniqueScreenKey
-
+) : BaseScreen() {
     @Composable
     override fun Content() {
         val vm = viewModel {
             sourceSettingsViewModel(SourceSettingsScreenViewModel.Params(sourceId))
         }
         SourceSettingsScreenContent(
-            settings = vm.sourceSettings.collectAsState().value,
+            settings = vm.sourceSettings.collectAsStateWithLifecycle().value,
         )
     }
 }

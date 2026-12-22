@@ -8,7 +8,7 @@ package dev.bunko.ui.sources.browse
 
 import dev.bunko.domain.category.model.Category
 import dev.bunko.domain.manga.model.Manga
-import dev.bunko.ui.base.userMessage
+import dev.bunko.ui.base.toastFailure
 import dev.bunko.domain.library.model.DisplayMode
 import dev.bunko.domain.library.service.LibraryPreferences
 import dev.bunko.domain.source.interactor.GetLatestManga
@@ -26,85 +26,73 @@ import dev.bunko.uicore.vm.ViewModel
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import dev.bunko.core.lang.stateFrom
 import kotlinx.coroutines.launch
 import me.tatarka.inject.annotations.Assisted
 import me.tatarka.inject.annotations.Inject
 
+@Inject
 class SourceScreenViewModel(
-    private val source: Source,
     private val getLatestManga: GetLatestManga,
     private val getPopularManga: GetPopularManga,
     private val getSearchManga: GetSearchManga,
     private val catalogPreferences: CatalogPreferences,
     private val libraryPreferences: LibraryPreferences,
-    private val getSourcePager: (GetMangaPage) -> SourcePager,
+    private val getSourcePager: (CoroutineScope, GetMangaPage) -> SourcePager,
     private val libraryActions: SourceLibraryActions,
     contextWrapper: ContextWrapper,
-    private val savedStateHandle: SavedStateHandle,
-    initialQuery: String?,
-    startLatest: Boolean = false,
+    @Assisted private val savedStateHandle: SavedStateHandle,
+    @Assisted params: Params,
 ) : ViewModel(contextWrapper) {
-    @Inject
-    constructor(
-        getLatestManga: GetLatestManga,
-        getPopularManga: GetPopularManga,
-        getSearchManga: GetSearchManga,
-        catalogPreferences: CatalogPreferences,
-        libraryPreferences: LibraryPreferences,
-        getSourcePager: (GetMangaPage) -> SourcePager,
-        libraryActions: SourceLibraryActions,
-        contextWrapper: ContextWrapper,
-        @Assisted savedStateHandle: SavedStateHandle,
-        @Assisted params: Params,
-    ) : this(
-        params.source,
-        getLatestManga,
-        getPopularManga,
-        getSearchManga,
-        catalogPreferences,
-        libraryPreferences,
-        getSourcePager,
-        libraryActions,
-        contextWrapper,
-        savedStateHandle,
-        params.initialQuery,
-        params.startLatest,
-    )
+    private val source = params.source
 
-    val displayMode = catalogPreferences.displayMode().stateIn(scope)
-    val gridColumns = libraryPreferences.gridColumns().stateIn(scope)
-    val gridSize = libraryPreferences.gridSize().stateIn(scope)
+    private val displayMode = catalogPreferences.displayMode().stateIn(scope)
+    private val gridColumns = libraryPreferences.gridColumns().stateIn(scope)
+    private val gridSize = libraryPreferences.gridSize().stateIn(scope)
 
-    private val _isLatest by savedStateHandle.getStateFlow { startLatest }
-    val isLatest = _isLatest.asStateFlow()
+    private val _isLatest by savedStateHandle.getStateFlow { params.startLatest }
+    private val isLatest = _isLatest.asStateFlow()
 
     private val usingFilters by savedStateHandle.getStateFlow { false }
     private val filters = MutableStateFlow<List<SourceFilter>?>(null)
 
-    private val _sourceSearchQuery by savedStateHandle.getStateFlow { initialQuery }
-    val sourceSearchQuery = _sourceSearchQuery.asStateFlow()
+    private val _sourceSearchQuery by savedStateHandle.getStateFlow { params.initialQuery }
+    private val sourceSearchQuery = _sourceSearchQuery.asStateFlow()
 
     private val query = MutableStateFlow(sourceSearchQuery.value)
 
     private val pager = MutableStateFlow(getPager())
 
-    val mangas = pager.flatMapLatest { it.mangas.map { mangas -> mangas.toImmutableList() } }
+    private val mangas = pager.flatMapLatest { it.mangas.map { mangas -> mangas.toImmutableList() } }
         .stateIn(scope, SharingStarted.Eagerly, persistentListOf())
-    val loading = pager.flatMapLatest { it.loading }
+    private val loading = pager.flatMapLatest { it.loading }
         .stateIn(scope, SharingStarted.Eagerly, true)
-    val hasNextPage = pager.flatMapLatest { it.hasNextPage }
+    private val hasNextPage = pager.flatMapLatest { it.hasNextPage }
         .stateIn(scope, SharingStarted.Eagerly, true)
-    val pageFailed = pager.flatMapLatest { it.pageFailed }
+    private val pageFailed = pager.flatMapLatest { it.pageFailed }
         .stateIn(scope, SharingStarted.Eagerly, false)
 
-    val isSearching = combine(query, usingFilters) { query, usingFilters -> query != null || usingFilters }
+    private val isSearching = combine(query, usingFilters) { query, usingFilters -> query != null || usingFilters }
         .stateIn(scope, SharingStarted.Eagerly, false)
+
+    val layout = scope.stateFrom(displayMode, gridColumns, gridSize) {
+        SourceLayout(displayMode.value, gridColumns.value, gridSize.value)
+    }
+
+    val listing = scope.stateFrom(mangas, loading, hasNextPage, pageFailed) {
+        SourceListing(mangas.value, loading.value, hasNextPage.value, pageFailed.value)
+    }
+
+    val searchState = scope.stateFrom(sourceSearchQuery, isSearching, isLatest) {
+        SourceSearch(sourceSearchQuery.value, isSearching.value, isLatest.value)
+    }
 
     init {
         pager.value.loadNextPage()
@@ -129,23 +117,18 @@ class SourceScreenViewModel(
     private fun getPager(): SourcePager {
         val searchTerm = query.value
         val searchFilters = filters.value
-        val onError: suspend (Throwable) -> Unit = { toast(it.userMessage.toPlatformString()) }
         val fetcher = when {
             searchTerm != null || usingFilters.value -> GetMangaPage { page ->
-                getSearchManga.await(
-                    sourceId = source.id,
-                    page = page,
-                    searchTerm = searchTerm,
-                    filters = searchFilters,
-                    onError = onError,
-                )
+                getSearchManga.await(sourceId = source.id, page = page, searchTerm = searchTerm, filters = searchFilters)
+                    .onFailure { toastFailure(it) }
+                    .getOrNull()
             }
 
-            isLatest.value -> GetMangaPage { page -> getLatestManga.await(source, page, onError) }
+            isLatest.value -> GetMangaPage { page -> getLatestManga.await(source, page).onFailure { toastFailure(it) }.getOrNull() }
 
-            else -> GetMangaPage { page -> getPopularManga.await(source.id, page, onError) }
+            else -> GetMangaPage { page -> getPopularManga.await(source.id, page).onFailure { toastFailure(it) }.getOrNull() }
         }
-        return getSourcePager(fetcher)
+        return getSourcePager(scope, fetcher)
     }
 
     private fun updatePager() {
@@ -175,7 +158,7 @@ class SourceScreenViewModel(
         startSearch(sourceSearchQuery.value)
     }
 
-    val categories = libraryActions.categories(scope) { toast(it.userMessage.toPlatformString()) }
+    val categories = libraryActions.categories(scope) { toastFailure(it) }
 
     suspend fun findDuplicates(manga: Manga) = libraryActions.duplicates(manga)
 
@@ -183,14 +166,14 @@ class SourceScreenViewModel(
         manga: Manga,
         categories: List<Category>,
     ) {
-        scope.launch { libraryActions.add(manga, categories) { toast(it.userMessage.toPlatformString()) } }
+        scope.launch { libraryActions.add(manga, categories) { toastFailure(it) } }
     }
 
     fun removeFromLibrary(manga: Manga) {
-        scope.launch { libraryActions.remove(manga) { toast(it.userMessage.toPlatformString()) } }
+        scope.launch { libraryActions.remove(manga) { toastFailure(it) } }
     }
 
-    suspend fun createCategory(name: String) = libraryActions.createCategory(name) { toast(it.userMessage.toPlatformString()) }
+    suspend fun createCategory(name: String) = libraryActions.createCategory(name) { toastFailure(it) }
 
     fun selectDisplayMode(displayMode: DisplayMode) {
         catalogPreferences.displayMode().set(displayMode)

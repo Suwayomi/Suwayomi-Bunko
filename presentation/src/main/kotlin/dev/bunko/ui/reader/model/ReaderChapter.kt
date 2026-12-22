@@ -6,9 +6,8 @@
 
 package dev.bunko.ui.reader.model
 
-import androidx.compose.runtime.Immutable
 import dev.bunko.domain.chapter.model.Chapter
-import dev.bunko.ui.reader.loader.PageLoader
+import dev.bunko.ui.reader.loader.ServerPageLoader
 import dev.bunko.ui.reader.loader.PagesState
 import com.diamondedge.logging.logging
 import kotlinx.coroutines.CoroutineScope
@@ -24,8 +23,7 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 
-@Immutable
-data class ReaderChapter(
+class ReaderChapter(
     val chapter: Chapter,
 ) {
     val scope = CoroutineScope(Dispatchers.Default + Job())
@@ -44,7 +42,7 @@ data class ReaderChapter(
         .flatMapLatest { it.pages }
         .stateIn(scope, SharingStarted.Eagerly, PagesState.Loading)
 
-    var pageLoader: PageLoader? = null
+    var pageLoader: ServerPageLoader? = null
 
     val isRecycled: Boolean
         get() = !scope.isActive
@@ -58,6 +56,8 @@ data class ReaderChapter(
         pageLoader = null
         state = State.Wait
     }
+
+    override fun toString() = "ReaderChapter(${chapter.id})"
 
     sealed class State {
         data object Wait : State()

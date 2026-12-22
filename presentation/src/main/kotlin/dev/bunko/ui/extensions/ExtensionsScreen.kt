@@ -6,21 +6,18 @@
 
 package dev.bunko.ui.extensions
 
+import dev.bunko.ui.base.screen.BaseScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import dev.bunko.ui.sources.BrowseScreen
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.ScreenKey
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
+import dev.bunko.ui.sources.BrowseTab
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 
-class ExtensionsScreen : Screen {
-    override val key: ScreenKey = uniqueScreenKey
-
+class ExtensionsScreen : BaseScreen() {
     @Composable
     override fun Content() {
-        val browse = remember { BrowseScreen(initialTab = 1) }
+        val browse = remember { BrowseScreen(BrowseTab.Extensions) }
         LocalNavigator.currentOrThrow.saveableState("extensionsBrowse", browse) {
             browse.Content()
         }

@@ -11,172 +11,62 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-sealed class SourceFiltersView<T : SourceFilter, R : Any?> {
+sealed class SourceFiltersView<T : SourceFilter, R : Any?>(
+    initial: R,
+) {
     abstract val index: Int
-    abstract val name: String
-    abstract val state: StateFlow<R>
-
-    abstract fun updateState(value: R)
-
     abstract val filter: T
 
-    @ConsistentCopyVisibility
+    val name: String get() = filter.name
 
-    data class CheckBox internal constructor(
+    private val _state = MutableStateFlow(initial)
+    val state: StateFlow<R> = _state.asStateFlow()
+
+    fun updateState(value: R) {
+        _state.value = value
+    }
+
+    class CheckBox internal constructor(
         override val index: Int,
-        override val name: String,
         override val filter: SourceFilter.Checkbox,
-        private val _state: MutableStateFlow<Boolean> = MutableStateFlow(filter.value),
-    ) : SourceFiltersView<SourceFilter.Checkbox, Boolean>() {
-        override val state: StateFlow<Boolean> = _state.asStateFlow()
+    ) : SourceFiltersView<SourceFilter.Checkbox, Boolean>(filter.value)
 
-        override fun updateState(value: Boolean) {
-            _state.value = value
-        }
-        internal constructor(index: Int, filter: SourceFilter.Checkbox) : this(
-            index,
-            filter.name,
-            filter,
-        )
-    }
-
-    @ConsistentCopyVisibility
-
-    data class Header internal constructor(
+    class Header internal constructor(
         override val index: Int,
-        override val name: String,
         override val filter: SourceFilter.Header,
-    ) : SourceFiltersView<SourceFilter.Header, Any>() {
-        override val state: StateFlow<Any> = MutableStateFlow(filter.name).asStateFlow()
+    ) : SourceFiltersView<SourceFilter.Header, Any>(filter.name)
 
-        override fun updateState(value: Any) {
-        }
-        internal constructor(index: Int, filter: SourceFilter.Header) : this(
-            index,
-            filter.name,
-            filter,
-        )
-    }
-
-    @ConsistentCopyVisibility
-
-    data class Separator internal constructor(
+    class Separator internal constructor(
         override val index: Int,
-        override val name: String,
         override val filter: SourceFilter.Separator,
-    ) : SourceFiltersView<SourceFilter.Separator, Any>() {
-        override val state: StateFlow<Any> = MutableStateFlow(filter.name).asStateFlow()
+    ) : SourceFiltersView<SourceFilter.Separator, Any>(filter.name)
 
-        override fun updateState(value: Any) {
-        }
-        internal constructor(index: Int, filter: SourceFilter.Separator) : this(
-            index,
-            filter.name,
-            filter,
-        )
-    }
-
-    @ConsistentCopyVisibility
-
-    data class Text internal constructor(
+    class Text internal constructor(
         override val index: Int,
-        override val name: String,
         override val filter: SourceFilter.Text,
-    ) : SourceFiltersView<SourceFilter.Text, String>() {
-        private val _state = MutableStateFlow(filter.value)
-        override val state: StateFlow<String> = _state.asStateFlow()
+    ) : SourceFiltersView<SourceFilter.Text, String>(filter.value)
 
-        override fun updateState(value: String) {
-            _state.value = value
-        }
-        internal constructor(index: Int, preference: SourceFilter.Text) : this(
-            index,
-            preference.name,
-            preference,
-        )
-    }
-
-    @ConsistentCopyVisibility
-
-    data class TriState internal constructor(
+    class TriState internal constructor(
         override val index: Int,
-        override val name: String,
         override val filter: SourceFilter.TriState,
-        private val _state: MutableStateFlow<SourceFilter.TriState.TriStateValue> = MutableStateFlow(filter.value),
-    ) : SourceFiltersView<SourceFilter.TriState, SourceFilter.TriState.TriStateValue>() {
-        override val state: StateFlow<SourceFilter.TriState.TriStateValue> = _state.asStateFlow()
+    ) : SourceFiltersView<SourceFilter.TriState, SourceFilter.TriState.TriStateValue>(filter.value)
 
-        override fun updateState(value: SourceFilter.TriState.TriStateValue) {
-            _state.value = value
-        }
-        internal constructor(index: Int, filter: SourceFilter.TriState) : this(
-            index,
-            filter.name,
-            filter,
-        )
-    }
-
-    @ConsistentCopyVisibility
-
-    data class Select internal constructor(
+    class Select internal constructor(
         override val index: Int,
-        override val name: String,
         override val filter: SourceFilter.Select,
-        private val _state: MutableStateFlow<Int> = MutableStateFlow(filter.value),
-    ) : SourceFiltersView<SourceFilter.Select, Int>() {
-        override val state: StateFlow<Int> = _state.asStateFlow()
+    ) : SourceFiltersView<SourceFilter.Select, Int>(filter.value)
 
-        override fun updateState(value: Int) {
-            _state.value = value
-        }
-        internal constructor(index: Int, filter: SourceFilter.Select) : this(
-            index,
-            filter.name,
-            filter,
-        )
-    }
-
-    @ConsistentCopyVisibility
-
-    data class Sort internal constructor(
+    class Sort internal constructor(
         override val index: Int,
-        override val name: String,
         override val filter: SourceFilter.Sort,
-        private val _state: MutableStateFlow<SourceFilter.Sort.SelectionChange?> = MutableStateFlow(filter.value),
-    ) : SourceFiltersView<SourceFilter.Sort, SourceFilter.Sort.SelectionChange?>() {
-        override val state: StateFlow<SourceFilter.Sort.SelectionChange?> = _state.asStateFlow()
+    ) : SourceFiltersView<SourceFilter.Sort, SourceFilter.Sort.SelectionChange?>(filter.value)
 
-        override fun updateState(value: SourceFilter.Sort.SelectionChange?) {
-            _state.value = value
-        }
-        internal constructor(index: Int, filter: SourceFilter.Sort) : this(
-            index,
-            filter.name,
-            filter,
-        )
-    }
-
-    @ConsistentCopyVisibility
-
-    data class Group internal constructor(
+    class Group internal constructor(
         override val index: Int,
-        override val name: String,
         override val filter: SourceFilter.Group,
-    ) : SourceFiltersView<SourceFilter.Group, List<SourceFiltersView<*, *>>>() {
-        override val state: StateFlow<List<SourceFiltersView<*, *>>> = MutableStateFlow(
-            filter.value.mapIndexed { itemIndex, sourceFilter ->
-                SourceFiltersView(itemIndex, sourceFilter)
-            },
-        ).asStateFlow()
-
-        override fun updateState(value: List<SourceFiltersView<*, *>>) {
-        }
-        internal constructor(index: Int, filter: SourceFilter.Group) : this(
-            index,
-            filter.name,
-            filter,
+    ) : SourceFiltersView<SourceFilter.Group, List<SourceFiltersView<*, *>>>(
+            filter.value.mapIndexed { itemIndex, sourceFilter -> SourceFiltersView(itemIndex, sourceFilter) },
         )
-    }
 }
 
 fun SourceFiltersView(

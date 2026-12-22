@@ -6,7 +6,10 @@
 
 package dev.bunko.ui.base.dialog
 
+import dev.bunko.uicore.theme.BunkoMetrics
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -23,8 +26,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 
 @Composable
@@ -40,6 +43,8 @@ fun DialogTextField(
     singleLine: Boolean = true,
     maxLines: Int = 1,
     isError: Boolean = false,
+    supportingText: String? = null,
+    keyboardType: KeyboardType = KeyboardType.Unspecified,
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     OutlinedTextField(
@@ -48,6 +53,8 @@ fun DialogTextField(
         singleLine = singleLine,
         maxLines = if (singleLine) 1 else maxLines,
         isError = isError,
+        supportingText = supportingText?.let { { Text(it) } },
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         visualTransformation = visualTransformation,
         modifier = DialogContentPadding.fillMaxWidth().then(modifier),
     )
@@ -86,23 +93,32 @@ fun <T> MultiChoiceList(
 }
 
 @Composable
-private fun ChoiceRow(
+fun ChoiceRow(
     label: String,
     modifier: Modifier,
+    supporting: String? = null,
     control: @Composable () -> Unit,
 ) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 24.dp),
+        modifier.fillMaxWidth().heightIn(min = BunkoMetrics.ChoiceRowHeight).padding(horizontal = BunkoMetrics.SheetGutter),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         control()
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(start = 16.dp),
-        )
+        Column(Modifier.padding(start = BunkoMetrics.RowIconGap)) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (supporting != null) {
+                Text(
+                    supporting,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
-private val ListMaxHeight = 420.dp
+private val ListMaxHeight = BunkoMetrics.DialogListMaxHeight

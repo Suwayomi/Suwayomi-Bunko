@@ -41,7 +41,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,9 +59,10 @@ import dev.bunko.domain.server.model.Auth
 import dev.bunko.domain.server.model.parseServerUrl
 import dev.bunko.domain.server.parseFallbackOrigin
 import dev.bunko.i18n.MR
+import dev.bunko.ui.base.message
 import dev.bunko.ui.base.dialog.AppDialog
 import dev.bunko.ui.base.dialog.DialogContentPadding
-import dev.bunko.ui.base.dialog.DialogState
+import dev.bunko.ui.base.dialog.rememberDialogState
 import dev.bunko.uicore.resources.stringResource
 import io.ktor.http.Url
 
@@ -72,16 +72,14 @@ data class ServerAddress(
     val pathPrefix: String,
     val fallback: String,
 ) {
-    val portNumber: Int?
-        get() = port.trim().let { if (it.isEmpty()) 0 else it.toIntOrNull()?.takeIf { p -> p in 1..65535 } }
+    val portNumber: Int? = port.trim().let { if (it.isEmpty()) 0 else it.toIntOrNull()?.takeIf { p -> p in 1..65535 } }
 
-    val resolved: Url? get() = portNumber?.let { parseServerUrl(url, it, pathPrefix.trim()) }
+    val resolved: Url? = portNumber?.let { parseServerUrl(url, it, pathPrefix.trim()) }
 
-    val fallbackValid: Boolean
-        get() = fallback.isBlank() ||
-            resolved?.let { parseFallbackOrigin(fallback, it.protocol.name, it.port) } != null
+    val fallbackValid: Boolean =
+        fallback.isBlank() || resolved?.let { parseFallbackOrigin(fallback, it.protocol.name, it.port) } != null
 
-    val isValid: Boolean get() = resolved != null && fallbackValid
+    val isValid: Boolean = resolved != null && fallbackValid
 }
 
 private val CardPadding = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
@@ -131,7 +129,7 @@ fun ConnectionStatusCard(
 
     details?.let { text ->
         AppDialog(
-            state = remember { DialogState(showing = true) },
+            state = rememberDialogState(showing = true),
             title = stringResource(MR.strings.conn_details),
             dismissText = stringResource(MR.strings.action_close),
             onDismiss = { details = null },

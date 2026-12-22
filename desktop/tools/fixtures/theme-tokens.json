@@ -1,0 +1,3812 @@
+{
+  "about": "Shared by the desktop (core/theme.rs) and Android (ThemeTokens) tests: each variant's palette (background, surface, accent, text), every token derive() gives it, and its surfaces tinted by three accents. Regenerate: BUNKO_WRITE_FIXTURES=1 cargo test --lib theme",
+  "variants": [
+    {
+      "id": "default",
+      "palette": [
+        "#1b1b1e",
+        "#232327",
+        "#aec6ff",
+        "#e4e2e6"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#1b1b1e"
+        },
+        {
+          "name": "--surface",
+          "hex": "#232327"
+        },
+        {
+          "name": "--text",
+          "hex": "#e4e2e6"
+        },
+        {
+          "name": "--accent",
+          "hex": "#aec6ff"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#2d2d33"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#36373e"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#3e4048"
+        },
+        {
+          "name": "--divider",
+          "hex": "#2d2d31"
+        },
+        {
+          "name": "--outline",
+          "hex": "#434246"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#3d4251"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#a09fa3"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#c0bec2"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#1b1b1e"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#d7e3ff"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#a4aec5"
+        },
+        {
+          "name": "--ok",
+          "hex": "#73c66d"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#2f3831"
+        },
+        {
+          "name": "--err",
+          "hex": "#ff9686"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#3f3234"
+        },
+        {
+          "name": "--warn",
+          "hex": "#b6b765"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#1b1b1e"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#5a3e3d"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#eae8ec"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#1b1b1e"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#69686c"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#54689b"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#322c2f",
+            "#403437",
+            "#4d3c3e"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#2b2e35",
+            "#323741",
+            "#39414d"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#2e2e30",
+            "#373737",
+            "#41403f"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "default-light",
+      "palette": [
+        "#fdfbff",
+        "#ffffff",
+        "#0057ce",
+        "#1b1b1e"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#fdfbff"
+        },
+        {
+          "name": "--surface",
+          "hex": "#ffffff"
+        },
+        {
+          "name": "--text",
+          "hex": "#1b1b1e"
+        },
+        {
+          "name": "--accent",
+          "hex": "#0051c2"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#e2e6ee"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#c7cfdd"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#aebace"
+        },
+        {
+          "name": "--divider",
+          "hex": "#e6e6e6"
+        },
+        {
+          "name": "--outline",
+          "hex": "#b9b8bb"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#9db9eb"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#59585c"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#3c3c3f"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#fdfbff"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#001846"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#2d4979"
+        },
+        {
+          "name": "--ok",
+          "hex": "#005700"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#d0dece"
+        },
+        {
+          "name": "--err",
+          "hex": "#872a21"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#ebd6d2"
+        },
+        {
+          "name": "--warn",
+          "hex": "#4d4d00"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#fdfbff"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#d8b0ac"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#050506"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#fdfbff"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#777679"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#2a72e6"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#eee3e2",
+            "#decac8",
+            "#cfb3b0"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#e1e6ed",
+            "#c5d0dd",
+            "#abbbcd"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#e7e6df",
+            "#d0cfc1",
+            "#bcbaa6"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "washi",
+      "palette": [
+        "#1e1a16",
+        "#27221d",
+        "#e3c3a8",
+        "#ede3d7"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#1e1a16"
+        },
+        {
+          "name": "--surface",
+          "hex": "#27221d"
+        },
+        {
+          "name": "--text",
+          "hex": "#ede3d7"
+        },
+        {
+          "name": "--accent",
+          "hex": "#e3c3a8"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#332d27"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#3d3630"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#474038"
+        },
+        {
+          "name": "--divider",
+          "hex": "#322d27"
+        },
+        {
+          "name": "--outline",
+          "hex": "#47423c"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#4b4138"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#a79e95"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#c7beb4"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#1e1a16"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#ffdfc4"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#c3ab95"
+        },
+        {
+          "name": "--ok",
+          "hex": "#73c56c"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#333728"
+        },
+        {
+          "name": "--err",
+          "hex": "#ff9686"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#42312b"
+        },
+        {
+          "name": "--warn",
+          "hex": "#b6b765"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#1e1a16"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#5d3e36"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#f2e8dc"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#1e1a16"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#6f6861"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#80644c"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#372b25",
+            "#45342d",
+            "#523c34"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#2f2d2b",
+            "#373739",
+            "#3e4145"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#322d26",
+            "#3c372e",
+            "#464035"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "washi-light",
+      "palette": [
+        "#faf5ea",
+        "#fffcf5",
+        "#6b4e3d",
+        "#2b2520"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#faf5ea"
+        },
+        {
+          "name": "--surface",
+          "hex": "#fffcf5"
+        },
+        {
+          "name": "--text",
+          "hex": "#2b2520"
+        },
+        {
+          "name": "--accent",
+          "hex": "#6b4e3d"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#ebe7df"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#d9d3cb"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#c8c0b8"
+        },
+        {
+          "name": "--divider",
+          "hex": "#eae7e0"
+        },
+        {
+          "name": "--outline",
+          "hex": "#c0bbb1"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#c8b9ac"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#615b55"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#47413b"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#faf5ea"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#392010"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#5f4637"
+        },
+        {
+          "name": "--ok",
+          "hex": "#005b00"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#d4dfcb"
+        },
+        {
+          "name": "--err",
+          "hex": "#8b2e24"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#edd7ce"
+        },
+        {
+          "name": "--warn",
+          "hex": "#515000"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#faf5ea"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#dbb7a9"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#120d09"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#faf5ea"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#7f7a72"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#937462"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#f1e5dd",
+            "#e4d0c7",
+            "#d8bcb3"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#e6e8e7",
+            "#ced5da",
+            "#b8c3cd"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#ebe7da",
+            "#d8d4c1",
+            "#c7c2aa"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "matcha",
+      "palette": [
+        "#161a12",
+        "#1e2419",
+        "#b4d68c",
+        "#e2e6d8"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#161a12"
+        },
+        {
+          "name": "--surface",
+          "hex": "#1e2419"
+        },
+        {
+          "name": "--text",
+          "hex": "#e2e6d8"
+        },
+        {
+          "name": "--accent",
+          "hex": "#b4d68c"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#292f22"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#323a2b"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#3b4333"
+        },
+        {
+          "name": "--divider",
+          "hex": "#292f24"
+        },
+        {
+          "name": "--outline",
+          "hex": "#3f443a"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#3b462f"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#9da295"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#bdc2b4"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#161a12"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#cdf0a4"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#9cb77d"
+        },
+        {
+          "name": "--ok",
+          "hex": "#73c66d"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#2a3924"
+        },
+        {
+          "name": "--err",
+          "hex": "#ff9787"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#3c3427"
+        },
+        {
+          "name": "--warn",
+          "hex": "#b6b865"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#161a12"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#5a4035"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#e9eddf"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#161a12"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#686c62"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#56732c"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#2f2e22",
+            "#3d362a",
+            "#4b3e31"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#262f28",
+            "#2e3a36",
+            "#354343"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#292f22",
+            "#34392a",
+            "#3e4332"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "matcha-light",
+      "palette": [
+        "#f6f8ee",
+        "#fbfcf6",
+        "#4a6b2a",
+        "#1d2118"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#f6f8ee"
+        },
+        {
+          "name": "--surface",
+          "hex": "#fbfcf6"
+        },
+        {
+          "name": "--text",
+          "hex": "#1d2118"
+        },
+        {
+          "name": "--accent",
+          "hex": "#416221"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#e3e6dc"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#ccd1c4"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#b7beae"
+        },
+        {
+          "name": "--divider",
+          "hex": "#e4e5df"
+        },
+        {
+          "name": "--outline",
+          "hex": "#b7bab0"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#aebe9f"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#575a51"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#3b3f36"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#f6f8ee"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#122400"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#3d4f2d"
+        },
+        {
+          "name": "--ok",
+          "hex": "#005800"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#cfddc9"
+        },
+        {
+          "name": "--err",
+          "hex": "#882a21"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#e9d5cc"
+        },
+        {
+          "name": "--warn",
+          "hex": "#4d4d00"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#f6f8ee"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#d5b3a6"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#0a0d06"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#f6f8ee"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#777b71"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#618342"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#ece3dc",
+            "#ddccc4",
+            "#d0b7ad"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#dfe6e6",
+            "#c5d1d7",
+            "#adbec9"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#e5e6d8",
+            "#d0d1bd",
+            "#bebda3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yozakura",
+      "palette": [
+        "#1c1420",
+        "#241a29",
+        "#ffb1d3",
+        "#f0e1ea"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#1c1420"
+        },
+        {
+          "name": "--surface",
+          "hex": "#241a29"
+        },
+        {
+          "name": "--text",
+          "hex": "#f0e1ea"
+        },
+        {
+          "name": "--accent",
+          "hex": "#ffb1d3"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#332636"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#403141"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#4c3b4c"
+        },
+        {
+          "name": "--divider",
+          "hex": "#312736"
+        },
+        {
+          "name": "--outline",
+          "hex": "#483f4b"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#533a4c"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#a79aa5"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#c9bbc5"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#1c1420"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#ffdcea"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#c4a5b4"
+        },
+        {
+          "name": "--ok",
+          "hex": "#71c46b"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#313335"
+        },
+        {
+          "name": "--err",
+          "hex": "#fd9485"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#422c38"
+        },
+        {
+          "name": "--warn",
+          "hex": "#b4b563"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#1c1420"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#5d3b40"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#f8e9f2"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#1c1420"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#746874"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#9b5576"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#362533",
+            "#452f3c",
+            "#543843"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#2e2739",
+            "#373348",
+            "#3f3e55"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#312734",
+            "#3d333d",
+            "#473d45"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yozakura-light",
+      "palette": [
+        "#fff7fa",
+        "#ffffff",
+        "#a23b6e",
+        "#2a1c23"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#fff7fa"
+        },
+        {
+          "name": "--surface",
+          "hex": "#ffffff"
+        },
+        {
+          "name": "--text",
+          "hex": "#2a1c23"
+        },
+        {
+          "name": "--accent",
+          "hex": "#9a3367"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#ede5e8"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#dccdd3"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#cdb7c0"
+        },
+        {
+          "name": "--divider",
+          "hex": "#e9e7e8"
+        },
+        {
+          "name": "--outline",
+          "hex": "#c1b7bb"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#ddacc0"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#64565d"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#493b42"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#fff7fa"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#460028"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#733653"
+        },
+        {
+          "name": "--ok",
+          "hex": "#005900"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#d1dfd0"
+        },
+        {
+          "name": "--err",
+          "hex": "#892b22"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#ecd7d3"
+        },
+        {
+          "name": "--warn",
+          "hex": "#4e4e00"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#fff7fa"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#dbb2ad"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#11060b"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#fff7fa"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#81757a"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#bd5486"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#f0e5e4",
+            "#e2cccb",
+            "#d4b6b4"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#e3e8ee",
+            "#cad2df",
+            "#b2bed0"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#eae7e1",
+            "#d6d1c4",
+            "#c3bcab"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aizome",
+      "palette": [
+        "#0f1322",
+        "#161b2e",
+        "#b3c3ff",
+        "#e1e3f2"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#0f1322"
+        },
+        {
+          "name": "--surface",
+          "hex": "#161b2e"
+        },
+        {
+          "name": "--text",
+          "hex": "#e1e3f2"
+        },
+        {
+          "name": "--accent",
+          "hex": "#b3c3ff"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#23283d"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#2e344a"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#383e56"
+        },
+        {
+          "name": "--divider",
+          "hex": "#23283c"
+        },
+        {
+          "name": "--outline",
+          "hex": "#3c4050"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#383f5a"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#989cac"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#babdcc"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#0f1322"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#dbe3ff"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#a2abc7"
+        },
+        {
+          "name": "--ok",
+          "hex": "#6fc269"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#23343a"
+        },
+        {
+          "name": "--err",
+          "hex": "#fb9383"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#372e3d"
+        },
+        {
+          "name": "--warn",
+          "hex": "#b2b461"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#0f1322"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#573c43"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#eef0ff"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#0f1322"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#696d7e"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#5e6ba2"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#2a2739",
+            "#3a3141",
+            "#493b49"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#20293f",
+            "#29344e",
+            "#313f5b"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#242939",
+            "#2f3443",
+            "#3a3f4b"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aizome-light",
+      "palette": [
+        "#f6f7fc",
+        "#ffffff",
+        "#2f428f",
+        "#191b24"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#f6f7fc"
+        },
+        {
+          "name": "--surface",
+          "hex": "#ffffff"
+        },
+        {
+          "name": "--text",
+          "hex": "#191b24"
+        },
+        {
+          "name": "--accent",
+          "hex": "#2f428f"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#e4e6ec"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#cbcfd9"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#b4b9c9"
+        },
+        {
+          "name": "--divider",
+          "hex": "#e5e6e7"
+        },
+        {
+          "name": "--outline",
+          "hex": "#b5b6bd"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#aab6d7"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#565861"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#3a3c45"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#f6f7fc"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#0b0e5a"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#334481"
+        },
+        {
+          "name": "--ok",
+          "hex": "#005800"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#d1decf"
+        },
+        {
+          "name": "--err",
+          "hex": "#872a21"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#ebd6d2"
+        },
+        {
+          "name": "--warn",
+          "hex": "#4d4d00"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#f6f7fc"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#d5b1ae"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#090b13"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#f6f7fc"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#777980"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#5c75c6"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#eee4e3",
+            "#decac9",
+            "#ceb3b1"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#e0e6ee",
+            "#c4d0de",
+            "#aabbcf"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#e6e6e0",
+            "#d0cfc3",
+            "#bbbaa9"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kintsugi",
+      "palette": [
+        "#151413",
+        "#1e1c1a",
+        "#e9c46a",
+        "#ece6da"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#151413"
+        },
+        {
+          "name": "--surface",
+          "hex": "#1e1c1a"
+        },
+        {
+          "name": "--text",
+          "hex": "#ece6da"
+        },
+        {
+          "name": "--accent",
+          "hex": "#e9c46a"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#2d2a24"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#3a352d"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#454036"
+        },
+        {
+          "name": "--divider",
+          "hex": "#2c2a27"
+        },
+        {
+          "name": "--outline",
+          "hex": "#43413e"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#4a402c"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#a19d95"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#c4bfb5"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#151413"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#ffe4a5"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#bfab7a"
+        },
+        {
+          "name": "--ok",
+          "hex": "#70c36a"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#2c3427"
+        },
+        {
+          "name": "--err",
+          "hex": "#fc9484"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#3e2e2a"
+        },
+        {
+          "name": "--warn",
+          "hex": "#b3b562"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#151413"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#5c3c37"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#f5efe3"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#151413"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#706d67"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#896800"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#312825",
+            "#42322e",
+            "#523b36"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#292a2c",
+            "#32363b",
+            "#3a4149"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#2c2a25",
+            "#38362e",
+            "#434137"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kintsugi-light",
+      "palette": [
+        "#faf8f3",
+        "#fffdf8",
+        "#7a5a0e",
+        "#1f1c17"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#faf8f3"
+        },
+        {
+          "name": "--surface",
+          "hex": "#fffdf8"
+        },
+        {
+          "name": "--text",
+          "hex": "#1f1c17"
+        },
+        {
+          "name": "--accent",
+          "hex": "#735301"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#e8e4dc"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#d4cec2"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#c0b9ab"
+        },
+        {
+          "name": "--divider",
+          "hex": "#e7e5df"
+        },
+        {
+          "name": "--outline",
+          "hex": "#bab7b2"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#c4b69a"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#5b5853"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#3f3c37"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#faf8f3"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#271a00"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#55472d"
+        },
+        {
+          "name": "--ok",
+          "hex": "#005700"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#d1ddca"
+        },
+        {
+          "name": "--err",
+          "hex": "#872a21"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#ebd5cd"
+        },
+        {
+          "name": "--warn",
+          "hex": "#4d4d00"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#faf8f3"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#d7b1a7"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#0c0a06"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#faf8f3"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#7b7973"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#95742f"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#efe2dc",
+            "#dfcac3",
+            "#d1b3ab"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#e2e5e7",
+            "#c6d0d7",
+            "#adbbc9"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#e8e5d9",
+            "#d2cfbc",
+            "#bebaa2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arcade",
+      "palette": [
+        "#120e1f",
+        "#1a1530",
+        "#ff6fd8",
+        "#ece4f7"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#120e1f"
+        },
+        {
+          "name": "--surface",
+          "hex": "#1a1530"
+        },
+        {
+          "name": "--text",
+          "hex": "#ece4f7"
+        },
+        {
+          "name": "--accent",
+          "hex": "#ff6fd8"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#2d2341"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#3d2e4f"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#4c385b"
+        },
+        {
+          "name": "--divider",
+          "hex": "#292440"
+        },
+        {
+          "name": "--outline",
+          "hex": "#433e51"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#5e2f5c"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#a09aad"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#c3bccf"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#120e1f"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#ffdef3"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#c6a0be"
+        },
+        {
+          "name": "--ok",
+          "hex": "#6fc269"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#28313d"
+        },
+        {
+          "name": "--err",
+          "hex": "#fb9383"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#3c2a40"
+        },
+        {
+          "name": "--warn",
+          "hex": "#b2b461"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#120e1f"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#5b3a43"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#f7f1ff"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#120e1f"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#726d7f"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#c0329f"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#2f233c",
+            "#402e45",
+            "#51394e"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#262543",
+            "#303253",
+            "#393e61"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#29253d",
+            "#363247",
+            "#423e50"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arcade-light",
+      "palette": [
+        "#fcf7ff",
+        "#ffffff",
+        "#a01386",
+        "#1f1724"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#fcf7ff"
+        },
+        {
+          "name": "--surface",
+          "hex": "#ffffff"
+        },
+        {
+          "name": "--text",
+          "hex": "#1f1724"
+        },
+        {
+          "name": "--accent",
+          "hex": "#a01386"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#ece3ea"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#dac9d6"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#cab1c3"
+        },
+        {
+          "name": "--divider",
+          "hex": "#e6e5e7"
+        },
+        {
+          "name": "--outline",
+          "hex": "#bab4be"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#dda5cf"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#5d5562"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#413946"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#fcf7ff"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#38002d"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#6b355e"
+        },
+        {
+          "name": "--ok",
+          "hex": "#005700"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#d0dece"
+        },
+        {
+          "name": "--err",
+          "hex": "#872920"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#ebd5d1"
+        },
+        {
+          "name": "--warn",
+          "hex": "#4d4c00"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#fcf7ff"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#d7b0ae"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#0e0712"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#fcf7ff"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#7d7681"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#c742a9"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#eee3e3",
+            "#dec9c9",
+            "#cfb1b1"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#e1e6ee",
+            "#c5cfde",
+            "#abb9cf"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#e7e5df",
+            "#d1cec3",
+            "#bdb8a8"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "newsprint",
+      "palette": [
+        "#161616",
+        "#1f1f1f",
+        "#ededed",
+        "#e8e8e8"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#161616"
+        },
+        {
+          "name": "--surface",
+          "hex": "#1f1f1f"
+        },
+        {
+          "name": "--text",
+          "hex": "#e8e8e8"
+        },
+        {
+          "name": "--accent",
+          "hex": "#ededed"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#2c2c2c"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#373737"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#424242"
+        },
+        {
+          "name": "--divider",
+          "hex": "#2c2c2c"
+        },
+        {
+          "name": "--outline",
+          "hex": "#424242"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#424242"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#a0a09f"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#c1c1c1"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#161616"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#e8e8e8"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#aeaead"
+        },
+        {
+          "name": "--ok",
+          "hex": "#72c56c"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#2c362b"
+        },
+        {
+          "name": "--err",
+          "hex": "#fe9686"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#3e302e"
+        },
+        {
+          "name": "--warn",
+          "hex": "#b5b764"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#161616"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#5c3e39"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#eeeeee"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#161616"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#6c6c6c"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#6c6c6c"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#312a29",
+            "#413432",
+            "#513d3b"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#292c30",
+            "#31383f",
+            "#39434d"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#2c2c2a",
+            "#383733",
+            "#43423c"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "newsprint-light",
+      "palette": [
+        "#f7f6f2",
+        "#fdfcf9",
+        "#1c1c1c",
+        "#1c1c1c"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#f7f6f2"
+        },
+        {
+          "name": "--surface",
+          "hex": "#fdfcf9"
+        },
+        {
+          "name": "--text",
+          "hex": "#1c1c1c"
+        },
+        {
+          "name": "--accent",
+          "hex": "#1c1c1c"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#e5e4e1"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#cececb"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#bab9b7"
+        },
+        {
+          "name": "--divider",
+          "hex": "#e5e4e1"
+        },
+        {
+          "name": "--outline",
+          "hex": "#b7b6b3"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#b7b6b3"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#595857"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#3d3c3c"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#f7f6f2"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#1c1c1c"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#484848"
+        },
+        {
+          "name": "--ok",
+          "hex": "#005700"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#d0dccb"
+        },
+        {
+          "name": "--err",
+          "hex": "#872920"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#ead4ce"
+        },
+        {
+          "name": "--warn",
+          "hex": "#4d4c00"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#f7f6f2"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#d5b1a8"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#0d0d0d"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#f7f6f2"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#7a7a78"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#7a7a7a"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#ede2de",
+            "#ddc9c5",
+            "#cfb3ad"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#e0e5e8",
+            "#c5cfd9",
+            "#acbbca"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#e6e4da",
+            "#d0cebe",
+            "#bcbaa4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "coral-reef",
+      "palette": [
+        "#0d1b24",
+        "#13242f",
+        "#ff9e87",
+        "#e3edf2"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#0d1b24"
+        },
+        {
+          "name": "--surface",
+          "hex": "#13242f"
+        },
+        {
+          "name": "--text",
+          "hex": "#e3edf2"
+        },
+        {
+          "name": "--accent",
+          "hex": "#ff9e87"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#24303a"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#323a43"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#3f444c"
+        },
+        {
+          "name": "--divider",
+          "hex": "#20303b"
+        },
+        {
+          "name": "--outline",
+          "hex": "#39464f"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#504142"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#98a4ab"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#bbc6cc"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#0d1b24"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#ffe6e0"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#c2ada9"
+        },
+        {
+          "name": "--ok",
+          "hex": "#75c86f"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#1f3a3a"
+        },
+        {
+          "name": "--err",
+          "hex": "#ff9a8a"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#35353d"
+        },
+        {
+          "name": "--warn",
+          "hex": "#b8ba67"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#0d1b24"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#564245"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#e2ecf1"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#0d1b24"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#5f6c75"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#a8503c"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#272f38",
+            "#383941",
+            "#484248"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#1d303f",
+            "#253c4d",
+            "#2e465a"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#203139",
+            "#2c3c42",
+            "#37464a"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "coral-reef-light",
+      "palette": [
+        "#fff8f6",
+        "#ffffff",
+        "#b8432f",
+        "#251a18"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#fff8f6"
+        },
+        {
+          "name": "--surface",
+          "hex": "#ffffff"
+        },
+        {
+          "name": "--text",
+          "hex": "#251a18"
+        },
+        {
+          "name": "--accent",
+          "hex": "#a42f1c"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#ede4e2"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#dcccc8"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#cdb5b0"
+        },
+        {
+          "name": "--divider",
+          "hex": "#e7e6e5"
+        },
+        {
+          "name": "--outline",
+          "hex": "#bfb6b4"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#e1aba0"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#625654"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#463a38"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#fff8f6"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#400500"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#72392e"
+        },
+        {
+          "name": "--ok",
+          "hex": "#005800"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#d1decf"
+        },
+        {
+          "name": "--err",
+          "hex": "#882a21"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#ebd6d2"
+        },
+        {
+          "name": "--warn",
+          "hex": "#4d4d00"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#fff8f6"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#dab1a9"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#0f0605"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#fff8f6"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#807673"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#c8523d"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#efe4e2",
+            "#e0cbc8",
+            "#d2b3af"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#e2e7ed",
+            "#c7d0dc",
+            "#aebbcc"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#e8e6de",
+            "#d3cfc0",
+            "#c0baa5"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "default-black",
+      "palette": [
+        "#000000",
+        "#0c0c0e",
+        "#aec6ff",
+        "#e4e2e6"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#000000"
+        },
+        {
+          "name": "--surface",
+          "hex": "#0c0c0e"
+        },
+        {
+          "name": "--text",
+          "hex": "#e4e2e6"
+        },
+        {
+          "name": "--accent",
+          "hex": "#aec6ff"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#202126"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#2e2f36"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#3a3c45"
+        },
+        {
+          "name": "--divider",
+          "hex": "#212123"
+        },
+        {
+          "name": "--outline",
+          "hex": "#3c3c3d"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#343c50"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#979698"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#bbb9bc"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#d7e3ff"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#9ba6bf"
+        },
+        {
+          "name": "--ok",
+          "hex": "#68bb62"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#1f2d20"
+        },
+        {
+          "name": "--err",
+          "hex": "#f38c7c"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#372524"
+        },
+        {
+          "name": "--warn",
+          "hex": "#abad5a"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#5d322c"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#ffffff"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#767677"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#6075aa"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#291f1f",
+            "#3d2b2b",
+            "#4f3736"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#1d2129",
+            "#28303c",
+            "#323e4d"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#212120",
+            "#30302c",
+            "#3e3d37"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "washi-black",
+      "palette": [
+        "#000000",
+        "#0c0c0e",
+        "#e3c3a8",
+        "#ede3d7"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#000000"
+        },
+        {
+          "name": "--surface",
+          "hex": "#0c0c0e"
+        },
+        {
+          "name": "--text",
+          "hex": "#ede3d7"
+        },
+        {
+          "name": "--accent",
+          "hex": "#e3c3a8"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#232121"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#332f2e"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#413c3a"
+        },
+        {
+          "name": "--divider",
+          "hex": "#222122"
+        },
+        {
+          "name": "--outline",
+          "hex": "#3f3c38"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#463b31"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#9c968d"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#c2b9af"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#ffdfc4"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#bba38e"
+        },
+        {
+          "name": "--ok",
+          "hex": "#69bc63"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#1f2d20"
+        },
+        {
+          "name": "--err",
+          "hex": "#f48d7d"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#382524"
+        },
+        {
+          "name": "--warn",
+          "hex": "#acae5b"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#5e332d"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#ffffff"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#777676"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#8e7159"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#291f1f",
+            "#3e2c2a",
+            "#513734"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#1d2228",
+            "#29313b",
+            "#343e4c"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#22211f",
+            "#32302b",
+            "#3f3d36"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "matcha-black",
+      "palette": [
+        "#000000",
+        "#0c0c0e",
+        "#b4d68c",
+        "#e2e6d8"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#000000"
+        },
+        {
+          "name": "--surface",
+          "hex": "#0c0c0e"
+        },
+        {
+          "name": "--text",
+          "hex": "#e2e6d8"
+        },
+        {
+          "name": "--accent",
+          "hex": "#b4d68c"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#202220"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#2e312c"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#3a3f37"
+        },
+        {
+          "name": "--divider",
+          "hex": "#212122"
+        },
+        {
+          "name": "--outline",
+          "hex": "#3c3d39"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#354027"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#95988f"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#b9bcb1"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#cdf0a4"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#94af76"
+        },
+        {
+          "name": "--ok",
+          "hex": "#69bc63"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#1f2d20"
+        },
+        {
+          "name": "--err",
+          "hex": "#f48d7d"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#382524"
+        },
+        {
+          "name": "--warn",
+          "hex": "#acae5b"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#5e332d"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#ffffff"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#767676"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#628039"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#291f1f",
+            "#3d2c2a",
+            "#4f3834"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#1d2228",
+            "#28313b",
+            "#323f4c"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#22211f",
+            "#31302b",
+            "#3e3e36"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yozakura-black",
+      "palette": [
+        "#000000",
+        "#0c0c0e",
+        "#ffb1d3",
+        "#f0e1ea"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#000000"
+        },
+        {
+          "name": "--surface",
+          "hex": "#0c0c0e"
+        },
+        {
+          "name": "--text",
+          "hex": "#f0e1ea"
+        },
+        {
+          "name": "--accent",
+          "hex": "#ffb1d3"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#252024"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#362e33"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#463b41"
+        },
+        {
+          "name": "--divider",
+          "hex": "#222124"
+        },
+        {
+          "name": "--outline",
+          "hex": "#403b3e"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#503541"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#9f949b"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#c4b8bf"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#ffdcea"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#bf9eab"
+        },
+        {
+          "name": "--ok",
+          "hex": "#69bc63"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#1f2d20"
+        },
+        {
+          "name": "--err",
+          "hex": "#f48d7e"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#382524"
+        },
+        {
+          "name": "--warn",
+          "hex": "#acae5b"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#5e332d"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#ffffff"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#777676"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#a76081"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#2a1f20",
+            "#3f2c2c",
+            "#513737"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#1e2229",
+            "#2a313d",
+            "#343e4e"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#222120",
+            "#32302d",
+            "#403d38"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aizome-black",
+      "palette": [
+        "#000000",
+        "#0c0c0e",
+        "#b3c3ff",
+        "#e1e3f2"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#000000"
+        },
+        {
+          "name": "--surface",
+          "hex": "#0c0c0e"
+        },
+        {
+          "name": "--text",
+          "hex": "#e1e3f2"
+        },
+        {
+          "name": "--accent",
+          "hex": "#b3c3ff"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#202127"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#2e3038"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#3a3d47"
+        },
+        {
+          "name": "--divider",
+          "hex": "#212124"
+        },
+        {
+          "name": "--outline",
+          "hex": "#3b3c41"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#363c51"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#9597a1"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#b8bac6"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#dbe3ff"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#9ea6bf"
+        },
+        {
+          "name": "--ok",
+          "hex": "#69bc63"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#1f2d20"
+        },
+        {
+          "name": "--err",
+          "hex": "#f48d7e"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#382524"
+        },
+        {
+          "name": "--warn",
+          "hex": "#acae5b"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#5e332d"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#ffffff"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#767677"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#6774ab"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#291f20",
+            "#3d2c2d",
+            "#4f3738"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#1d222a",
+            "#28313d",
+            "#323e4f"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#212120",
+            "#30302d",
+            "#3e3d38"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kintsugi-black",
+      "palette": [
+        "#000000",
+        "#0c0c0e",
+        "#e9c46a",
+        "#ece6da"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#000000"
+        },
+        {
+          "name": "--surface",
+          "hex": "#0c0c0e"
+        },
+        {
+          "name": "--text",
+          "hex": "#ece6da"
+        },
+        {
+          "name": "--accent",
+          "hex": "#e9c46a"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#23211f"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#34302b"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#433e35"
+        },
+        {
+          "name": "--divider",
+          "hex": "#222222"
+        },
+        {
+          "name": "--outline",
+          "hex": "#3f3d39"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#493c1c"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#9b978f"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#c0bbb1"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#ffe4a5"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#bba672"
+        },
+        {
+          "name": "--ok",
+          "hex": "#6abd64"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#202e21"
+        },
+        {
+          "name": "--err",
+          "hex": "#f58e7e"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#382625"
+        },
+        {
+          "name": "--warn",
+          "hex": "#adaf5c"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#5f332d"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#ffffff"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#777676"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#947200"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#2a1f1f",
+            "#3f2c2b",
+            "#513835"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#1d2229",
+            "#29323c",
+            "#343f4d"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#222220",
+            "#32312c",
+            "#403f36"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arcade-black",
+      "palette": [
+        "#000000",
+        "#0c0c0e",
+        "#ff6fd8",
+        "#ece4f7"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#000000"
+        },
+        {
+          "name": "--surface",
+          "hex": "#0c0c0e"
+        },
+        {
+          "name": "--text",
+          "hex": "#ece4f7"
+        },
+        {
+          "name": "--accent",
+          "hex": "#ff6fd8"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#281f27"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#3b2d39"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#4c3849"
+        },
+        {
+          "name": "--divider",
+          "hex": "#222125"
+        },
+        {
+          "name": "--outline",
+          "hex": "#3f3c42"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#632753"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#9c96a3"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#c1baca"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#ffdef3"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#c79bb8"
+        },
+        {
+          "name": "--ok",
+          "hex": "#6bbe65"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#202e21"
+        },
+        {
+          "name": "--err",
+          "hex": "#f68f7f"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#392625"
+        },
+        {
+          "name": "--warn",
+          "hex": "#aeb05d"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#60342e"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#ffffff"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#767677"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#c93ba6"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#2a1f21",
+            "#3f2c2e",
+            "#52383a"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#1e222b",
+            "#2a313f",
+            "#343f51"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#222221",
+            "#32312e",
+            "#403f3a"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "newsprint-black",
+      "palette": [
+        "#000000",
+        "#0c0c0e",
+        "#ededed",
+        "#e8e8e8"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#000000"
+        },
+        {
+          "name": "--surface",
+          "hex": "#0c0c0e"
+        },
+        {
+          "name": "--text",
+          "hex": "#e8e8e8"
+        },
+        {
+          "name": "--accent",
+          "hex": "#ededed"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#222224"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#313133"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#3f3f41"
+        },
+        {
+          "name": "--divider",
+          "hex": "#222224"
+        },
+        {
+          "name": "--outline",
+          "hex": "#3e3e3e"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#3e3e3e"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#989898"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#bdbdbd"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#e8e8e8"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#a9a8a8"
+        },
+        {
+          "name": "--ok",
+          "hex": "#6bbd64"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#202e21"
+        },
+        {
+          "name": "--err",
+          "hex": "#f68e7f"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#382625"
+        },
+        {
+          "name": "--warn",
+          "hex": "#aeaf5d"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#5f342d"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#ffffff"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#777676"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#777676"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#2a1f20",
+            "#3f2d2c",
+            "#523937"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#1d222a",
+            "#29323e",
+            "#34404f"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#222220",
+            "#32322d",
+            "#403f38"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "coral-reef-black",
+      "palette": [
+        "#000000",
+        "#0c0c0e",
+        "#ff9e87",
+        "#e3edf2"
+      ],
+      "tokens": [
+        {
+          "name": "--bg",
+          "hex": "#000000"
+        },
+        {
+          "name": "--surface",
+          "hex": "#0c0c0e"
+        },
+        {
+          "name": "--text",
+          "hex": "#e3edf2"
+        },
+        {
+          "name": "--accent",
+          "hex": "#ff9e87"
+        },
+        {
+          "name": "--surface-1",
+          "hex": "#262122"
+        },
+        {
+          "name": "--surface-2",
+          "hex": "#393030"
+        },
+        {
+          "name": "--surface-3",
+          "hex": "#493e3d"
+        },
+        {
+          "name": "--divider",
+          "hex": "#222325"
+        },
+        {
+          "name": "--outline",
+          "hex": "#3c3f41"
+        },
+        {
+          "name": "--accent-container",
+          "hex": "#5a352c"
+        },
+        {
+          "name": "--muted-color",
+          "hex": "#949b9e"
+        },
+        {
+          "name": "--soft-text",
+          "hex": "#b8c1c5"
+        },
+        {
+          "name": "--on-accent",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-accent-container",
+          "hex": "#ffe6e0"
+        },
+        {
+          "name": "--on-accent-container-muted",
+          "hex": "#c2a29a"
+        },
+        {
+          "name": "--ok",
+          "hex": "#6cbf66"
+        },
+        {
+          "name": "--ok-container",
+          "hex": "#202f21"
+        },
+        {
+          "name": "--err",
+          "hex": "#f88f80"
+        },
+        {
+          "name": "--err-container",
+          "hex": "#392625"
+        },
+        {
+          "name": "--warn",
+          "hex": "#afb15e"
+        },
+        {
+          "name": "--on-err",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-err-muted",
+          "hex": "#60352e"
+        },
+        {
+          "name": "--inverse-surface",
+          "hex": "#ffffff"
+        },
+        {
+          "name": "--on-inverse",
+          "hex": "#000000"
+        },
+        {
+          "name": "--on-inverse-muted",
+          "hex": "#767677"
+        },
+        {
+          "name": "--inverse-accent",
+          "hex": "#b65d48"
+        }
+      ],
+      "tinted": [
+        {
+          "accent": "#c62828",
+          "surfaces": [
+            "#2a2021",
+            "#3f2e2e",
+            "#523a3a"
+          ]
+        },
+        {
+          "accent": "#1e88e5",
+          "surfaces": [
+            "#1d232b",
+            "#293340",
+            "#344252"
+          ]
+        },
+        {
+          "accent": "#fff59d",
+          "surfaces": [
+            "#232321",
+            "#32332f",
+            "#41413a"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -6,37 +6,45 @@
 
 package dev.bunko.core.prefs
 
-import com.russhwolf.settings.ObservableSettings
+import com.russhwolf.settings.Settings
 import com.russhwolf.settings.serialization.decodeValue
 import com.russhwolf.settings.serialization.encodeValue
+import com.russhwolf.settings.serialization.removeValue
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.EmptySerializersModule
 import kotlinx.serialization.modules.SerializersModule
 
 interface Adapter<T> {
     fun get(
         key: String,
-        preferences: ObservableSettings,
+        preferences: Settings,
     ): T
 
     fun set(
         key: String,
         value: T,
-        editor: ObservableSettings,
+        editor: Settings,
     )
 
     fun isSet(
-        keys: Set<String>,
+        preferences: Settings,
         key: String,
-    ): Boolean = key in keys
+    ): Boolean = preferences.hasKey(key)
+
+    fun delete(
+        key: String,
+        preferences: Settings,
+    ) = preferences.remove(key)
 }
 
 internal object StringAdapter : Adapter<String> {
     override fun get(
         key: String,
-        preferences: ObservableSettings,
+        preferences: Settings,
     ): String {
         return preferences.getString(key, "")
     }
@@ -44,7 +52,7 @@ internal object StringAdapter : Adapter<String> {
     override fun set(
         key: String,
         value: String,
-        editor: ObservableSettings,
+        editor: Settings,
     ) {
         editor.putString(key, value)
     }
@@ -53,13 +61,13 @@ internal object StringAdapter : Adapter<String> {
 internal object LongAdapter : Adapter<Long> {
     override fun get(
         key: String,
-        preferences: ObservableSettings,
+        preferences: Settings,
     ): Long = preferences.getLong(key, 0)
 
     override fun set(
         key: String,
         value: Long,
-        editor: ObservableSettings,
+        editor: Settings,
     ) {
         editor.putLong(key, value)
     }
@@ -68,13 +76,13 @@ internal object LongAdapter : Adapter<Long> {
 internal object IntAdapter : Adapter<Int> {
     override fun get(
         key: String,
-        preferences: ObservableSettings,
+        preferences: Settings,
     ): Int = preferences.getInt(key, 0)
 
     override fun set(
         key: String,
         value: Int,
-        editor: ObservableSettings,
+        editor: Settings,
     ) {
         editor.putInt(key, value)
     }
@@ -83,13 +91,13 @@ internal object IntAdapter : Adapter<Int> {
 internal object FloatAdapter : Adapter<Float> {
     override fun get(
         key: String,
-        preferences: ObservableSettings,
+        preferences: Settings,
     ): Float = preferences.getFloat(key, 0f)
 
     override fun set(
         key: String,
         value: Float,
-        editor: ObservableSettings,
+        editor: Settings,
     ) {
         editor.putFloat(key, value)
     }
@@ -98,13 +106,13 @@ internal object FloatAdapter : Adapter<Float> {
 internal object BooleanAdapter : Adapter<Boolean> {
     override fun get(
         key: String,
-        preferences: ObservableSettings,
+        preferences: Settings,
     ): Boolean = preferences.getBoolean(key, false)
 
     override fun set(
         key: String,
         value: Boolean,
-        editor: ObservableSettings,
+        editor: Settings,
     ) {
         editor.putBoolean(key, value)
     }
@@ -115,7 +123,7 @@ internal object StringSetAdapter : Adapter<Set<String>> {
 
     override fun get(
         key: String,
-        preferences: ObservableSettings,
+        preferences: Settings,
     ): Set<String> {
         return preferences.decodeValue(serializer, key, emptySet())
     }
@@ -123,59 +131,89 @@ internal object StringSetAdapter : Adapter<Set<String>> {
     override fun set(
         key: String,
         value: Set<String>,
-        editor: ObservableSettings,
+        editor: Settings,
     ) {
         editor.encodeValue(serializer, key, value)
     }
 
     override fun isSet(
-        keys: Set<String>,
+        preferences: Settings,
         key: String,
-    ): Boolean = keys.contains("$key.size")
-}
+    ): Boolean = preferences.hasKey("$key.size")
 
-internal class ObjectAdapter<T>(
-    private val serializer: (T) -> String,
-    private val deserializer: (String) -> T,
-) : Adapter<T> {
-    override fun get(
+    override fun delete(
         key: String,
-        preferences: ObservableSettings,
-    ): T {
-        return deserializer(preferences.getString(key, ""))
-    }
-
-    override fun set(
-        key: String,
-        value: T,
-        editor: ObservableSettings,
-    ) {
-        editor.putString(key, serializer(value))
-    }
+        preferences: Settings,
+    ) = preferences.removeValue(serializer, key)
 }
 
 internal class JsonObjectAdapter<T>(
     private val defaultValue: T,
     private val serializer: KSerializer<T>,
-    private val serializersModule: SerializersModule = EmptySerializersModule(),
+    serializersModule: SerializersModule = EmptySerializersModule(),
 ) : Adapter<T> {
+    private val json = Json {
+        this.serializersModule = serializersModule
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
     override fun get(
         key: String,
-        preferences: ObservableSettings,
+        preferences: Settings,
     ): T {
-        return preferences.decodeValue(serializer, key, defaultValue, serializersModule)
+        val text = preferences.getStringOrNullSafe(key) ?: return defaultValue
+        return try {
+            json.decodeFromString(serializer, text)
+        } catch (_: SerializationException) {
+            defaultValue
+        } catch (_: IllegalArgumentException) {
+            defaultValue
+        }
     }
 
     override fun set(
         key: String,
         value: T,
-        editor: ObservableSettings,
+        editor: Settings,
     ) {
-        editor.encodeValue(serializer, key, value, serializersModule)
+        editor.putString(key, json.encodeToString(serializer, value))
+    }
+}
+
+internal class EnumAdapter<T : Enum<T>>(
+    private val defaultValue: T,
+    serializer: KSerializer<T>,
+) : Adapter<T> {
+    private val byName: Map<String, T>
+    private val nameOf: Map<T, String>
+
+    init {
+        val descriptor = serializer.descriptor
+        byName = (0 until descriptor.elementsCount).associate { index ->
+            val name = descriptor.getElementName(index)
+            name to Json.decodeFromString(serializer, Json.encodeToString(String.serializer(), name))
+        }
+        nameOf = byName.entries.associate { (name, value) -> value to name }
     }
 
-    override fun isSet(
-        keys: Set<String>,
+    override fun get(
         key: String,
-    ): Boolean = keys.any { it.startsWith(key) }
+        preferences: Settings,
+    ): T = preferences.getStringOrNullSafe(key)?.let(byName::get) ?: defaultValue
+
+    override fun set(
+        key: String,
+        value: T,
+        editor: Settings,
+    ) {
+        editor.putString(key, nameOf.getValue(value))
+    }
 }
+
+internal fun Settings.getStringOrNullSafe(key: String): String? =
+    try {
+        getStringOrNull(key)
+    } catch (_: ClassCastException) {
+        null
+    }

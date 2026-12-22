@@ -6,6 +6,7 @@
 
 package dev.bunko.uicore.components
 
+import dev.bunko.uicore.theme.BunkoMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -13,7 +14,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,7 +40,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -50,7 +49,6 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.seconds
 
 @Stable
 data class BottomActionItem(
@@ -85,7 +83,7 @@ fun BottomActionMenu(
                 confirm = toConfirmIndex
                 resetJob?.cancel()
                 resetJob = scope.launch {
-                    delay(1.seconds)
+                    delay(BunkoMotion.CONFIRM_WINDOW)
                     confirm = null
                 }
             }
@@ -153,11 +151,9 @@ fun Modifier.buttonModifier(
     onClick: () -> Unit,
     onHintClick: () -> Unit,
 ): Modifier =
-    composed {
-        combinedClickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = ripple(bounded = false),
-            onLongClick = onHintClick,
-            onClick = onClick,
-        )
-    }
+    combinedClickable(
+        interactionSource = null,
+        indication = ripple(bounded = false),
+        onLongClick = onHintClick,
+        onClick = onClick,
+    )

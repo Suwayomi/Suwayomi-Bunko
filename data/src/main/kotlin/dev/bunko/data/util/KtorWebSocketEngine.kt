@@ -9,6 +9,7 @@ import com.apollographql.apollo.network.websocket.WebSocketEngine
 import com.apollographql.apollo.network.websocket.WebSocketListener
 import com.diamondedge.logging.logging
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.retry
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.headers
@@ -19,10 +20,11 @@ import io.ktor.http.Url
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readBytes
+import io.ktor.websocket.readReason
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -32,9 +34,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 @OptIn(ApolloExperimental::class)
 class KtorWebSocketEngine(
     private val client: HttpClient,
+    scope: CoroutineScope,
 ) : WebSocketEngine {
 
-    private val coroutineScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    private val coroutineScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
 
     override fun newWebSocket(url: String, headers: List<HttpHeader>, listener: WebSocketListener): WebSocket {
         return open(Url(url), headers, listener)
@@ -49,17 +52,17 @@ class KtorWebSocketEngine(
                 else -> throw UnsupportedOperationException("${url.protocol.name} is not a supported protocol")
             }
         }.build()
-        val sendChannel = Channel<Frame>(Channel.UNLIMITED)
+        val sendChannel = Channel<Frame>(SEND_BUFFER)
+        val terminated = AtomicBoolean(false)
+        fun terminate(block: () -> Unit) {
+            if (terminated.compareAndSet(false, true)) block()
+        }
 
-        coroutineScope.launch {
-            val terminated = AtomicBoolean(false)
-            fun terminate(block: () -> Unit) {
-                if (terminated.compareAndSet(false, true)) block()
-            }
-
+        val connection = coroutineScope.launch {
             try {
                 client.webSocket(
                     request = {
+                        retry { noRetry() }
                         headers {
                             headers.forEach { append(it.name, it.value) }
                         }
@@ -69,9 +72,10 @@ class KtorWebSocketEngine(
                     val session = this
                     val sender = launch {
                         for (frame in sendChannel) {
+                            val closing = (frame as? Frame.Close)?.let { it.readReason() ?: NORMAL_CLOSE }
                             session.send(frame)
-                            if (frame is Frame.Close) {
-                                terminate { listener.onClosed(1000, null) }
+                            if (closing != null) {
+                                terminate { listener.onClosed(closing.code.toInt(), closing.message) }
                                 session.cancel()
                                 return@launch
                             }
@@ -109,18 +113,25 @@ class KtorWebSocketEngine(
             }
         }
 
+        fun enqueue(frame: Frame) {
+            val sent = sendChannel.trySend(frame)
+            when {
+                sent.isSuccess -> Unit
+                sent.isClosed -> log.debug { "Websocket already closed, ${frame.frameType} frame dropped" }
+                else -> {
+                    log.warn { "Websocket send buffer full, closing it" }
+                    terminate { listener.onError(ApolloNetworkException("Web socket send buffer full", null)) }
+                    connection.cancel()
+                }
+            }
+        }
+
         return object : WebSocket {
-            override fun send(data: ByteArray) {
-                sendChannel.trySend(Frame.Binary(true, data))
-            }
+            override fun send(data: ByteArray) = enqueue(Frame.Binary(true, data))
 
-            override fun send(text: String) {
-                sendChannel.trySend(Frame.Text(text))
-            }
+            override fun send(text: String) = enqueue(Frame.Text(text))
 
-            override fun close(code: Int, reason: String) {
-                sendChannel.trySend(Frame.Close(CloseReason(code.toShort(), reason)))
-            }
+            override fun close(code: Int, reason: String) = enqueue(Frame.Close(CloseReason(code.toShort(), reason)))
         }
     }
 
@@ -153,5 +164,9 @@ class KtorWebSocketEngine(
 
     companion object {
         private val log = logging()
+
+        private const val SEND_BUFFER = 64
+
+        private val NORMAL_CLOSE = CloseReason(CloseReason.Codes.NORMAL, "")
     }
 }

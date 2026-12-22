@@ -18,12 +18,6 @@ query GetManga($id: Int!) {
   }
 }
 
-query GetMangaLibrary($id: Int!) {
-  manga(id: $id) {
-    ...LibraryMangaFragment
-  }
-}
-
 mutation SetMangaMeta($mangaId: Int!, $key: String!, $value: String!) {
   setMangaMeta(input: {meta: {key: $key, mangaId: $mangaId, value: $value}}) {
     clientMutationId

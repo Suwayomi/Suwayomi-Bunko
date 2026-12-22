@@ -8,59 +8,87 @@ package dev.bunko.ui.manga.accent
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import dev.bunko.core.di.AppScope
+import dev.bunko.core.di.ApplicationScope
 import dev.bunko.core.lang.throwIfCancellation
 import dev.bunko.domain.manga.model.Manga
 import dev.bunko.ui.base.ImageCache
 import dev.bunko.domain.server.service.ServerPreferences
 import dev.bunko.ui.base.image.mangaCoverKey
 import dev.bunko.ui.base.image.mangaCoverUrl
+import dev.bunko.ui.manga.AccentColors
+import dev.bunko.ui.manga.accentColors
+import dev.bunko.ui.manga.contrastSafeAccent
 import dev.bunko.ui.manga.dominantColor
-import dev.bunko.uicore.vm.ContextWrapper
+import dev.bunko.uicore.theme.Palette
+import dev.bunko.ui.util.system.saveThrottled
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 import me.tatarka.inject.annotations.Inject
-import okio.FileSystem
-import okio.Path.Companion.toOkioPath
+import dev.bunko.domain.manga.service.CachedAccent
+import dev.bunko.domain.manga.service.CoverAccentStore
 
 @AppScope
 @Inject
 class CoverAccents(
     private val imageCache: ImageCache,
     private val serverPreferences: ServerPreferences,
-    contextWrapper: ContextWrapper,
+    private val file: CoverAccentStore,
+    private val appScope: ApplicationScope,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
-    private val file = CoverAccentFile(contextWrapper.filesDir.toOkioPath() / ACCENT_FILE, FileSystem.SYSTEM)
+    private val io = Dispatchers.IO.limitedParallelism(1)
     private val _accents = MutableStateFlow<Map<Long, CachedAccent>>(emptyMap())
-    internal val accents: StateFlow<Map<Long, CachedAccent>> = _accents.asStateFlow()
     private val requests = Channel<List<Manga>>(Channel.UNLIMITED)
+    private val colors = AccentColorMemo()
 
     init {
-        scope.launch {
+        appScope.launch(io) {
             val stored = runCatching { file.load() }.throwIfCancellation()
                 .onFailure { log.warn(it) { "Cover accents not loaded" } }
                 .getOrDefault(emptyMap())
             _accents.update { stored + it }
             launch { sampleLoop() }
-            _accents.drop(1).collect { persist(it) }
+            _accents.saveThrottled(SAVE_GAP, ::persist)
         }
     }
 
     fun precache(manga: List<Manga>) {
         requests.trySend(manga)
+    }
+
+    internal fun accentOf(mangaId: Long): Flow<Int?> = _accents.map { it[mangaId]?.argb }.distinctUntilChanged()
+
+    internal fun accentNow(mangaId: Long): Int? = _accents.value[mangaId]?.argb
+
+    internal fun colorsNow(
+        accent: Int,
+        background: Int,
+        palette: Palette?,
+    ): AccentColors? = colors[AccentColorMemo.Key(accent, background, palette)]
+
+    internal suspend fun colors(
+        accent: Int,
+        background: Int,
+        palette: Palette?,
+    ): AccentColors {
+        val key = AccentColorMemo.Key(accent, background, palette)
+        return colors[key] ?: withContext(Dispatchers.Default) {
+            val ground = Color(background)
+            accentColors(contrastSafeAccent(Color(accent), ground), ground, palette)
+        }.also { colors[key] = it }
     }
 
     internal fun isCurrent(manga: Manga): Boolean = _accents.value[manga.id]?.coverHash == coverHash(manga)
@@ -69,7 +97,7 @@ class CoverAccents(
         manga: Manga,
         bitmap: Bitmap,
     ) {
-        put(manga, dominantColor(bitmap)?.toArgb())
+        appScope.launch(io) { put(manga, dominantColor(bitmap)?.toArgb()) }
     }
 
     private fun put(
@@ -114,9 +142,34 @@ class CoverAccents(
 
     private companion object {
         private val log = logging()
-        const val ACCENT_FILE = "cover_accents"
         const val SAMPLE_PAUSE_MS = 25L
         const val RETRY_MS = 30_000L
+        val SAVE_GAP = 5.seconds
+    }
+}
+
+private class AccentColorMemo {
+    data class Key(
+        val accent: Int,
+        val background: Int,
+        val palette: Palette?,
+    )
+
+    private val kept = object : LinkedHashMap<Key, AccentColors>(KEPT, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, AccentColors>) = size > KEPT
+    }
+
+    operator fun get(key: Key): AccentColors? = synchronized(kept) { kept[key] }
+
+    operator fun set(
+        key: Key,
+        colors: AccentColors,
+    ) {
+        synchronized(kept) { kept[key] = colors }
+    }
+
+    private companion object {
+        const val KEPT = 64
     }
 }
 

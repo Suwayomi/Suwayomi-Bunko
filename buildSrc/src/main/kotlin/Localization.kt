@@ -1,42 +1,28 @@
-import org.gradle.api.Project
-import org.gradle.internal.impldep.com.google.gson.Gson
-import org.gradle.internal.impldep.com.google.gson.JsonArray
-import org.gradle.internal.impldep.com.google.gson.JsonObject
-import org.gradle.kotlin.dsl.TaskContainerScope
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.OutputFile
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
 
-fun TaskContainerScope.registerLocalizationTask(project: Project) {
-    with(project) {
-        register("generateLocales") {
-            doFirst {
-                val langs = listOf("en") + file("src/commonMain/moko-resources/values").listFiles()?.map { it.name }
-                    ?.minus("base")
-                    ?.map { it.replace("-r", "-") }
-                    ?.sorted()
-                    .orEmpty()
+abstract class GenerateLocales : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val values: DirectoryProperty
 
-                val langFile = file("src/commonMain/moko-resources/files/languages.json")
-                if (langFile.exists()) {
-                    val currentLangs = langFile.reader().use {
-                        Gson().fromJson(it, JsonObject::class.java)
-                            .getAsJsonArray("langs")
-                            .mapNotNull { it.asString }
-                            .toSet()
-                    }
+    @get:OutputFile
+    abstract val output: RegularFileProperty
 
-                    if (currentLangs == langs.toSet()) return@doFirst
-                }
-
-                val json = JsonObject().apply {
-                    val array = JsonArray().apply {
-                        langs.forEach(::add)
-                    }
-                    add("langs", array)
-                }
-
-                langFile.writer().use {
-                    Gson().toJson(json, it)
-                }
-            }
-        }
+    @TaskAction
+    fun generate() {
+        val translations = values.get().asFile.listFiles().orEmpty()
+            .filter { it.isDirectory && it.name != "base" }
+            .map { it.name.replace("-r", "-") }
+            .sorted()
+        val text = (listOf("en") + translations).joinToString(",", "{\"langs\":[", "]}") { "\"$it\"" }
+        val file = output.get().asFile
+        if (!file.isFile || file.readText() != text) file.writeText(text)
     }
 }

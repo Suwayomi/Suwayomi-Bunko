@@ -6,19 +6,12 @@
 
 package dev.bunko.domain.library.model
 
-import androidx.compose.runtime.Stable
-import dev.bunko.i18n.MR
-import dev.icerock.moko.resources.StringResource
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 
 @Serializable
-@Stable
-enum class DisplayMode(
-    @Transient val res: StringResource,
-) {
-    CompactGrid(MR.strings.display_compact),
-    ComfortableGrid(MR.strings.display_comfortable),
-    CoverOnlyGrid(MR.strings.display_cover_only),
-    List(MR.strings.display_list),
+enum class DisplayMode {
+    CompactGrid,
+    ComfortableGrid,
+    CoverOnlyGrid,
+    List,
 }

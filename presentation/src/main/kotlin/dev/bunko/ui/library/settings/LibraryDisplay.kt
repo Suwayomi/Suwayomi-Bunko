@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -25,18 +25,19 @@ import dev.bunko.i18n.MR
 import dev.bunko.ui.base.sheet.CheckboxItem
 import dev.bunko.ui.base.sheet.SheetHeading
 import dev.bunko.uicore.resources.stringResource
+import dev.bunko.ui.base.res
 
 @Composable
 fun getLibraryDisplay(vm: LibrarySettingsViewModel): @Composable () -> Unit =
     remember(vm) {
         @Composable {
             LibraryDisplay(
-                displayMode = vm.displayMode.collectAsState().value,
-                unreadBadges = vm.unreadBadges.collectAsState().value,
-                downloadBadges = vm.downloadBadges.collectAsState().value,
-                languageBadges = vm.languageBadges.collectAsState().value,
-                localBadges = vm.localBadges.collectAsState().value,
-                showContinueReading = vm.showContinueReading.collectAsState().value,
+                displayMode = vm.displayMode.collectAsStateWithLifecycle().value,
+                unreadBadges = vm.unreadBadges.collectAsStateWithLifecycle().value,
+                downloadBadges = vm.downloadBadges.collectAsStateWithLifecycle().value,
+                languageBadges = vm.languageBadges.collectAsStateWithLifecycle().value,
+                localBadges = vm.localBadges.collectAsStateWithLifecycle().value,
+                showContinueReading = vm.showContinueReading.collectAsStateWithLifecycle().value,
                 setDisplayMode = { vm.displayMode.value = it },
                 setUnreadBadges = { vm.unreadBadges.value = it },
                 setDownloadBadges = { vm.downloadBadges.value = it },

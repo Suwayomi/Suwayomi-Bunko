@@ -6,6 +6,7 @@
 
 package dev.bunko.ui.sources.browse.components
 
+import dev.bunko.ui.base.screenEdges
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.SearchOff
@@ -23,12 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -38,7 +34,6 @@ import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
@@ -64,73 +59,53 @@ import dev.bunko.ui.sources.browse.filter.SourceFiltersSheet
 import dev.bunko.ui.sources.browse.filter.model.SourceFiltersView
 import dev.bunko.ui.sources.components.SourceFilterChip
 import dev.bunko.ui.library.components.LibrarySkeleton
-import dev.bunko.ui.main.components.bottomNav
 import dev.bunko.uicore.components.ErrorScreen
 import dev.bunko.uicore.components.LoadStateCrossfade
 import dev.bunko.uicore.resources.stringResource
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import dev.bunko.ui.base.res
+import dev.bunko.ui.sources.browse.SourceActions
+import dev.bunko.ui.sources.browse.SourceFilterState
+import dev.bunko.ui.sources.browse.SourceLayout
+import dev.bunko.ui.sources.browse.SourceListing
+import dev.bunko.ui.sources.browse.SourceSearch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SourceScreenContent(
     source: Source,
-    onMangaClick: (Long) -> Unit,
+    layout: SourceLayout,
+    listing: SourceListing,
+    search: SourceSearch,
+    filters: SourceFilterState,
+    actions: SourceActions,
     onMangaLongClick: (Manga) -> Unit,
-    onBackClick: () -> Unit,
-    onSourceSettingsClick: (Long) -> Unit,
-    displayMode: DisplayMode,
-    gridColumns: Int,
-    gridSize: Int,
-    mangas: ImmutableList<Manga>,
-    hasNextPage: Boolean,
-    pageFailed: Boolean,
-    isSearching: Boolean,
-    loading: Boolean,
-    isLatest: Boolean,
-    showLatestButton: Boolean,
-    sourceSearchQuery: String?,
-    search: (String) -> Unit,
-    submitSearch: () -> Unit,
-    setMode: (Boolean) -> Unit,
-    loadNextPage: () -> Unit,
-    retry: () -> Unit,
-    onSelectDisplayMode: (DisplayMode) -> Unit,
-    filters: ImmutableList<SourceFiltersView<*, *>>,
-    activeFilters: Int,
-    showingFilters: Boolean,
-    showFilterButton: Boolean,
-    setShowingFilters: (Boolean) -> Unit,
-    onApplyFilters: () -> Unit,
-    onResetFilters: () -> Unit,
 ) {
     BackHandler {
-        onBackClick()
+        actions.back()
     }
 
-    BackHandler(showingFilters) {
-        setShowingFilters(false)
+    BackHandler(filters.showing) {
+        actions.setShowingFilters(false)
     }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         modifier = Modifier.windowInsetsPadding(
-            WindowInsets.statusBars.add(
-                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
-            ),
+            WindowInsets.screenEdges,
         ),
         topBar = {
             Toolbar(
                 source.name,
                 closable = true,
-                onClose = onBackClick,
-                searchText = sourceSearchQuery,
-                search = search,
-                searchSubmit = submitSearch,
+                onClose = actions::back,
+                searchText = search.query,
+                search = actions::search,
+                searchSubmit = actions::submitSearch,
                 actions = {
                     getActionItems(
                         isConfigurable = source.isConfigurable,
-                        onSourceSettingsClick = { onSourceSettingsClick(source.id) },
+                        onSourceSettingsClick = { actions.openSettings(source.id) },
                     )
                 },
             )
@@ -139,29 +114,29 @@ fun SourceScreenContent(
         Box(Modifier.padding(padding)) {
             Column(Modifier.fillMaxSize()) {
                 SourceChipsRow(
-                    isLatest = isLatest,
-                    isSearching = isSearching,
-                    showLatestButton = showLatestButton,
-                    showFilterButton = showFilterButton,
-                    showingFilters = showingFilters,
-                    activeFilters = activeFilters,
-                    displayMode = displayMode,
-                    setMode = setMode,
-                    setShowingFilters = setShowingFilters,
-                    onSelectDisplayMode = onSelectDisplayMode,
+                    isLatest = search.isLatest,
+                    isSearching = search.isSearching,
+                    showLatestButton = source.supportsLatest,
+                    showFilterButton = filters.buttonShown,
+                    showingFilters = filters.showing,
+                    activeFilters = filters.activeCount,
+                    displayMode = layout.displayMode,
+                    setMode = actions::setMode,
+                    setShowingFilters = actions::setShowingFilters,
+                    onSelectDisplayMode = actions::selectDisplayMode,
                 )
                 Box(Modifier.weight(1f)) {
                     MangaTable(
-                        displayMode = displayMode,
-                        gridColumns = gridColumns,
-                        gridSize = gridSize,
-                        mangas = mangas,
-                        isLoading = loading,
-                        hasNextPage = hasNextPage,
-                        pageFailed = pageFailed,
-                        onLoadNextPage = loadNextPage,
-                        onRetry = retry,
-                        onMangaClick = onMangaClick,
+                        displayMode = layout.displayMode,
+                        gridColumns = layout.gridColumns,
+                        gridSize = layout.gridSize,
+                        mangas = listing.mangas,
+                        isLoading = listing.loading,
+                        hasNextPage = listing.hasNextPage,
+                        pageFailed = listing.pageFailed,
+                        onLoadNextPage = actions::loadNextPage,
+                        onRetry = actions::retry,
+                        onMangaClick = actions::openManga,
                         onMangaLongClick = onMangaLongClick,
                     )
                 }
@@ -169,14 +144,14 @@ fun SourceScreenContent(
         }
     }
 
-    if (showingFilters) {
+    if (filters.showing) {
         ModalBottomSheet(
-            onDismissRequest = { setShowingFilters(false) },
+            onDismissRequest = { actions.setShowingFilters(false) },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             contentWindowInsets = { WindowInsets.statusBars },
         ) {
-            SourceFiltersSheet(filters = filters, onApply = onApplyFilters, onReset = onResetFilters)
+            SourceFiltersSheet(filters = filters.filters, onApply = actions::applyFilters, onReset = actions::resetFilters)
         }
     }
 }
@@ -323,9 +298,7 @@ private fun MangaTablePhase(
             displayMode,
             gridColumns,
             gridSize,
-            contentPadding = WindowInsets.bottomNav.add(
-                WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
-            ).add(WindowInsets(left = 8.dp, top = 8.dp, right = 8.dp, bottom = 8.dp)).asPaddingValues(),
+            contentPadding = sourceGridContentPadding(),
         )
         phase == TablePhase.Failed -> ErrorScreen(stringResource(MR.strings.error_generic), retry = onRetry)
         phase == TablePhase.Empty -> EmptyScreen(
@@ -334,34 +307,18 @@ private fun MangaTablePhase(
             actionLabel = stringResource(MR.strings.action_retry),
             onAction = onRetry,
         )
-        displayMode == DisplayMode.List -> SourceMangaList(
+        else -> SourceMangaItems(
             mangas = mangas,
-            onClickManga = onMangaClick,
-            onLongClickManga = onMangaLongClick,
-            hasNextPage = hasNextPage,
-            pageFailed = pageFailed,
-            onLoadNextPage = onLoadNextPage,
-        )
-        displayMode == DisplayMode.ComfortableGrid -> SourceMangaComfortableGrid(
-            mangas = mangas,
+            displayMode = displayMode,
             gridColumns = gridColumns,
             gridSize = gridSize,
             onClickManga = onMangaClick,
             onLongClickManga = onMangaLongClick,
-            hasNextPage = hasNextPage,
-            pageFailed = pageFailed,
-            onLoadNextPage = onLoadNextPage,
-        )
-        else -> SourceMangaCompactGrid(
-            mangas = mangas,
-            gridColumns = gridColumns,
-            gridSize = gridSize,
-            onClickManga = onMangaClick,
-            onLongClickManga = onMangaLongClick,
-            hasNextPage = hasNextPage,
-            pageFailed = pageFailed,
-            onLoadNextPage = onLoadNextPage,
-            showTitles = displayMode != DisplayMode.CoverOnlyGrid,
+            footer = if (hasNextPage) {
+                @Composable { SourcePageFooter(mangas.size, pageFailed, onLoadNextPage) }
+            } else {
+                null
+            },
         )
     }
 }

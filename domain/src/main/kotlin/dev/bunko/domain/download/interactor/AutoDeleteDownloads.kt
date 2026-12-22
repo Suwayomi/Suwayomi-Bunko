@@ -18,19 +18,13 @@ import dev.bunko.domain.chapter.model.withoutExcludedScanlators
 import dev.bunko.domain.download.service.DownloadPreferences
 import dev.bunko.domain.manga.interactor.GetManga
 import dev.bunko.domain.source.model.Source
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import me.tatarka.inject.annotations.Inject
 import kotlin.time.Duration.Companion.seconds
+import dev.bunko.core.di.ApplicationScope
 
 @AppScope
 @Inject
@@ -40,8 +34,8 @@ class AutoDeleteDownloads(
     private val getChapters: GetChapters,
     private val getMangaCategories: GetMangaCategories,
     private val deleteChapterDownload: DeleteChapterDownload,
+    private val scope: ApplicationScope,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val requests = Channel<Request>(Channel.UNLIMITED)
     private var readerChapter: Long? = null
     private var readerChanges = 0
@@ -71,12 +65,10 @@ class AutoDeleteDownloads(
     ): Set<Long> {
         if (chapterIds.isEmpty() || !downloadPreferences.deleteAfterMarkedRead().get()) return emptySet()
         val ids = chapterIds.toSet()
-        val lookups = Semaphore(LOOKUP_PARALLELISM)
         val unread = withTimeoutOrNull(LOOKUP_TIMEOUT) {
-            mangaIds.filter { it >= 0 }.distinct()
-                .map { async { lookups.withPermit { getChapters.await(it).orEmpty() } } }
-                .awaitAll()
-                .flatten()
+            getChapters.awaitEach(mangaIds.filter { it >= 0 })
+                .values
+                .flatMap { it.getOrNull().orEmpty() }
                 .filter { it.id in ids && !it.read && it.downloaded }
                 .mapTo(HashSet()) { it.id }
         }
@@ -151,9 +143,9 @@ class AutoDeleteDownloads(
         mangaId: Long,
         select: (List<Chapter>, ChapterListOptions?) -> List<Chapter>,
     ) {
-        val manga = getManga.await(mangaId) ?: return
+        val manga = getManga.await(mangaId).getOrNull() ?: return
         if (manga.sourceId == Source.LOCAL_SOURCE_ID || isExcluded(mangaId)) return
-        val chapters = getChapters.await(mangaId) ?: return
+        val chapters = getChapters.await(mangaId).getOrNull() ?: return
         val allowBookmarked = downloadPreferences.deleteBookmarked().get()
         val (hold, now) = select(chapters, manga.meta.chapterOptions)
             .filter { it.read && it.downloaded && (allowBookmarked || !it.bookmarked) }
@@ -167,7 +159,7 @@ class AutoDeleteDownloads(
     private suspend fun isExcluded(mangaId: Long): Boolean {
         val excluded = downloadPreferences.deleteExcludedCategories().get().mapNotNullTo(HashSet()) { it.toLongOrNull() }
         if (excluded.isEmpty()) return false
-        val categories = getMangaCategories.await(mangaId) ?: return true
+        val categories = getMangaCategories.await(mangaId).getOrNull() ?: return true
         return categories.map { it.id }.ifEmpty { listOf(DEFAULT_CATEGORY) }.any { it in excluded }
     }
 
@@ -184,7 +176,6 @@ class AutoDeleteDownloads(
     private companion object {
         const val DEFAULT_CATEGORY = 0L
         val LOOKUP_TIMEOUT = 5.seconds
-        const val LOOKUP_PARALLELISM = 4
         val CLOSE_GRACE = 15.seconds
         val log = logging()
     }

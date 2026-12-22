@@ -23,15 +23,29 @@ query GetLastReadChapter {
   }
 }
 
-mutation UpdateChapter($id: Int!, $patch: UpdateChapterPatchInput!) {
+mutation UpdateChapter($id: Int!, $patch: UpdateChapterPatchInput!, $withTracking: Boolean!) {
   updateChapter(input: {id: $id, patch: $patch}) {
-    clientMutationId
+    chapter {
+      mangaId
+      manga @include(if: $withTracking) {
+        trackRecords {
+          totalCount
+        }
+      }
+    }
   }
 }
 
-mutation UpdateChapters($id: [Int!]!, $patch: UpdateChapterPatchInput!) {
+mutation UpdateChapters($id: [Int!]!, $patch: UpdateChapterPatchInput!, $withTracking: Boolean!) {
   updateChapters(input: {ids: $id, patch: $patch}) {
-    clientMutationId
+    chapters {
+      mangaId
+      manga @include(if: $withTracking) {
+        trackRecords {
+          totalCount
+        }
+      }
+    }
   }
 }
 

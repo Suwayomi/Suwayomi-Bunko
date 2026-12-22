@@ -6,28 +6,15 @@
 
 package dev.bunko.ui.util.system
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
+import kotlin.time.Duration
 
-fun <T> Flow<T>.asStateFlow(
-    defaultValue: T,
-    scope: CoroutineScope,
-    dropFirst: Boolean = false,
-): StateFlow<T> {
-    val flow = MutableStateFlow(defaultValue)
-    scope.launch {
-        if (dropFirst) {
-            drop(1)
-        } else {
-            this@asStateFlow
-        }.collect {
-            flow.value = it
-        }
-    }
-    return flow.asStateFlow()
+internal suspend fun <T> StateFlow<T>.saveThrottled(
+    gap: Duration,
+    save: (T) -> Unit,
+) = drop(1).collect {
+    save(it)
+    delay(gap)
 }

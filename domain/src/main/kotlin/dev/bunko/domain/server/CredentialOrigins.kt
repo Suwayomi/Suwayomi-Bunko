@@ -7,6 +7,7 @@
 package dev.bunko.domain.server
 
 import dev.bunko.domain.server.model.parseServerUrl
+import io.ktor.http.Url
 
 // the scheme://host:port pairs that stored credentials are sent to
 data class CredentialOrigins(
@@ -23,7 +24,7 @@ fun credentialOrigins(
     val backup = parseFallbackOrigin(fallback, primary?.protocol?.name ?: "http", primary?.port ?: port)
     return CredentialOrigins(
         primary = primary?.let { "${it.protocol.name}://${it.host}:${it.port}" },
-        fallback = backup?.let { "${it.scheme}://${it.host}:${it.port}" },
+        fallback = backup?.toString(),
     )
 }
 
@@ -35,3 +36,17 @@ private fun moved(
     old: String?,
     new: String?,
 ): Boolean = old != null && new != null && old != new
+
+fun credentialOrigins(
+    serverUrl: Url,
+    fallback: String,
+): CredentialOrigins =
+    CredentialOrigins(
+        primary = "${serverUrl.protocol.name}://${serverUrl.host}:${serverUrl.port}",
+        fallback = parseFallbackOrigin(fallback, serverUrl.protocol.name, serverUrl.port)?.toString(),
+    )
+
+fun CredentialOrigins.trusts(url: Url): Boolean {
+    val origin = "${url.protocol.name}://${url.host}:${url.port}"
+    return origin.equals(primary, ignoreCase = true) || origin.equals(fallback, ignoreCase = true)
+}

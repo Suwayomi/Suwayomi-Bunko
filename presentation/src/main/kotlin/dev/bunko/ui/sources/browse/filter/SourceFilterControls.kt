@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
@@ -40,7 +39,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,7 +81,7 @@ internal fun FilterSectionHeader(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val count by remember(views) { views.activeCountFlow() }.collectAsState(0)
+    val count by remember(views) { views.activeCountFlow() }.collectAsStateWithLifecycle(0)
     val rotation by animateFloatAsState(if (expanded) 180f else 0f)
     Row(
         modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = Gutter, vertical = 14.dp),
@@ -125,13 +124,12 @@ internal fun FilterDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(modifier.padding(horizontal = Gutter, vertical = 8.dp))
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SelectFilter(
     select: SourceFiltersView.Select,
     modifier: Modifier = Modifier,
 ) {
-    val selected by select.state.collectAsState()
+    val selected by select.state.collectAsStateWithLifecycle()
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(
         expanded = expanded,
@@ -248,7 +246,7 @@ internal fun FilterChips(
 
 @Composable
 private fun CheckBoxChip(checkBox: SourceFiltersView.CheckBox) {
-    val checked by checkBox.state.collectAsState()
+    val checked by checkBox.state.collectAsStateWithLifecycle()
     FilterChip(
         selected = checked,
         onClick = { checkBox.updateState(!checked) },
@@ -260,7 +258,7 @@ private fun CheckBoxChip(checkBox: SourceFiltersView.CheckBox) {
 
 @Composable
 private fun TriStateChip(triState: SourceFiltersView.TriState) {
-    val value by triState.state.collectAsState()
+    val value by triState.state.collectAsStateWithLifecycle()
     val excluded = value == TriStateValue.EXCLUDE
     FilterChip(
         selected = value != TriStateValue.IGNORE,
@@ -301,7 +299,7 @@ internal fun SortOption(
     name: String,
     modifier: Modifier = Modifier,
 ) {
-    val state by sort.state.collectAsState()
+    val state by sort.state.collectAsStateWithLifecycle()
     val selected = state?.index == index
     val ascending = state?.ascending ?: false
     val rotation by animateFloatAsState(if (ascending) 0f else 180f)

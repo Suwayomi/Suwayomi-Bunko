@@ -6,6 +6,8 @@
 
 package dev.bunko.ui.migration
 
+import dev.bunko.ui.base.screenEdges
+import dev.bunko.uicore.theme.BunkoShapes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,12 +26,10 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -49,10 +48,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +70,7 @@ import dev.bunko.ui.base.dialog.AppDialog
 import dev.bunko.ui.base.dialog.DialogButton
 import dev.bunko.ui.base.dialog.DialogContentPadding
 import dev.bunko.ui.base.dialog.DialogMessage
-import dev.bunko.ui.base.dialog.DialogState
+import dev.bunko.ui.base.dialog.rememberDialogState
 import dev.bunko.ui.base.localDateOf
 import dev.bunko.ui.base.navigation.ActionItem
 import dev.bunko.ui.base.navigation.Toolbar
@@ -81,9 +81,9 @@ import dev.bunko.ui.viewModel
 import dev.bunko.uicore.components.EmptyScreen
 import dev.bunko.uicore.components.LoadStateCrossfade
 import dev.bunko.uicore.components.SkeletonList
-import dev.bunko.uicore.components.SkeletonPulseBlock
+import dev.bunko.uicore.components.SkeletonBlock
+import dev.bunko.uicore.components.SkeletonHost
 import dev.bunko.uicore.components.mangaAspectRatio
-import dev.bunko.uicore.components.rememberSkeletonPulse
 import dev.bunko.uicore.image.ImageLoaderImage
 import dev.bunko.uicore.resources.stringResource
 import kotlinx.collections.immutable.persistentListOf
@@ -96,14 +96,14 @@ class MigrationListScreen(
     override fun Content() {
         val vm = viewModel { migrationListViewModel(MigrationListViewModel.Params(mangaIds, sourceIds)) }
         val navigator = LocalNavigator.currentOrThrow
-        val state = vm.state.collectAsState().value
-        val progress = vm.progress.collectAsState().value
+        val state = vm.state.collectAsStateWithLifecycle().value
+        val progress = vm.progress.collectAsStateWithLifecycle().value
         val loaded = state as? MigrationListState.Loaded
         val searching = loaded?.searching ?: true
         val matched = loaded?.matched?.size ?: 0
-        val stopDialog = remember { DialogState() }
-        val confirmDialog = remember { DialogState() }
-        var replace by remember { mutableStateOf(true) }
+        val stopDialog = rememberDialogState()
+        val confirmDialog = rememberDialogState()
+        var replace by rememberSaveable { mutableStateOf(true) }
         val onTop = navigator.lastItem.key == key
 
         LaunchedEffect(vm) { vm.finished.collect { navigator.pop() } }
@@ -113,7 +113,7 @@ class MigrationListScreen(
         Scaffold(
             contentWindowInsets = WindowInsets(0),
             modifier = Modifier.windowInsetsPadding(
-                WindowInsets.statusBars.add(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
+                WindowInsets.screenEdges,
             ),
             topBar = {
                 Toolbar(
@@ -211,7 +211,7 @@ private fun MigrationEntryItem(
             Box(Modifier.weight(1f)) {
                 when (val match = entry.match) {
                     MigrationMatchState.Searching -> MatchPlaceholder(stringResource(MR.strings.migrate_searching), loading = true)
-                    MigrationMatchState.NotFound -> MatchPlaceholder(stringResource(MR.strings.migrate_no_match), loading = false)
+                    is MigrationMatchState.NotFound -> MatchPlaceholder(stringResource(match.failure ?: MR.strings.migrate_no_match), loading = false)
                     is MigrationMatchState.Found -> MigrationEntryCard(match.manga, match.sourceName, match.chapters, onClick = { onOpen(match.manga) })
                 }
             }
@@ -235,14 +235,14 @@ private fun MigrationEntryCard(
     onClick: () -> Unit,
 ) {
     Column(
-        modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(4.dp),
+        modifier.clip(BunkoShapes.Cover).clickable(onClick = onClick).padding(4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ImageLoaderImage(
                 manga,
                 contentDescription = manga.title,
-                modifier = Modifier.height(72.dp).aspectRatio(mangaAspectRatio).clip(RoundedCornerShape(6.dp)),
+                modifier = Modifier.height(72.dp).aspectRatio(mangaAspectRatio).clip(BunkoShapes.Small),
                 contentScale = ContentScale.Crop,
                 filterQuality = FilterQuality.Medium,
             )
@@ -270,7 +270,9 @@ private fun MigrationEntryCard(
 @Composable
 private fun ChapterLine(chapters: ChapterSummary) {
     when (chapters) {
-        ChapterSummary.Loading -> SkeletonPulseBlock(rememberSkeletonPulse(), Modifier.fillMaxWidth(0.7f).height(10.dp))
+        ChapterSummary.Loading -> SkeletonHost(Modifier.fillMaxWidth(0.7f), fadeOut = false) {
+            SkeletonBlock(Modifier.fillMaxWidth().height(10.dp))
+        }
         ChapterSummary.Failed -> Unit
         is ChapterSummary.Loaded -> {
             val latest = chapters.latestNumber?.let(::formatChapterNumber)
@@ -366,7 +368,7 @@ private fun EntryMenu(
 
 @Composable
 private fun MigrationProgressDialog(progress: MigrationProgress) {
-    val state = remember { DialogState(showing = true) }
+    val state = rememberDialogState(showing = true)
     AppDialog(state = state, title = null, dismissible = false) {
         Column(DialogContentPadding.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(

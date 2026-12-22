@@ -6,10 +6,9 @@
 
 package dev.bunko.domain.extension.interactor
 
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.extension.service.ExtensionRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
 import me.tatarka.inject.annotations.Inject
 import okio.FileSystem
 import okio.Path
@@ -19,17 +18,10 @@ import okio.SYSTEM
 class InstallExtensionFile(
     private val extensionRepository: ExtensionRepository,
 ) {
-    suspend fun await(
-        path: Path,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(path)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to install extension from $path" }
+    suspend fun await(path: Path): Result<Unit> =
+        log.logged({ "Failed to install extension from $path" }) {
+            extensionRepository.installExtension(FileSystem.SYSTEM.source(path), "extension.${path.name.substringAfterLast('.', "apk")}")
         }
-        .collect()
-
-    fun asFlow(path: Path) = extensionRepository.installExtension(FileSystem.SYSTEM.source(path), "extension.${path.name.substringAfterLast('.', "apk")}")
 
     companion object {
         private val log = logging()

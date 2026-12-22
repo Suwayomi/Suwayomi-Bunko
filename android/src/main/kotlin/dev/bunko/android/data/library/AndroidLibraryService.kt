@@ -12,24 +12,26 @@ import dev.bunko.android.data.notification.Notifications
 import dev.bunko.android.data.service.ForegroundWhileActiveService
 import dev.bunko.android.util.notificationBuilder
 import dev.bunko.domain.library.model.UpdaterJobsInfo
-import dev.bunko.domain.library.service.LibraryUpdateService
 import dev.bunko.i18n.MR
 import dev.icerock.moko.resources.format
+import dev.bunko.android.AppComponent
 
 class AndroidLibraryService : ForegroundWhileActiveService() {
     override val notificationId = Notifications.ID_LIBRARY_PROGRESS
 
-    override val isActive = LibraryUpdateService.isUpdating
+    private val updates by lazy { AppComponent.getInstance(applicationContext).libraryUpdateService }
 
-    override fun currentNotification() = progressNotification(LibraryUpdateService.jobsInfo.value)
+    override val isActive by lazy { updates.isUpdating }
+
+    override fun currentNotification() = progressNotification(updates.jobsInfo.value)
 
     override suspend fun postProgress() {
-        LibraryUpdateService.jobsInfo.collect { if (it.isRunning) notify(progressNotification(it)) }
+        updates.jobsInfo.collect { if (it.isRunning) notify(progressNotification(it)) }
     }
 
     private val progressBuilder by lazy {
         notificationBuilder(Notifications.CHANNEL_LIBRARY_PROGRESS) {
-            setSmallIcon(R.drawable.ic_round_get_app_24)
+            setSmallIcon(R.drawable.ic_round_sync_24)
             setOnlyAlertOnce(true)
             setOngoing(true)
         }

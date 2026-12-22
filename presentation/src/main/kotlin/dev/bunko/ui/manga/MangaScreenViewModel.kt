@@ -6,13 +6,11 @@
 
 package dev.bunko.ui.manga
 
-import dev.bunko.ui.base.userMessage
+import dev.bunko.ui.base.toastFailure
 import dev.bunko.core.util.DateHandler
-import dev.bunko.domain.category.interactor.AddMangaToCategory
 import dev.bunko.domain.category.interactor.CreateCategory
 import dev.bunko.domain.category.interactor.GetCategories
 import dev.bunko.domain.category.interactor.GetMangaCategories
-import dev.bunko.domain.category.interactor.RemoveMangaFromCategory
 import dev.bunko.domain.category.model.Category
 import dev.bunko.domain.chapter.interactor.DeleteChapterDownload
 import dev.bunko.domain.chapter.interactor.GetChapters
@@ -46,9 +44,8 @@ import dev.bunko.domain.ui.service.UiPreferences
 import dev.bunko.ui.base.chapter.ChapterDownloadItem
 import dev.bunko.ui.base.chapter.ChapterDownloadState
 import dev.bunko.ui.base.chapter.ChapterSelection
-import dev.bunko.ui.base.model.StableHolder
-import dev.bunko.ui.base.offline.OfflineChapters
-import dev.bunko.ui.base.offline.OfflineState
+import dev.bunko.domain.offline.OfflineChapters
+import dev.bunko.domain.offline.model.OfflineState
 import dev.bunko.ui.manga.tracking.MangaTracking
 import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
@@ -62,7 +59,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -78,18 +74,20 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import dev.bunko.core.lang.stateFrom
 import kotlinx.coroutines.launch
 import dev.bunko.ui.manga.accent.CoverAccents
 import dev.bunko.ui.reader.ReaderProgressSync
 import me.tatarka.inject.annotations.Assisted
 import me.tatarka.inject.annotations.Inject
+import dev.bunko.domain.category.interactor.UpdateMangasCategories
 
 @OptIn(FlowPreview::class)
 @Inject
 class MangaScreenViewModel(
     private val dateHandler: DateHandler,
     private val getManga: GetManga,
-    private val refreshManga: RefreshManga,
+    private val refreshMangaInteractor: RefreshManga,
     private val getChapters: GetChapters,
     private val refreshChapters: RefreshChapters,
     private val updateChapter: UpdateChapter,
@@ -99,9 +97,8 @@ class MangaScreenViewModel(
     private val deleteChapterDownload: DeleteChapterDownload,
     private val getCategories: GetCategories,
     private val getMangaCategories: GetMangaCategories,
-    private val addMangaToCategory: AddMangaToCategory,
-    private val createCategory: CreateCategory,
-    private val removeMangaFromCategory: RemoveMangaFromCategory,
+    private val updateMangasCategories: UpdateMangasCategories,
+    private val createCategoryInteractor: CreateCategory,
     private val addMangaToLibrary: AddMangaToLibrary,
     private val removeMangaFromLibrary: RemoveMangaFromLibrary,
     private val getDuplicateLibraryManga: GetDuplicateLibraryManga,
@@ -109,6 +106,7 @@ class MangaScreenViewModel(
     private val offlineChapters: OfflineChapters,
     private val setChapterListOptions: SetChapterListOptions,
     private val getSourceList: GetSourceList,
+    private val downloadService: DownloadService,
     val coverAccents: CoverAccents,
     trackingInteractor: Tracking,
     serverPreferences: ServerPreferences,
@@ -116,14 +114,15 @@ class MangaScreenViewModel(
     libraryPreferences: LibraryPreferences,
     contextWrapper: ContextWrapper,
     @Assisted private val params: Params,
-) : ViewModel(contextWrapper) {
+) : ViewModel(contextWrapper),
+    MangaActions {
     private val _manga = MutableStateFlow<Manga?>(null)
     val manga = _manga.asStateFlow()
 
     private val _chapters = MutableStateFlow<ImmutableList<ChapterDownloadItem>>(persistentListOf())
-    val chapters = _chapters.asStateFlow()
+    private val chapters = _chapters.asStateFlow()
 
-    val offlineStates = offlineChapters.states
+    private val offlineStates = offlineChapters.states
 
     private val chapterDefaults = libraryPreferences.chapterListDefaults()
 
@@ -139,81 +138,111 @@ class MangaScreenViewModel(
         }
     }.stateIn(scope, SharingStarted.Eagerly, chapterDefaults.get())
 
-    val chapterOptionsCustomised = combine(chapterOptions, chapterDefaultsState) { options, default -> options != default }
-        .stateIn(scope, SharingStarted.Eagerly, false)
+    private val chapterOptionsCustomised = combine(chapterOptions, chapterDefaultsState) { options, default -> options != default }
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), false)
 
-    val displayChapters = combine(chapters, chapterOptions, offlineStates) { chapters, options, offline ->
+    private val displayChapters = combine(chapters, chapterOptions, offlineStates) { chapters, options, offline ->
         chapters.applyChapterOptions(options, { it.chapter }) { offline[it.id] == OfflineState.Downloaded }
             .toImmutableList()
-    }.stateIn(scope, SharingStarted.Eagerly, persistentListOf())
+    }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), persistentListOf())
 
-    val scanlators = chapters.map { items -> items.map { it.chapter }.scanlators().toImmutableList() }
-        .stateIn(scope, SharingStarted.Eagerly, persistentListOf())
+    private val scanlators = chapters.map { items -> items.map { it.chapter }.scanlators().toImmutableList() }
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), persistentListOf())
 
     // counted on the groups being read, other filters would open fake gaps
-    val missingChapterCount = combine(chapters, chapterOptions) { chapters, options ->
+    private val missingChapterCount = combine(chapters, chapterOptions) { chapters, options ->
         chapters.map { it.chapter }.withoutExcludedScanlators(options).missingChapterCount()
-    }.stateIn(scope, SharingStarted.Eagerly, 0)
+    }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), 0)
 
-    val resumeChapter = combine(chapters, chapterOptions) { chapters, options ->
+    private val resumeChapter = combine(chapters, chapterOptions) { chapters, options ->
         chapters.withoutExcludedScanlators(options) { it.chapter }
             .filter { !it.chapter.read }
             .minByOrNull { it.chapter.index }
-    }.stateIn(scope, SharingStarted.Eagerly, null)
+    }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
 
     val tracking = MangaTracking(
         scope = scope,
         tracking = trackingInteractor,
         mangaId = params.mangaId,
         serverUrl = { serverPreferences.serverUrl().get().toString() },
-        onError = { toast(it.userMessage.toPlatformString()) },
+        onError = { toastFailure(it) },
     )
 
     private val selection = ChapterSelection()
-    val selectedItems = combine(chapters, selection.ids) { chapters, selectedIds ->
-        chapters.filter { it.isSelected(selectedIds) }.toImmutableList()
+    private val selectedIds = selection.ids
+    private val selectedItems = combine(chapters, selection.ids) { chapters, selectedIds ->
+        chapters.filter { it.chapter.id in selectedIds }.toImmutableList()
     }.stateIn(scope, SharingStarted.Eagerly, persistentListOf())
 
     private val loadingManga = MutableStateFlow(true)
     private val loadingChapters = MutableStateFlow(true)
     private val refreshingChapters = MutableStateFlow(false)
     private val refreshingManga = MutableStateFlow(false)
-    val isLoading = combine(loadingManga, loadingChapters) { manga, chapters -> manga || chapters }
+    private val isLoading = combine(loadingManga, loadingChapters) { manga, chapters -> manga || chapters }
         .stateIn(scope, SharingStarted.Eagerly, true)
-    val isRefreshing = combine(refreshingManga, refreshingChapters) { manga, chapters -> manga || chapters }
+    private val isRefreshing = combine(refreshingManga, refreshingChapters) { manga, chapters -> manga || chapters }
         .stateIn(scope, SharingStarted.Eagerly, false)
 
-    val categories = getCategories.asFlow(true)
+    private val categories = getCategories.asFlow(true)
         .map { it.toImmutableList() }
         .catch {
-            toast(it.userMessage.toPlatformString())
+            toastFailure(it)
             log.warn(it) { "Failed to get categories" }
         }
         .stateIn(scope, SharingStarted.Eagerly, persistentListOf())
 
     private val _mangaCategories = MutableStateFlow<ImmutableList<Category>>(persistentListOf())
-    val mangaCategories = _mangaCategories.asStateFlow()
+    private val mangaCategories = _mangaCategories.asStateFlow()
 
-    val inActionMode = selection.ids.map { it.isNotEmpty() }
-        .stateIn(scope, SharingStarted.Eagerly, false)
-
-    private val chooseCategoriesFlow = MutableSharedFlow<Unit>()
-    val chooseCategoriesFlowHolder = StableHolder(chooseCategoriesFlow.asSharedFlow())
+    private val chooseCategoriesFlow = Channel<Unit>(Channel.BUFFERED)
+    val chooseCategoriesRequests = chooseCategoriesFlow.receiveAsFlow()
 
     private val sourceMissingPrompt = Channel<Unit>(Channel.CONFLATED)
-    val sourceMissingPromptHolder = StableHolder(sourceMissingPrompt.receiveAsFlow())
+    val sourceMissingPrompts = sourceMissingPrompt.receiveAsFlow()
 
     private val _duplicates = MutableStateFlow<ImmutableList<Manga>>(persistentListOf())
-    val duplicates = _duplicates.asStateFlow()
+    private val duplicates = _duplicates.asStateFlow()
 
     private val reloadManga = MutableSharedFlow<Unit>()
     private val reloadChapters = MutableSharedFlow<Unit>()
 
-    val dateTimeFormatter = uiPreferences.dateFormat().changes()
+    private val dateTimeFormatter = uiPreferences.dateFormat().changes()
         .map {
             dateHandler.getDateFormat(it)
         }
         .stateIn(scope, SharingStarted.Eagerly, dateHandler.getDateFormat(uiPreferences.dateFormat().get()))
+
+    val header = scope.stateFrom(manga, isLoading, isRefreshing, duplicates) {
+        MangaHeaderState(manga.value, isLoading.value, isRefreshing.value, duplicates.value)
+    }
+
+    val chapterList = scope.stateFrom(
+        chapters,
+        displayChapters,
+        chapterOptions,
+        chapterOptionsCustomised,
+        scanlators,
+        missingChapterCount,
+        resumeChapter,
+        offlineStates,
+        dateTimeFormatter,
+    ) {
+        ChapterListState(
+            chapters = chapters.value,
+            displayChapters = displayChapters.value,
+            options = chapterOptions.value,
+            optionsCustomised = chapterOptionsCustomised.value,
+            scanlators = scanlators.value,
+            missingCount = missingChapterCount.value,
+            resumeChapter = resumeChapter.value,
+            offlineStates = offlineStates.value,
+            dateTimeFormatter = dateTimeFormatter.value,
+        )
+    }
+
+    val selected = scope.stateFrom(selectedIds, selectedItems) { ChapterSelectionState(selectedIds.value, selectedItems.value) }
+
+    val categoryChoice = scope.stateFrom(categories, mangaCategories) { CategoryChoice(categories.value, mangaCategories.value) }
 
     init {
         tracking.load()
@@ -223,16 +252,14 @@ class MangaScreenViewModel(
             .filterNot { it == LocalOptions.Stored }
             .debounce(OPTIONS_SAVE_DELAY_MS)
             .onEach { local ->
-                setChapterListOptions.await(
-                    params.mangaId,
-                    (local as? LocalOptions.Custom)?.options,
-                    onError = { toast(it.userMessage.toPlatformString()) },
-                )
+                setChapterListOptions.await(params.mangaId, (local as? LocalOptions.Custom)?.options)
+                    .onFailure { toastFailure(it) }
             }
             .launchIn(scope)
 
-        combine(chapters, DownloadService.registerWatch(params.mangaId)) { chapters, downloading ->
-            chapters.forEach { it.updateFrom(downloading) }
+        combine(chapters, downloadService.registerWatch(params.mangaId)) { chapters, downloading ->
+            val byChapter = downloading.associateBy { it.chapter.id }
+            chapters.forEach { it.updateFrom(byChapter[it.chapter.id]) }
         }.launchIn(scope)
 
         var firstMangaLoad = true
@@ -245,7 +272,7 @@ class MangaScreenViewModel(
                 loadingManga.value = false
             }
             .catch {
-                toast(it.userMessage.toPlatformString())
+                toastFailure(it)
                 log.warn(it) { "Error when loading manga" }
                 loadingManga.value = false
             }
@@ -261,21 +288,20 @@ class MangaScreenViewModel(
                 loadingChapters.value = false
             }
             .catch {
-                toast(it.userMessage.toPlatformString())
+                toastFailure(it)
                 log.warn(it) { "Error when getting chapters" }
                 loadingChapters.value = false
             }
             .launchIn(scope)
 
         scope.launch {
-            val mangaCategories = getMangaCategories.await(params.mangaId, onError = { toast(it.userMessage.toPlatformString()) })
-            if (mangaCategories != null) {
-                _mangaCategories.value = mangaCategories.toImmutableList()
-            }
+            getMangaCategories.await(params.mangaId)
+                .onSuccess { _mangaCategories.value = it.toImmutableList() }
+                .onFailure { toastFailure(it) }
         }
 
         scope.launch {
-            val manga = manga.first { it != null }!!
+            val manga = manga.filterNotNull().first()
             if (!manga.initialized) {
                 refreshManga()
             }
@@ -287,15 +313,15 @@ class MangaScreenViewModel(
         }
     }
 
-    private suspend fun isSourceMissing(sourceId: Long) = getSourceList.await()?.none { it.id == sourceId } == true
+    private suspend fun isSourceMissing(sourceId: Long) = getSourceList.await().getOrNull()?.none { it.id == sourceId } == true
 
-    fun loadManga() {
+    override fun loadManga() {
         scope.launch {
             reloadManga.emit(Unit)
         }
     }
 
-    fun loadChapters() {
+    override fun loadChapters() {
         scope.launch {
             reloadChapters.emit(Unit)
         }
@@ -305,54 +331,42 @@ class MangaScreenViewModel(
         _chapters.value = chapters.sortedByDescending { it.index }.toDownloadChapters()
     }
 
-    fun refreshManga() {
+    override fun refreshManga() {
         scope.launch {
             refreshingManga.value = true
-            val manga = refreshManga.await(
-                params.mangaId,
-                onError = {
-                    log.warn(it) { "Error when refreshing manga" }
-                    toast(it.userMessage.toPlatformString())
-                },
-            )
-            if (manga != null) {
-                _manga.value = manga
-            }
+            refreshMangaInteractor.await(params.mangaId)
+                .onSuccess { _manga.value = it }
+                .onFailure { toastFailure(it) }
             refreshingManga.value = false
         }
         scope.launch {
             refreshingChapters.value = true
-            val chapters = refreshChapters.await(
-                params.mangaId,
-                onError = {
-                    log.warn(it) { "Error when refreshing chapters" }
-                    toast(it.userMessage.toPlatformString())
-                },
-            )
-            if (!chapters.isNullOrEmpty()) {
-                updateChapters(progressSync.withPending(chapters))
-            }
+            refreshChapters.await(params.mangaId)
+                .onSuccess { if (it.isNotEmpty()) updateChapters(progressSync.withPending(it)) }
+                .onFailure { toastFailure(it) }
             refreshingChapters.value = false
         }
     }
 
-    fun setCategories() {
+    override fun setCategories() {
         scope.launch {
             manga.value ?: return@launch
-            chooseCategoriesFlow.emit(Unit)
+            chooseCategoriesFlow.send(Unit)
         }
     }
 
-    fun toggleFavorite() {
+    override fun toggleFavorite() {
         if (favoriteToggle?.isActive == true) return
         favoriteToggle = scope.launch {
             manga.value?.let { manga ->
                 if (manga.inLibrary) {
                     _manga.value = manga.copy(inLibrary = false)
-                    val removed = removeMangaFromLibrary.await(listOf(manga.id), onError = { toast(it.userMessage.toPlatformString()) })
-                    if (!removed) _manga.value = manga
+                    removeMangaFromLibrary.await(listOf(manga.id)).onFailure {
+                        toastFailure(it)
+                        _manga.value = manga
+                    }
                 } else {
-                    val duplicates = getDuplicateLibraryManga.await(manga)
+                    val duplicates = getDuplicateLibraryManga.await(manga).getOrNull().orEmpty()
                     if (duplicates.isEmpty()) chooseCategoriesOrAdd() else _duplicates.value = duplicates.toImmutableList()
                 }
             }
@@ -361,11 +375,11 @@ class MangaScreenViewModel(
 
     private var favoriteToggle: Job? = null
 
-    fun addAnyway() {
+    override fun addAnyway() {
         scope.launch { chooseCategoriesOrAdd() }
     }
 
-    fun dismissDuplicates() {
+    override fun dismissDuplicates() {
         _duplicates.value = persistentListOf()
     }
 
@@ -373,49 +387,37 @@ class MangaScreenViewModel(
         if (categories.value.isEmpty()) {
             addFavorite(emptyList(), emptyList())
         } else {
-            chooseCategoriesFlow.emit(Unit)
+            chooseCategoriesFlow.send(Unit)
         }
     }
 
-    fun addFavorite(
+    override fun addFavorite(
         categories: List<Category>,
         oldCategories: List<Category>,
     ) {
         scope.launch {
             manga.value?.let { manga ->
-                if (manga.inLibrary) {
-                    if (oldCategories.isEmpty()) {
-                        removeMangaFromCategory.await(manga.id, 0, onError = { toast(it.userMessage.toPlatformString()) })
-                    } else {
-                        oldCategories.filterNot { old -> categories.any { it.id == old.id } }.forEach {
-                            removeMangaFromCategory.await(manga, it, onError = { toast(it.userMessage.toPlatformString()) })
-                        }
-                    }
-                } else {
+                val pickedIds = categories.map { it.id }
+                val oldIds = if (manga.inLibrary) oldCategories.map { it.id } else emptyList()
+                if (!manga.inLibrary) {
                     _manga.value = manga.copy(inLibrary = true)
-                    val added = addMangaToLibrary.await(manga, onError = { toast(it.userMessage.toPlatformString()) }) != null
-                    if (!added) {
+                    addMangaToLibrary.await(manga).onFailure {
+                        toastFailure(it)
                         _manga.value = manga
                         return@launch
                     }
                 }
-                if (categories.isEmpty()) {
-                    addMangaToCategory.await(manga.id, 0, onError = { toast(it.userMessage.toPlatformString()) })
-                } else {
-                    categories.filterNot { new -> oldCategories.any { it.id == new.id } }.forEach {
-                        addMangaToCategory.await(manga, it, onError = { toast(it.userMessage.toPlatformString()) })
-                    }
-                }
+                updateMangasCategories.await(listOf(manga.id), add = pickedIds - oldIds.toSet(), remove = oldIds - pickedIds.toSet())
+                    .onFailure { toastFailure(it) }
 
-                val mangaCategories = getMangaCategories.await(manga.id, onError = { toast(it.userMessage.toPlatformString()) })
-                if (mangaCategories != null) {
-                    _mangaCategories.value = mangaCategories.toImmutableList()
-                }
+                getMangaCategories.await(manga.id)
+                    .onSuccess { _mangaCategories.value = it.toImmutableList() }
+                    .onFailure { toastFailure(it) }
             }
         }
     }
 
-    suspend fun createCategory(name: String) = createCategory.await(name, onError = { toast(it.userMessage.toPlatformString()) })
+    override suspend fun createCategory(name: String) = createCategoryInteractor.await(name).onFailure { toastFailure(it) }.getOrNull()
 
     private fun setRead(
         chapterIds: List<Long>,
@@ -426,13 +428,13 @@ class MangaScreenViewModel(
         selection.clear()
         scope.launch {
             progressSync.remove(chapterIds)
-            updateChapter.await(chapterIds, listOf(params.mangaId), read = read, onError = ::resyncChapters)
+            updateChapter.await(chapterIds, listOf(params.mangaId), read = read).onFailure { resyncChapters(it) }
         }
     }
 
-    fun markRead(id: Long?) = setRead(pickedIds(id), true)
+    override fun markRead(id: Long?) = setRead(pickedIds(id), true)
 
-    fun markUnread(id: Long?) = setRead(pickedIds(id), false)
+    override fun markUnread(id: Long?) = setRead(pickedIds(id), false)
 
     private fun setBookmarked(
         chapterIds: List<Long>,
@@ -442,17 +444,17 @@ class MangaScreenViewModel(
         editChapters(chapterIds) { it.copy(bookmarked = bookmark) }
         selection.clear()
         scope.launch {
-            updateChapter.await(chapterIds, listOf(params.mangaId), bookmarked = bookmark, onError = ::resyncChapters)
+            updateChapter.await(chapterIds, listOf(params.mangaId), bookmarked = bookmark).onFailure { resyncChapters(it) }
         }
     }
 
-    fun bookmarkChapter(id: Long?) = setBookmarked(pickedIds(id), true)
+    override fun bookmarkChapter(id: Long?) = setBookmarked(pickedIds(id), true)
 
-    fun unBookmarkChapter(id: Long?) = setBookmarked(pickedIds(id), false)
+    override fun unBookmarkChapter(id: Long?) = setBookmarked(pickedIds(id), false)
 
-    fun markPreviousRead(index: Int) = setRead(chapters.value.filter { it.chapter.index <= index }.map { it.chapter.id }, true)
+    override fun markPreviousRead(index: Int) = setRead(chapters.value.filter { it.chapter.index <= index }.map { it.chapter.id }, true)
 
-    private fun pickedIds(id: Long?) = listOfNotNull(id).ifEmpty { selection.ids.value }
+    private fun pickedIds(id: Long?) = listOfNotNull(id).ifEmpty { selection.ids.value.toList() }
 
     private fun pickedChapters(id: Long?) =
         if (id == null) selectedItems.value else listOfNotNull(chapters.value.find { it.chapter.id == id })
@@ -468,41 +470,41 @@ class MangaScreenViewModel(
     }
 
     private suspend fun resyncChapters(error: Throwable) {
-        toast(error.userMessage.toPlatformString())
+        toastFailure(error)
         loadChapters()
     }
 
-    fun downloadChapter(chapterId: Long) {
-        scope.launch { queueChapterDownload.await(chapterId, onError = { toast(it.userMessage.toPlatformString()) }) }
+    override fun downloadChapter(chapterId: Long) {
+        scope.launch { queueChapterDownload.await(chapterId).onFailure { toastFailure(it) } }
     }
 
-    fun deleteDownload(id: Long?) {
+    override fun deleteDownload(id: Long?) {
         val items = pickedChapters(id)
         if (items.isEmpty()) return
         items.forEach { it.setDownloaded(false) }
         if (id == null) selection.clear()
         scope.launch {
-            deleteChapterDownload.await(items.map { it.chapter.id }, listOf(params.mangaId), onError = ::resyncChapters)
+            deleteChapterDownload.await(items.map { it.chapter.id }, listOf(params.mangaId)).onFailure { resyncChapters(it) }
         }
     }
 
-    fun saveOffline(id: Long?) {
+    override fun saveOffline(id: Long?) {
         val picked = pickedChapters(id).map { it.chapter }
         manga.value?.let { offlineChapters.download(it, picked) }
         if (id == null) selection.clear()
     }
 
-    fun removeOffline(id: Long?) {
+    override fun removeOffline(id: Long?) {
         offlineChapters.delete(pickedChapters(id).map { it.chapter })
         if (id == null) selection.clear()
     }
 
-    fun saveUnreadOffline(count: Int?) {
+    override fun saveUnreadOffline(count: Int?) {
         val fresh = distinctUnread(readableChapters().map { it.chapter }).filter { it.id !in offlineStates.value }
         manga.value?.let { offlineChapters.download(it, if (count == null) fresh else fresh.take(count)) }
     }
 
-    fun stopDownloadingChapter(chapterId: Long) {
+    override fun stopDownloadingChapter(chapterId: Long) {
         scope.launch {
             chapters.value.find { it.chapter.id == chapterId }
                 ?.stopDownloading(stopChapterDownload)
@@ -511,45 +513,45 @@ class MangaScreenViewModel(
 
     private val displayedIds get() = displayChapters.value.map { it.chapter.id }
 
-    fun selectAll() = selection.selectAll(displayedIds)
+    override fun selectAll() = selection.selectAll(displayedIds)
 
-    fun invertSelection() = selection.invert(displayedIds)
+    override fun invertSelection() = selection.invert(displayedIds)
 
-    fun selectChapter(id: Long) = selection.select(id)
+    override fun selectChapter(id: Long) = selection.select(id)
 
-    fun longPressChapter(id: Long) = selection.extendTo(id, displayedIds)
+    override fun longPressChapter(id: Long) = selection.extendTo(id, displayedIds)
 
-    fun unselectChapter(id: Long) = selection.unselect(id)
+    override fun unselectChapter(id: Long) = selection.unselect(id)
 
-    fun clearSelection() = selection.clear()
+    override fun clearSelection() = selection.clear()
 
-    fun setUnreadFilter(state: FilterState) = editOptions { it.copy(unread = state) }
+    override fun setUnread(state: FilterState) = editOptions { it.copy(unread = state) }
 
-    fun setDownloadedFilter(state: FilterState) = editOptions { it.copy(downloaded = state) }
+    override fun setDownloaded(state: FilterState) = editOptions { it.copy(downloaded = state) }
 
-    fun setBookmarkedFilter(state: FilterState) = editOptions { it.copy(bookmarked = state) }
+    override fun setBookmarked(state: FilterState) = editOptions { it.copy(bookmarked = state) }
 
-    fun setScanlatorShown(
+    override fun setScanlatorShown(
         scanlator: String,
         shown: Boolean,
     ) = editOptions {
         it.copy(excludedScanlators = if (shown) it.excludedScanlators - scanlator else it.excludedScanlators + scanlator)
     }
 
-    fun showAllScanlators() = editOptions { it.copy(excludedScanlators = emptySet()) }
+    override fun showAllScanlators() = editOptions { it.copy(excludedScanlators = emptySet()) }
 
-    fun setSort(sort: ChapterSort) =
+    override fun setSort(sort: ChapterSort) =
         editOptions {
             if (it.sort == sort) it.copy(descending = !it.descending) else it.copy(sort = sort)
         }
 
-    fun setDisplay(display: ChapterDisplay) = editOptions { it.copy(display = display) }
+    override fun setDisplay(display: ChapterDisplay) = editOptions { it.copy(display = display) }
 
-    fun setOptionsAsDefault() {
+    override fun setAsDefault() {
         chapterDefaults.set(chapterOptions.value.asDefault())
     }
 
-    fun resetOptions() {
+    override fun reset() {
         localOptions.value = LocalOptions.FollowDefault
     }
 
@@ -559,19 +561,19 @@ class MangaScreenViewModel(
 
     private fun readableChapters() = _chapters.value.withoutExcludedScanlators(chapterOptions.value) { it.chapter }
 
-    fun downloadChapters() {
-        val selectedIds = selection.ids.value
+    override fun downloadChapters() {
+        val selectedIds = selection.ids.value.toList()
         scope.launch {
             batchChapterDownload.await(selectedIds)
             selection.clear()
         }
     }
 
-    fun downloadNext(next: Int) = download(readableChapters().notDownloaded().filter { !it.chapter.read }.takeLast(next))
+    override fun downloadNext(next: Int) = download(readableChapters().notDownloaded().filter { !it.chapter.read }.takeLast(next))
 
-    fun downloadUnread() = download(readableChapters().notDownloaded().filter { !it.chapter.read })
+    override fun downloadUnread() = download(readableChapters().notDownloaded().filter { !it.chapter.read })
 
-    fun downloadAll() = download(_chapters.value.notDownloaded())
+    override fun downloadAll() = download(_chapters.value.notDownloaded())
 
     private fun download(items: List<ChapterDownloadItem>) {
         scope.launch { batchChapterDownload.await(items.map { it.chapter.id }) }

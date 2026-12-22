@@ -6,11 +6,11 @@
 
 package dev.bunko.ui.migration
 
+import dev.bunko.ui.base.toastFailure
 import androidx.compose.runtime.Immutable
 import dev.bunko.domain.source.interactor.GetSourceList
 import dev.bunko.domain.source.model.Source
 import dev.bunko.domain.source.service.CatalogPreferences
-import dev.bunko.ui.base.userMessage
 import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
 import kotlinx.collections.immutable.ImmutableList
@@ -46,11 +46,9 @@ class MigrationConfigViewModel(
     private val catalogPreferences: CatalogPreferences,
     contextWrapper: ContextWrapper,
 ) : ViewModel(contextWrapper) {
-    val chapters = catalogPreferences.migrateChapters().asStateFlow()
-    val categories = catalogPreferences.migrateCategories().asStateFlow()
-    val tracking = catalogPreferences.migrateTracking().asStateFlow()
-    val entrySettings = catalogPreferences.migrateEntrySettings().asStateFlow()
-    val deleteDownloads = catalogPreferences.migrateDeleteDownloads().asStateFlow()
+    val options = MigrationOptionPref.entries
+        .map { MigrationOptionToggle(it, it.preference(catalogPreferences).asStateFlow()) }
+        .toImmutableList()
     val keywords = catalogPreferences.migrationKeywords().asStateFlow()
     val hideUnmatched = catalogPreferences.migrationHideUnmatched().asStateFlow()
     val hideNotNewer = catalogPreferences.migrationHideNotNewer().asStateFlow()
@@ -76,7 +74,7 @@ class MigrationConfigViewModel(
 
     init {
         scope.launch {
-            val sources = getSourceList.await(onError = { toast(it.userMessage.toPlatformString()) })
+            val sources = getSourceList.await().onFailure { toastFailure(it) }.getOrNull()
             if (!catalogPreferences.migrationSources().isSet()) {
                 val pinnedIds = pinned.value
                 selected.value = sources.orEmpty().filter { it.id.toString() in pinnedIds }.map { it.id }

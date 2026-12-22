@@ -7,12 +7,10 @@
 package dev.bunko.domain.library.interactor
 
 import dev.bunko.domain.ServerListeners
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.library.service.LibraryRepository
 import dev.bunko.domain.manga.model.Manga
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.singleOrNull
 import me.tatarka.inject.annotations.Inject
 
 @Inject
@@ -20,33 +18,15 @@ class AddMangaToLibrary(
     private val libraryRepository: LibraryRepository,
     private val serverListeners: ServerListeners,
 ) {
-    suspend fun await(
-        mangaId: Long,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(mangaId)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to add $mangaId to library" }
-        }
-        .singleOrNull()
+    suspend fun await(mangaId: Long): Result<Unit> = log.logged({ "Failed to add $mangaId to library" }) { add(mangaId) }
 
-    suspend fun await(
-        manga: Manga,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(manga)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to add ${manga.title}(${manga.id}) to library" }
-        }
-        .singleOrNull()
+    suspend fun await(manga: Manga): Result<Unit> =
+        log.logged({ "Failed to add ${manga.title}(${manga.id}) to library" }) { add(manga.id) }
 
-    fun asFlow(mangaId: Long) =
+    private suspend fun add(mangaId: Long) {
         libraryRepository.addMangaToLibrary(mangaId)
-            .onEach { serverListeners.updateManga(mangaId) }
-
-    fun asFlow(manga: Manga) =
-        libraryRepository.addMangaToLibrary(manga.id)
-            .onEach { serverListeners.updateManga(manga.id) }
+        serverListeners.updateManga(mangaId)
+    }
 
     companion object {
         private val log = logging()

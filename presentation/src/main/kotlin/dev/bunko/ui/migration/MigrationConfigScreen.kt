@@ -6,6 +6,8 @@
 
 package dev.bunko.ui.migration
 
+import dev.bunko.ui.base.screenEdges
+import dev.bunko.uicore.theme.BunkoShapes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -23,13 +25,12 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -43,7 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,13 +72,13 @@ class MigrationConfigScreen(
     override fun Content() {
         val vm = viewModel { migrationConfigViewModel() }
         val navigator = LocalNavigator.currentOrThrow
-        val state = vm.state.collectAsState().value
+        val state = vm.state.collectAsStateWithLifecycle().value
         val selectedIds = (state as? MigrationConfigState.Loaded)?.selectedIds.orEmpty()
 
         Scaffold(
             contentWindowInsets = WindowInsets(0),
             modifier = Modifier.windowInsetsPadding(
-                WindowInsets.statusBars.add(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
+                WindowInsets.screenEdges,
             ),
             topBar = { Toolbar(stringResource(MR.plurals.migrate_config_title, mangaIds.size, mangaIds.size)) },
             floatingActionButton = {
@@ -114,20 +115,16 @@ private fun MigrationConfigList(
             .asPaddingValues(),
     ) {
         item(key = "data", contentType = "header") { ListSectionHeader(stringResource(MR.strings.migrate_config_data)) }
-        item(key = "chapters", contentType = "pref") { SwitchPreference(vm.chapters, stringResource(MR.strings.migrate_option_chapters)) }
-        item(key = "categories", contentType = "pref") { SwitchPreference(vm.categories, stringResource(MR.strings.migrate_option_categories)) }
-        item(key = "tracking", contentType = "pref") { SwitchPreference(vm.tracking, stringResource(MR.strings.migrate_option_tracking)) }
-        item(key = "entrySettings", contentType = "pref") { SwitchPreference(vm.entrySettings, stringResource(MR.strings.migrate_option_entry_settings)) }
-        item(key = "downloads", contentType = "pref") {
+        items(vm.options, key = { it.option.name }, contentType = { "pref" }) { toggle ->
             SwitchPreference(
-                vm.deleteDownloads,
-                stringResource(MR.strings.migrate_option_delete_downloads),
-                subtitle = stringResource(MR.strings.migrate_option_migrate_only),
+                toggle.state,
+                stringResource(toggle.option.title),
+                subtitle = toggle.option.subtitle?.let { stringResource(it) },
             )
         }
         item(key = "options", contentType = "header") { ListSectionHeader(stringResource(MR.strings.migrate_config_options)) }
         item(key = "keywords", contentType = "pref") {
-            val keywords = vm.keywords.collectAsState().value
+            val keywords = vm.keywords.collectAsStateWithLifecycle().value
             EditTextPreference(
                 vm.keywords,
                 stringResource(MR.strings.migrate_keywords),
@@ -196,7 +193,7 @@ private fun MigrationTargetSourceItem(
         ImageLoaderImage(
             data = source,
             contentDescription = source.displayName,
-            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)),
+            modifier = Modifier.size(36.dp).clip(BunkoShapes.Cover),
             filterQuality = FilterQuality.Medium,
         )
         Spacer(Modifier.width(12.dp))

@@ -6,12 +6,9 @@
 
 package dev.bunko.domain.schedule
 
-import io.ktor.client.HttpClient
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
+import dev.bunko.domain.base.AniList
+import dev.bunko.domain.server.ExternalHttp
 import io.ktor.client.statement.bodyAsText
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -22,17 +19,14 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 internal class AniListStatuses(
-    private val client: HttpClient,
+    private val http: ExternalHttp,
     private val json: Json,
 ) {
     suspend fun lookup(ids: Collection<Long>): Map<Long, AniListStatus> =
         ids.distinct().chunked(PER_PAGE).flatMap { chunk -> page(chunk) }.toMap()
 
     private suspend fun page(ids: List<Long>): List<Pair<Long, AniListStatus>> {
-        val response = client.post(API) {
-            contentType(ContentType.Application.Json)
-            setBody(statusQuery(ids))
-        }
+        val response = AniList.post(http, statusQuery(ids))
         check(response.status.isSuccess()) { "AniList HTTP ${response.status.value}" }
         return json.decodeFromString<Response>(response.bodyAsText()).data?.page?.media.orEmpty()
             .mapNotNull { media -> media.status?.let(::parseStatus)?.let { media.id to it } }
@@ -51,7 +45,6 @@ internal class AniListStatuses(
     private data class Media(val id: Long, val status: String? = null)
 
     private companion object {
-        const val API = "https://graphql.anilist.co"
         const val PER_PAGE = 50
     }
 }

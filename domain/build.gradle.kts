@@ -1,5 +1,3 @@
-import org.jetbrains.compose.compose
-
 plugins {
     id(libs.plugins.android.library.get().pluginId)
     id(libs.plugins.kotlin.android.get().pluginId)
@@ -22,20 +20,20 @@ dependencies {
     api(libs.serialization.json.core)
     api(libs.kotlinInject.runtime)
     api(libs.ktor.core)
-    api(libs.ktor.okHttp)
     api(libs.ktor.contentNegotiation)
     api(libs.ktor.serialization.json)
-    api(libs.ktor.logging)
     api(libs.ktor.websockets)
     api(libs.okio)
     api(libs.dateTime)
-    api(compose("org.jetbrains.compose.runtime:runtime"))
     api(projects.core)
-    api(projects.i18n)
     ksp(libs.kotlinInject.compiler)
+    testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.ktor.mock)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.coroutines.test)
 }
 
 android {
     namespace = "dev.bunko.domain"
-    appBuildConfig(project)
+    appBuildConfig()
 }

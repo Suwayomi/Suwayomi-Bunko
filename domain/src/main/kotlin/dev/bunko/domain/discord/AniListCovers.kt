@@ -6,13 +6,10 @@
 
 package dev.bunko.domain.discord
 
-import io.ktor.client.HttpClient
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
+import dev.bunko.domain.base.AniList
+import dev.bunko.domain.server.ExternalHttp
 import io.ktor.client.statement.bodyAsText
-import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -30,15 +27,12 @@ sealed interface CoverLookup {
 }
 
 internal class AniListCovers(
-    private val client: HttpClient,
+    private val http: ExternalHttp,
     private val json: Json,
 ) {
     suspend fun lookup(title: String): CoverLookup =
         try {
-            val response = client.post(API) {
-                contentType(ContentType.Application.Json)
-                setBody(coverQuery(title))
-            }
+            val response = AniList.post(http, coverQuery(title))
             when {
                 response.status == HttpStatusCode.NotFound -> CoverLookup.NotFound
                 !response.status.isSuccess() -> CoverLookup.Failed(IllegalStateException("HTTP ${response.status.value}"))
@@ -65,10 +59,6 @@ internal class AniListCovers(
 
     @Serializable
     private data class CoverImage(val extraLarge: String? = null, val large: String? = null)
-
-    private companion object {
-        const val API = "https://graphql.anilist.co"
-    }
 }
 
 internal fun coverQuery(title: String): String =

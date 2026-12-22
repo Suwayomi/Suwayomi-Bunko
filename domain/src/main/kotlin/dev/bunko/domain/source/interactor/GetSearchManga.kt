@@ -6,12 +6,12 @@
 
 package dev.bunko.domain.source.interactor
 
+import dev.bunko.domain.base.logged
+import dev.bunko.domain.source.model.MangaPage
 import dev.bunko.domain.source.model.Source
 import dev.bunko.domain.source.model.sourcefilters.SourceFilter
 import dev.bunko.domain.source.service.SourceRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.singleOrNull
 import me.tatarka.inject.annotations.Inject
 
 @Inject
@@ -23,52 +23,20 @@ class GetSearchManga(
         page: Int,
         searchTerm: String?,
         filters: List<SourceFilter>?,
-        onError: suspend (Throwable) -> Unit = {
-        },
-    ) = asFlow(source.id, page, searchTerm, filters)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to get search results from ${source.displayName} on page $page with query '$searchTerm'" }
+    ): Result<MangaPage> =
+        log.logged({ "Failed to get search results from ${source.displayName} on page $page with query '$searchTerm'" }) {
+            sourceRepository.getSearchResults(source.id, page, searchTerm?.ifBlank { null }, filters)
         }
-        .singleOrNull()
 
     suspend fun await(
         sourceId: Long,
         searchTerm: String?,
         page: Int,
         filters: List<SourceFilter>?,
-        onError: suspend (Throwable) -> Unit = {
-        },
-    ) = asFlow(sourceId, page, searchTerm, filters)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to get search results from $sourceId on page $page with query '$searchTerm'" }
+    ): Result<MangaPage> =
+        log.logged({ "Failed to get search results from $sourceId on page $page with query '$searchTerm'" }) {
+            sourceRepository.getSearchResults(sourceId, page, searchTerm?.ifBlank { null }, filters)
         }
-        .singleOrNull()
-
-    fun asFlow(
-        source: Source,
-        page: Int,
-        searchTerm: String?,
-        filters: List<SourceFilter>?,
-    ) = sourceRepository.getSearchResults(
-        source.id,
-        page,
-        searchTerm?.ifBlank { null },
-        filters,
-    )
-
-    fun asFlow(
-        sourceId: Long,
-        page: Int,
-        searchTerm: String?,
-        filters: List<SourceFilter>?,
-    ) = sourceRepository.getSearchResults(
-        sourceId,
-        page,
-        searchTerm?.ifBlank { null },
-        filters,
-    )
 
     companion object {
         private val log = logging()

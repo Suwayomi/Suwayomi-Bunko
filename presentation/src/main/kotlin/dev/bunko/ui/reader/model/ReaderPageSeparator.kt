@@ -9,4 +9,6 @@ package dev.bunko.ui.reader.model
 data class ReaderPageSeparator(
     val previousChapter: ReaderChapter?,
     val nextChapter: ReaderChapter?,
-) : ReaderItem()
+) : ReaderItem() {
+    val key: String = "separator:${previousChapter?.chapter?.id}:${nextChapter?.chapter?.id}"
+}

@@ -6,14 +6,14 @@
 
 package dev.bunko.domain.global.service
 
+import dev.bunko.domain.base.MetaKey
 import dev.bunko.domain.global.model.GlobalMeta
-import kotlinx.coroutines.flow.Flow
 
 interface GlobalRepository {
-    fun getGlobalMeta(): Flow<GlobalMeta>
+    suspend fun getGlobalMeta(): GlobalMeta
 
-    fun updateGlobalMeta(
-        key: String,
+    suspend fun updateGlobalMeta(
+        key: MetaKey,
         value: String,
-    ): Flow<Unit>
+    )
 }

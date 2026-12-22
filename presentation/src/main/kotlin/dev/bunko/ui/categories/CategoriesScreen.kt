@@ -6,33 +6,23 @@
 
 package dev.bunko.ui.categories
 
+import dev.bunko.ui.base.screen.BaseScreen
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.bunko.ui.categories.components.CategoriesScreenContent
 import dev.bunko.ui.viewModel
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.ScreenKey
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
-import kotlin.jvm.Transient
 
-class CategoriesScreen(
-    @Transient
-    private val notifyFinished: (() -> Unit)? = null,
-) : Screen {
-    override val key: ScreenKey = uniqueScreenKey
-
+class CategoriesScreen : BaseScreen() {
     @Composable
     override fun Content() {
         val vm = viewModel { categoryViewModel() }
         CategoriesScreenContent(
-            categories = vm.categories.collectAsState().value,
-            updateRemoteCategories = vm::updateRemoteCategories,
+            categories = vm.categories.collectAsStateWithLifecycle().value,
             moveCategoryUp = vm::moveUp,
             moveCategoryDown = vm::moveDown,
             renameCategory = vm::renameCategory,
             deleteCategory = vm::deleteCategory,
             createCategory = vm::createCategory,
-            notifyFinished = notifyFinished,
         )
     }
 }

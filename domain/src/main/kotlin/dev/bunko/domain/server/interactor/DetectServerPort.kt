@@ -6,7 +6,9 @@
 
 package dev.bunko.domain.server.interactor
 
+import dev.bunko.core.axiom.SUWAYOMI_PORT
 import dev.bunko.domain.server.HttpNoAuth
+import dev.bunko.domain.server.NetworkFailure
 import dev.bunko.domain.server.hasExplicitPort
 import dev.bunko.domain.server.model.parseServerUrl
 import dev.bunko.domain.server.model.serverResource
@@ -37,9 +39,9 @@ class DetectServerPort(
         if (hasExplicitPort(if ("://" in trimmed) trimmed else "http://$trimmed")) return null
         val base = parseServerUrl(trimmed, 0, pathPrefix) ?: return null
         val candidates = if (base.protocol == URLProtocol.HTTPS) {
-            listOf(HTTPS_PORT, SUWAYOMI_PORT)
+            listOf(URLProtocol.HTTPS.defaultPort, SUWAYOMI_PORT)
         } else {
-            listOf(SUWAYOMI_PORT, HTTP_PORT)
+            listOf(SUWAYOMI_PORT, URLProtocol.HTTP.defaultPort)
         }
         return coroutineScope {
             val probes = candidates.map { port -> port to async { answers(parseServerUrl(trimmed, port, pathPrefix)?.toString()) } }
@@ -57,14 +59,14 @@ class DetectServerPort(
                     setBody(TextContent(PROBE_QUERY, ContentType.Application.Json))
                 }
                 when {
-                    response.status.value in AUTH_STATUS -> true
+                    NetworkFailure.isAuthStatus(response.status.value) -> true
                     response.status.isSuccess() -> response.bodyAsText().let { "\"data\"" in it || "\"errors\"" in it }
                     else -> false
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ResponseException) {
-                e.response.status.value in AUTH_STATUS
+                NetworkFailure.isAuthStatus(e.response.status.value)
             } catch (e: Exception) {
                 false
             }
@@ -72,10 +74,6 @@ class DetectServerPort(
     }
 
     private companion object {
-        const val SUWAYOMI_PORT = 4567
-        const val HTTPS_PORT = 443
-        const val HTTP_PORT = 80
-        val AUTH_STATUS = setOf(401, 403)
         val PROBE_TIMEOUT = 4.seconds
         const val PROBE_QUERY = """{"query":"{ aboutServer { name } }"}"""
     }

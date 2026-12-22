@@ -6,7 +6,7 @@
 
 package dev.bunko.ui.offline
 
-import dev.bunko.ui.base.offline.OfflineChapterMeta
+import dev.bunko.domain.offline.model.OfflineChapterMeta
 import java.io.File
 
 class OfflineManga(

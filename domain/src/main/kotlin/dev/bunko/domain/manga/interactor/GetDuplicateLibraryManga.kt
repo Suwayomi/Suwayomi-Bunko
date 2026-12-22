@@ -7,29 +7,31 @@
 package dev.bunko.domain.manga.interactor
 
 import com.diamondedge.logging.logging
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.library.service.LibraryRepository
 import dev.bunko.domain.manga.model.Manga
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.singleOrNull
 import me.tatarka.inject.annotations.Inject
 
 @Inject
 class GetDuplicateLibraryManga(
     private val libraryRepository: LibraryRepository,
 ) {
-    suspend fun await(manga: Manga): List<Manga> {
-        val title = manga.title.replace(bracketed, " ").replace(spaces, " ").trim { !it.isLetterOrDigit() }
-        if (title.isEmpty()) return emptyList()
-        return libraryRepository.getLibraryMangaWithTitle(title)
-            .catch { log.warn(it) { "Failed to find library duplicates of ${manga.title}(${manga.id})" } }
-            .singleOrNull()
-            ?.filter { it.id != manga.id }
-            .orEmpty()
+    suspend fun await(manga: Manga): Result<List<Manga>> {
+        val title = searchTitle(manga.title)
+        if (title.isEmpty()) return Result.success(emptyList())
+        return log.logged({ "Failed to find library duplicates of ${manga.title}(${manga.id})" }) {
+            libraryRepository.getLibraryMangaWithTitle(title).filter { it.id != manga.id }
+        }
     }
 
     companion object {
         private val log = logging()
-        private val spaces = Regex("""\s+""")
-        private val bracketed = Regex("""[(\[][^)\]]*[)\]]""")
+
+        internal fun searchTitle(title: String): String =
+            FindMigrationMatch.withoutBrackets(title)
+                .split(FindMigrationMatch.spaces)
+                .filter { it.isNotEmpty() }
+                .joinToString(" ")
+                .trim { !it.isLetterOrDigit() }
     }
 }

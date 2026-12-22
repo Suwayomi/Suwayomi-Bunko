@@ -1,0 +1,64 @@
+fragment SyncSettingsFragment on SettingsType {
+  syncDataCategories
+  syncDataChapters
+  syncDataHistory
+  syncDataManga
+  syncDataTracking
+  syncInterval
+  syncYomiApiKey
+  syncYomiEnabled
+  syncYomiHost
+}
+
+query GetSyncSettings {
+  settings {
+    ...SyncSettingsFragment
+  }
+}
+
+mutation SetSyncSettings(
+  $syncDataCategories: Boolean = null,
+  $syncDataChapters: Boolean = null,
+  $syncDataHistory: Boolean = null,
+  $syncDataManga: Boolean = null,
+  $syncDataTracking: Boolean = null,
+  $syncInterval: Duration = null,
+  $syncYomiApiKey: String = null,
+  $syncYomiEnabled: Boolean = null,
+  $syncYomiHost: String = null
+) {
+  setSettings(
+    input: {
+      settings: {
+        syncDataCategories: $syncDataCategories,
+        syncDataChapters: $syncDataChapters,
+        syncDataHistory: $syncDataHistory,
+        syncDataManga: $syncDataManga,
+        syncDataTracking: $syncDataTracking,
+        syncInterval: $syncInterval,
+        syncYomiApiKey: $syncYomiApiKey,
+        syncYomiEnabled: $syncYomiEnabled,
+        syncYomiHost: $syncYomiHost
+      }
+    }
+  ) {
+    settings {
+      ...SyncSettingsFragment
+    }
+  }
+}
+
+query LastSyncStatus {
+  lastSyncStatus {
+    endDate
+    errorMessage
+    startDate
+    state
+  }
+}
+
+mutation StartSync {
+  startSync(input: {}) {
+    result
+  }
+}

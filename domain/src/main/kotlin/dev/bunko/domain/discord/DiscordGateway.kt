@@ -6,14 +6,15 @@
 
 package dev.bunko.domain.discord
 
+import dev.bunko.core.cadence.DISCORD_SEND_GAP
 import dev.bunko.core.lang.throwIfCancellation
+import dev.bunko.domain.server.ExternalHttp
 import com.diamondedge.logging.logging
 import dev.bunko.domain.discord.model.GatewayMessage
 import dev.bunko.domain.discord.model.Identify
 import dev.bunko.domain.discord.model.OpCode
 import dev.bunko.domain.discord.model.OutgoingMessage
 import dev.bunko.domain.discord.model.Presence
-import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.websocket.Frame
@@ -26,6 +27,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -34,7 +37,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlin.random.Random
-import kotlin.time.Duration.Companion.seconds
 
 internal sealed interface SessionEnd {
     data object AuthFailed : SessionEnd
@@ -43,7 +45,7 @@ internal sealed interface SessionEnd {
 }
 
 internal class DiscordGateway(
-    private val client: HttpClient,
+    private val http: ExternalHttp,
     private val json: Json,
 ) {
     private var sessionId: String? = null
@@ -60,14 +62,14 @@ internal class DiscordGateway(
         var end: SessionEnd = SessionEnd.Dropped
         val resumeId = sessionId
         val url = resumeUrl?.takeIf { resumeId != null }?.let { "$it/?v=10&encoding=json" } ?: GATEWAY
-        client.webSocket(url) {
+        http.value.webSocket(url) {
             val ready = CompletableDeferred<Unit>()
             var heartbeat: Job? = null
             var ackPending = false
             var leaving = false
             val updates = launch {
                 ready.await()
-                presence.spaced(PRESENCE_GAP).collect { send(OpCode.PRESENCE_UPDATE, it, Presence.serializer()) }
+                presence.spaced(DISCORD_SEND_GAP).collect { send(OpCode.PRESENCE_UPDATE, it, Presence.serializer()) }
             }
             try {
                 for (frame in incoming) {
@@ -162,13 +164,12 @@ internal class DiscordGateway(
     }
 
     private suspend fun DefaultClientWebSocketSession.sendHeartbeat(seq: Int?) {
-        send(Frame.Text("""{"op":${OpCode.HEARTBEAT},"d":${seq ?: "null"}}"""))
+        send(OpCode.HEARTBEAT, seq?.let(::JsonPrimitive) ?: JsonNull, JsonElement.serializer())
     }
 
     private companion object {
         val log = logging()
         const val GATEWAY = "wss://gateway.discord.gg/?v=10&encoding=json"
         const val AUTH_FAILED: Short = 4004
-        val PRESENCE_GAP = 5.seconds
     }
 }

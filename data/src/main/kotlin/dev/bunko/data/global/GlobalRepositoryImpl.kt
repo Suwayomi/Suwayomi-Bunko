@@ -6,45 +6,29 @@
 
 package dev.bunko.data.global
 
+import dev.bunko.data.util.answered
+import dev.bunko.data.util.fetch
+import dev.bunko.data.util.mutate
 import dev.bunko.data.ApolloAppClient
 import dev.bunko.data.graphql.GetGlobalMetaQuery
 import dev.bunko.data.graphql.SetGlobalMetaMutation
+import dev.bunko.domain.base.MetaKey
+import dev.bunko.domain.base.MetaValues
 import dev.bunko.domain.global.model.GlobalMeta
 import dev.bunko.domain.global.service.GlobalRepository
-import com.apollographql.apollo.ApolloClient
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 
 class GlobalRepositoryImpl(
-    private val apolloAppClient: ApolloAppClient,
+    private val apollo: ApolloAppClient,
 ) : GlobalRepository {
-    val apolloClient: ApolloClient
-        get() = apolloAppClient.value
+    override suspend fun getGlobalMeta(): GlobalMeta {
+        val values = MetaValues.of(apollo.fetch(GetGlobalMetaQuery()).metas.nodes) { it.key to it.value }
+        return GlobalMeta(historyClearedAt = values[MetaKey.HistoryClearedAt]?.toLongOrNull() ?: 0)
+    }
 
-    override fun getGlobalMeta(): Flow<GlobalMeta> =
-        apolloClient.query(
-            GetGlobalMetaQuery(),
-        )
-            .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                val metas = data.metas.nodes
-                GlobalMeta(
-                    example = metas.find { it.key == "example" }?.value?.toIntOrNull() ?: 0,
-                    historyClearedAt = metas.find { it.key == GlobalMeta.KEY_HISTORY_CLEARED_AT }?.value?.toLongOrNull() ?: 0,
-                )
-            }
-
-    override fun updateGlobalMeta(
-        key: String,
+    override suspend fun updateGlobalMeta(
+        key: MetaKey,
         value: String,
-    ): Flow<Unit> =
-        apolloClient.mutation(
-            SetGlobalMetaMutation(key, value),
-        )
-            .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                data.setGlobalMeta!!.clientMutationId
-            }
+    ) {
+        apollo.mutate(SetGlobalMetaMutation(key.key, value)).setGlobalMeta.answered("save the setting")
+    }
 }

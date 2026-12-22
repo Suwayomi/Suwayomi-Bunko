@@ -1,5 +1,6 @@
 package dev.bunko.data.util
 
+import dev.bunko.core.budget.APOLLO_MEMORY_CACHE_BYTES
 import android.content.Context
 import com.apollographql.apollo.ApolloCall
 import com.apollographql.apollo.api.ApolloResponse
@@ -33,7 +34,6 @@ private const val CACHE_PREFIX = "apollo_"
 private val SQLITE_SUFFIXES = listOf("", "-wal", "-shm", "-journal")
 private const val PROBE_KEY = "bunko:probe"
 private const val MAX_RECOVERIES = 1
-private const val FALLBACK_MEMORY_BYTES = 8 * 1024 * 1024
 
 internal fun cacheFileName(
     origins: CredentialOrigins,
@@ -61,12 +61,13 @@ private fun Context.pruneApolloCaches(keep: String) {
 internal fun apolloCacheFactory(
     context: Context,
     fileName: String,
+    pruneOthers: Boolean,
 ): NormalizedCacheFactory =
     object : NormalizedCacheFactory() {
         override fun create(): NormalizedCache =
             ResilientNormalizedCache(
                 open = {
-                    context.pruneApolloCaches(fileName)
+                    if (pruneOthers) context.pruneApolloCaches(fileName)
                     SqlNormalizedCacheFactory(context, fileName, useNoBackupDirectory = true).create()
                 },
                 wipe = { context.deleteApolloCache(fileName) },
@@ -102,20 +103,25 @@ internal class ResilientNormalizedCache(
     private val open: () -> NormalizedCache,
     private val wipe: () -> Unit,
 ) : NormalizedCache() {
+    @Volatile
     private var delegate: NormalizedCache? = null
+    private val lock = Any()
     private var recoveries = 0
 
-    @Synchronized
     private fun <T> guarded(
         fallback: T,
         block: (NormalizedCache) -> T,
     ): T {
-        val cache = delegate ?: openOrRecover().also { delegate = it }
+        val cache = delegate ?: synchronized(lock) { delegate ?: openOrRecover().also { delegate = it } }
         return try {
             block(cache)
         } catch (e: Exception) {
-            log.warn(e) { "Apollo cache operation failed, resetting the cache" }
-            delegate = recover()
+            synchronized(lock) {
+                if (delegate === cache) {
+                    log.warn(e) { "Apollo cache operation failed, resetting the cache" }
+                    delegate = recover()
+                }
+            }
             fallback
         }
     }
@@ -142,7 +148,7 @@ internal class ResilientNormalizedCache(
         }
     }
 
-    private fun memoryFallback(): NormalizedCache = MemoryCacheFactory(maxSizeBytes = FALLBACK_MEMORY_BYTES).create()
+    private fun memoryFallback(): NormalizedCache = MemoryCacheFactory(maxSizeBytes = APOLLO_MEMORY_CACHE_BYTES.toInt()).create()
 
     override fun loadRecord(
         key: String,

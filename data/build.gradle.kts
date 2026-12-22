@@ -25,18 +25,26 @@ dependencies {
     api(libs.ktor.websockets)
     api(libs.okio)
     api(libs.dateTime)
+    implementation(libs.ktor.okHttp)
+    implementation(libs.ktor.logging)
+    implementation(libs.ktor.contentNegotiation)
+    implementation(libs.ktor.serialization.json)
     implementation(libs.apollo.runtime)
     implementation(libs.apollo.cache)
     implementation(libs.apollo.cache.sqlite)
-    implementation(libs.apollo.engine.ktor)
     api(projects.core)
     api(projects.i18n)
     api(projects.domain)
     ksp(libs.kotlinInject.compiler)
+    testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.ktor.mock)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.coroutines.test)
 }
 
 android {
     namespace = "dev.bunko.data"
+    buildFeatures.buildConfig = true
 }
 
 apollo {

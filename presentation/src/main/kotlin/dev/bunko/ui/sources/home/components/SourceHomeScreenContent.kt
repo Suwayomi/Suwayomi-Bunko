@@ -6,24 +6,20 @@
 
 package dev.bunko.ui.sources.home.components
 
+import dev.bunko.uicore.theme.BunkoShapes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.PushPin
@@ -43,13 +39,15 @@ import androidx.compose.ui.unit.dp
 import dev.bunko.domain.source.model.Source
 import dev.bunko.i18n.MR
 import dev.bunko.ui.base.ListSectionHeader
-import dev.bunko.ui.main.components.bottomNav
+import dev.bunko.uicore.components.bottomBars
+import dev.bunko.ui.sources.components.ChipTone
 import dev.bunko.ui.sources.components.SourceStatusChip
 import dev.bunko.ui.sources.home.SourceUI
 import dev.bunko.uicore.components.EmptyScreen
 import dev.bunko.uicore.components.LoadStateCrossfade
 import dev.bunko.uicore.components.SkeletonList
 import dev.bunko.uicore.image.ImageLoaderImage
+import dev.bunko.ui.base.label
 import dev.bunko.uicore.resources.stringResource
 import kotlinx.collections.immutable.ImmutableList
 
@@ -75,20 +73,22 @@ private fun SourceHomeList(
     onTogglePinned: (Source) -> Unit,
 ) {
     if (loading) {
-        SkeletonList(coverHeight = 44.dp, lines = 2, coverAspectRatio = 1f, coverShape = RoundedCornerShape(10.dp))
+        SkeletonList(coverHeight = 44.dp, lines = 2, coverAspectRatio = 1f, coverShape = BunkoShapes.Icon)
     } else if (sources.isEmpty()) {
         EmptyScreen(stringResource(MR.strings.sources_empty), icon = Icons.Outlined.Explore)
     } else {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = WindowInsets.bottomNav.add(
-                WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
-            ).asPaddingValues(),
+            contentPadding = WindowInsets.bottomBars.asPaddingValues(),
         ) {
             sources.forEach { sourceUI ->
                 when (sourceUI) {
-                    is SourceUI.Header -> stickyHeader(key = "header-${sourceUI.header}", contentType = "header") {
-                        ListSectionHeader(sourceUI.header)
+                    SourceUI.PinnedHeader -> stickyHeader(key = "header-pinned", contentType = "header") {
+                        ListSectionHeader(stringResource(MR.strings.pinned))
+                    }
+
+                    is SourceUI.Header -> stickyHeader(key = "header-${sourceUI.language.key}", contentType = "header") {
+                        ListSectionHeader(sourceUI.language.label())
                     }
 
                     is SourceUI.SourceItem -> item(key = sourceUI.source.id, contentType = "source") {
@@ -122,7 +122,7 @@ private fun SourceItem(
         ImageLoaderImage(
             data = source,
             contentDescription = source.displayName,
-            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)),
+            modifier = Modifier.size(44.dp).clip(BunkoShapes.Icon),
             filterQuality = FilterQuality.Medium,
         )
         Spacer(Modifier.width(12.dp))
@@ -139,7 +139,7 @@ private fun SourceItem(
             ) {
                 if (source.lang != Source.LOCAL_SOURCE_LANG) SourceStatusChip(source.lang.uppercase())
                 if (source.isNsfw) {
-                    SourceStatusChip("18+", color = MaterialTheme.colorScheme.error)
+                    SourceStatusChip("18+", tone = ChipTone.Error)
                 }
             }
         }

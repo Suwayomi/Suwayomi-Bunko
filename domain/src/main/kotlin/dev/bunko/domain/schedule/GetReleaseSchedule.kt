@@ -10,21 +10,18 @@ import com.diamondedge.logging.logging
 import dev.bunko.core.di.AppScope
 import dev.bunko.domain.library.service.LibraryRepository
 import dev.bunko.domain.manga.model.Manga
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.HttpTimeout
+import dev.bunko.domain.server.ExternalHttp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.flow.first
+import dev.bunko.domain.base.logged
 import kotlinx.serialization.json.Json
 import me.tatarka.inject.annotations.Inject
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.seconds
 
 data class ScheduledSeries(
     val manga: Manga,
@@ -37,32 +34,20 @@ data class ScheduledSeries(
 class GetReleaseSchedule(
     private val libraryRepository: LibraryRepository,
     private val statusStore: AniListStatusStore,
+    externalHttp: ExternalHttp,
+    json: Json,
 ) {
-    private val aniList by lazy {
-        AniListStatuses(
-            HttpClient(OkHttp) {
-                install(HttpTimeout) {
-                    connectTimeoutMillis = 10.seconds.inWholeMilliseconds
-                    requestTimeoutMillis = 20.seconds.inWholeMilliseconds
-                }
-            },
-            Json { ignoreUnknownKeys = true },
-        )
-    }
+    private val aniList = AniListStatuses(externalHttp, json)
 
     private val cacheLock = Mutex()
     private var cached: Map<Long, StoredStatus>? = null
 
     suspend fun await(refresh: Boolean = false): Result<List<ScheduledSeries>> =
-        try {
+        log.logged({ "Failed to get the release schedule" }) {
             val now = Clock.System.now().toEpochMilliseconds()
-            val histories = libraryRepository.getReleaseHistory(since = now - WINDOW.inWholeMilliseconds).first()
+            val histories = libraryRepository.getReleaseHistory(since = now - WINDOW.inWholeMilliseconds)
             val statuses = aniListStatuses(histories, now, refresh)
-            Result.success(histories.map { ScheduledSeries(it.manga, it.categoryIds, estimateRelease(it, statuses[it.aniListId], now)) })
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
+            histories.map { ScheduledSeries(it.manga, it.categoryIds, estimateRelease(it, statuses[it.aniListId], now)) }
         }
 
     private suspend fun aniListStatuses(

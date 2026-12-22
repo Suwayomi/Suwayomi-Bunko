@@ -7,7 +7,6 @@
 package dev.bunko.domain.server.model
 
 import dev.bunko.core.prefs.Preference
-import dev.bunko.core.prefs.getAsFlow
 import dev.bunko.domain.server.hasExplicitPort
 import io.ktor.http.URLBuilder
 import io.ktor.http.URLProtocol
@@ -17,8 +16,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 
 // always joins with a single '/', so a path like "@evil.host/x" can never become the authority
@@ -56,9 +57,13 @@ class ServerUrlPreference(
     override fun get(): Url = parseServerUrl(server.get(), port.get(), pathPrefix.get()) ?: defaultValue()
 
     override fun set(value: Url) {
-        server.set(value.protocol.name + "://" + value.host)
-        port.set(value.port)
-        pathPrefix.set(value.encodedPath)
+        server.setIfChanged(value.protocol.name + "://" + value.host)
+        port.setIfChanged(value.port)
+        pathPrefix.setIfChanged(value.encodedPath)
+    }
+
+    private fun <T> Preference<T>.setIfChanged(value: T) {
+        if (!isSet() || get() != value) set(value)
     }
 
     override fun isSet(): Boolean = server.isSet() || port.isSet() || pathPrefix.isSet()
@@ -74,10 +79,12 @@ class ServerUrlPreference(
             port = this@ServerUrlPreference.port.defaultValue()
         }.build()
 
-    override fun changes(): Flow<Url> =
-        combine(server.getAsFlow(), port.getAsFlow(), pathPrefix.getAsFlow()) { server, port, pathPrefix ->
-            parseServerUrl(server, port, pathPrefix) ?: defaultValue()
-        }.drop(1)
+    override fun values(): Flow<Url> =
+        merge(server.values(), port.values(), pathPrefix.values())
+            .map { get() }
+            .distinctUntilChanged()
 
-    override fun stateIn(scope: CoroutineScope): StateFlow<Url> = changes().stateIn(scope, SharingStarted.Eagerly, get())
+    override fun changes(): Flow<Url> = values().drop(1)
+
+    override fun stateIn(scope: CoroutineScope): StateFlow<Url> = values().stateIn(scope, SharingStarted.Eagerly, get())
 }

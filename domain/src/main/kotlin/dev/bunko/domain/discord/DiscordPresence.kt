@@ -7,17 +7,17 @@
 package dev.bunko.domain.discord
 
 import com.diamondedge.logging.logging
+import dev.bunko.core.cadence.BACKGROUND_GRACE
+import dev.bunko.core.cadence.DISCORD_RECONNECT
 import dev.bunko.core.di.AppScope
+import dev.bunko.core.lang.lingering
 import dev.bunko.core.prefs.getAsFlow
 import dev.bunko.domain.discord.model.DiscordStatus
 import dev.bunko.domain.discord.model.Presence
 import dev.bunko.domain.discord.model.ReadingActivity
 import dev.bunko.domain.discord.service.DiscordPreferences
+import dev.bunko.domain.server.ExternalHttp
 import dev.bunko.domain.ui.service.UiPreferences
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -36,11 +36,8 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import me.tatarka.inject.annotations.Inject
-import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -50,6 +47,7 @@ import kotlin.time.Duration.Companion.seconds
 class DiscordPresence(
     private val preferences: DiscordPreferences,
     private val uiPreferences: UiPreferences,
+    http: ExternalHttp,
 ) {
     private val reading = MutableStateFlow<ReadingActivity?>(null)
 
@@ -59,21 +57,11 @@ class DiscordPresence(
         ignoreUnknownKeys = true
     }
 
-    private val client by lazy {
-        HttpClient(OkHttp) {
-            install(WebSockets) { pingIntervalMillis = 30.seconds.inWholeMilliseconds }
-            install(HttpTimeout) {
-                connectTimeoutMillis = 10.seconds.inWholeMilliseconds
-                requestTimeoutMillis = 20.seconds.inWholeMilliseconds
-            }
-        }
-    }
-    private val api by lazy { DiscordApi(client, json) }
-    private val gateway by lazy { DiscordGateway(client, json) }
-    private val aniList by lazy { AniListCovers(client, json) }
+    private val api = DiscordApi(http, json)
+    private val gateway = DiscordGateway(http, json)
+    private val aniList = AniListCovers(http, json)
 
-    private val coverCache = mutableMapOf<Long, String?>()
-    private val coverLock = Mutex()
+    private val covers = CoverCache()
 
     fun setReading(activity: ReadingActivity?) {
         reading.value = activity
@@ -90,12 +78,9 @@ class DiscordPresence(
         val visible: Boolean,
     )
 
-    fun start(scope: CoroutineScope, foreground: StateFlow<Boolean>, labels: PresenceLabels) {
+    fun start(scope: CoroutineScope, foreground: StateFlow<Boolean>, labels: () -> PresenceLabels) {
         preferences.dropStaleLink()
-        val inUse = foreground.transformLatest {
-            if (!it) delay(BACKGROUND_GRACE)
-            emit(it)
-        }
+        val inUse = foreground.lingering(BACKGROUND_GRACE)
         val shown = combine(
             preferences.enabled().getAsFlow(),
             uiPreferences.incognito().getAsFlow(),
@@ -121,9 +106,9 @@ class DiscordPresence(
         }
     }
 
-    private suspend fun keepConnected(session: Session, shown: StateFlow<Boolean>, labels: PresenceLabels) = coroutineScope {
+    private suspend fun keepConnected(session: Session, shown: StateFlow<Boolean>, labels: () -> PresenceLabels) = coroutineScope {
         val presence = presences(session, shown, labels).stateIn(this)
-        var backoff = MIN_BACKOFF
+        var failures = 0
         try {
             while (true) {
                 if (!applyStatus(session)) return@coroutineScope
@@ -140,9 +125,8 @@ class DiscordPresence(
                     rejected()
                     return@coroutineScope
                 }
-                if (Clock.System.now() - started > STABLE_SESSION) backoff = MIN_BACKOFF
-                delay(backoff * (1 + Random.nextDouble(JITTER)))
-                backoff = (backoff * 2).coerceAtMost(MAX_BACKOFF)
+                if (Clock.System.now() - started > STABLE_SESSION) failures = 0
+                delay(DISCORD_RECONNECT.jittered(failures++))
             }
         } finally {
             gateway.forgetSession()
@@ -171,7 +155,7 @@ class DiscordPresence(
         return true
     }
 
-    private fun presences(session: Session, shown: StateFlow<Boolean>, labels: PresenceLabels): Flow<Presence> {
+    private fun presences(session: Session, shown: StateFlow<Boolean>, labels: () -> PresenceLabels): Flow<Presence> {
         val since = Clock.System.now().toEpochMilliseconds()
         return combine(
             reading,
@@ -184,7 +168,7 @@ class DiscordPresence(
         }.mapLatest { (reading, showCover, options, visible) ->
             val cover = if (visible && showCover && reading != null) cover(session.token, reading) else null
             Presence(
-                activities = if (visible) listOf(presenceActivity(reading, cover, since, labels, options, APPLICATION_ID)) else emptyList(),
+                activities = if (visible) listOf(presenceActivity(reading, cover, since, labels(), options, APPLICATION_ID)) else emptyList(),
                 status = session.status.wire,
                 afk = session.status != DiscordStatus.Online,
                 since = 0,
@@ -193,15 +177,13 @@ class DiscordPresence(
     }
 
     private suspend fun cover(token: String, reading: ReadingActivity): String? {
-        coverLock.withLock {
-            if (reading.mangaId in coverCache) return coverCache[reading.mangaId]
-        }
+        (covers.get(reading.mangaId) as? CoverCache.Cover.Known)?.let { return it.asset }
         val url = when (val found = aniList.lookup(reading.mangaTitle)) {
             is CoverLookup.Found -> found.url
-            CoverLookup.NotFound -> return remember(reading.mangaId, null)
+            CoverLookup.NotFound -> return null.also { covers.answer(reading.mangaId, null) }
             is CoverLookup.Failed -> {
                 log.info { "AniList cover lookup failed: ${found.cause.message}" }
-                return null
+                return null.also { covers.failed(reading.mangaId) }
             }
         }
         val asset = try {
@@ -210,13 +192,9 @@ class DiscordPresence(
             throw e
         } catch (e: Exception) {
             log.info { "Discord external asset failed: ${e.message}" }
-            return null
+            return null.also { covers.failed(reading.mangaId) }
         }
-        return remember(reading.mangaId, asset)
-    }
-
-    private suspend fun remember(mangaId: Long, asset: String?): String? {
-        coverLock.withLock { coverCache[mangaId] = asset }
+        covers.answer(reading.mangaId, asset)
         return asset
     }
 
@@ -225,11 +203,7 @@ class DiscordPresence(
 
         const val APPLICATION_ID = "1573027689168896120"
 
-        val BACKGROUND_GRACE = 30.seconds
-        val MIN_BACKOFF = 5.seconds
-        val MAX_BACKOFF = 5.minutes
         val STABLE_SESSION = 1.minutes
         val CLEAR_LINGER = 6.seconds
-        const val JITTER = 0.25
     }
 }

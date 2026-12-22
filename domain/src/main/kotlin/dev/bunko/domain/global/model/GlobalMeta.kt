@@ -6,16 +6,9 @@
 
 package dev.bunko.domain.global.model
 
-import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Immutable
 data class GlobalMeta(
-    val example: Int = 0,
     val historyClearedAt: Long = 0,
-) {
-    companion object {
-        const val KEY_HISTORY_CLEARED_AT = "@@bunkoHistoryClearedAt"
-    }
-}
+)

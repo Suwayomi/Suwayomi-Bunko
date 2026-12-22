@@ -21,12 +21,6 @@ fun Color.tone(): Double {
     return lab[0]
 }
 
-fun Color.chroma(): Double {
-    val lab = DoubleArray(3)
-    ColorUtils.colorToLAB(toArgb(), lab)
-    return hypot(lab[1], lab[2])
-}
-
 fun Color.atTone(
     tone: Double,
     maxChroma: Double = Double.MAX_VALUE,
@@ -45,5 +39,3 @@ fun Color.atTone(
     }
     return Color(ColorUtils.LABToColor(target, 0.0, 0.0))
 }
-
-fun Color.onColor(): Color = if (tone() >= 60) atTone(12.0, 24.0) else atTone(98.0, 6.0)

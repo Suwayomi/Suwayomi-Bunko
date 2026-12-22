@@ -27,12 +27,12 @@ import dev.bunko.i18n.MR
 import dev.bunko.ui.base.dialog.AppDialog
 import dev.bunko.ui.base.dialog.DialogButton
 import dev.bunko.ui.base.dialog.DialogContentPadding
-import dev.bunko.ui.base.dialog.DialogState
+import dev.bunko.ui.base.dialog.rememberDialogState
 import dev.bunko.uicore.resources.stringResource
 
 // shown by the caller, which also decides when a successful confirm closes them
 @Composable
-private fun rememberShownDialog() = remember { DialogState(showing = true) }
+private fun rememberShownDialog() = rememberDialogState(showing = true)
 
 @Composable
 internal fun CredentialsDialog(

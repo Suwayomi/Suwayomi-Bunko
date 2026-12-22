@@ -6,9 +6,7 @@
 
 package dev.bunko.domain.chapter.model
 
-import androidx.compose.runtime.Immutable
 
-@Immutable
 data class Chapter(
     val id: Long,
     val url: String,
@@ -28,14 +26,9 @@ data class Chapter(
     val downloaded: Boolean,
     val meta: ChapterMeta,
 ) {
-    @Immutable
     data class ChapterMeta(
         val bunkoPageOffset: Int = 0,
         val historyHiddenAt: Long = 0,
     )
-
-    companion object {
-        const val META_HISTORY_HIDDEN_AT = "@@bunkoHistoryHiddenAt"
-    }
 }
 

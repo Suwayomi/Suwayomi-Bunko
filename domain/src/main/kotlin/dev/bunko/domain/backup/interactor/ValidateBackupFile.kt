@@ -6,10 +6,10 @@
 
 package dev.bunko.domain.backup.interactor
 
+import dev.bunko.domain.backup.model.BackupValidationResult
 import dev.bunko.domain.backup.service.BackupRepository
+import dev.bunko.domain.base.logged
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.singleOrNull
 import me.tatarka.inject.annotations.Inject
 import okio.Path
 
@@ -17,17 +17,8 @@ import okio.Path
 class ValidateBackupFile(
     private val backupRepository: BackupRepository,
 ) {
-    suspend fun await(
-        file: Path,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(file)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to validate backup ${file.name}" }
-        }
-        .singleOrNull()
-
-    fun asFlow(file: Path) = backupRepository.validateBackup(file)
+    suspend fun await(file: Path): Result<BackupValidationResult> =
+        log.logged({ "Failed to validate backup ${file.name}" }) { backupRepository.validateBackup(file) }
 
     companion object {
         private val log = logging()

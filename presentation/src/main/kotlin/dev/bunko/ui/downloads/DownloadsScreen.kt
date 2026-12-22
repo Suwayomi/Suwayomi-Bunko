@@ -6,27 +6,26 @@
 
 package dev.bunko.ui.downloads
 
+import dev.bunko.ui.base.screen.BaseScreen
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.bunko.ui.downloads.components.DownloadsScreenContent
 import dev.bunko.ui.manga.MangaScreen
 import dev.bunko.ui.viewModel
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.ScreenKey
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 
-class DownloadsScreen : Screen {
-    override val key: ScreenKey = uniqueScreenKey
-
+class DownloadsScreen : BaseScreen() {
     @Composable
     override fun Content() {
-        val vm = viewModel { downloadsViewModel(false) }
+        val vm = viewModel { downloadsViewModel() }
         val navigator = LocalNavigator.currentOrThrow
         DownloadsScreenContent(
-            downloadQueue = vm.downloadQueue.collectAsState().value,
-            downloadStatus = vm.downloaderStatus.collectAsState().value,
+            downloadQueue = vm.downloadQueue.collectAsStateWithLifecycle().value,
+            downloadStatus = vm.downloaderStatus.collectAsStateWithLifecycle().value,
+            serviceStatus = vm.serviceStatus.collectAsStateWithLifecycle().value,
+            serviceError = vm.serviceError.collectAsStateWithLifecycle().value,
+            reconnect = vm::reconnect,
             startDownloading = vm::start,
             pauseDownloading = vm::pause,
             clearQueue = vm::clear,

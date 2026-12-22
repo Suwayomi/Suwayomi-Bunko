@@ -9,3 +9,9 @@ mutation UpdateCategory($categories: [Int!]!) {
     clientMutationId
   }
 }
+
+mutation StopUpdate {
+  updateStop(input: {}) {
+    clientMutationId
+  }
+}

@@ -9,17 +9,9 @@ query GetMangaCategories($id: Int!) {
   }
 }
 
-mutation AddMangaToCategories($id: Int!, $addToCategories: [Int!]!) {
-  updateMangaCategories(
-    input: {id: $id, patch: {addToCategories: $addToCategories}}
-  ) {
-    clientMutationId
-  }
-}
-
-mutation RemoveMangaFromCategories($id: Int!, $removeFromCategories: [Int!]!) {
-  updateMangaCategories(
-    input: {id: $id, patch: {removeFromCategories: $removeFromCategories}}
+mutation UpdateMangasCategories($ids: [Int!]!, $add: [Int!]!, $remove: [Int!]!) {
+  updateMangasCategories(
+    input: {ids: $ids, patch: {addToCategories: $add, removeFromCategories: $remove}}
   ) {
     clientMutationId
   }
@@ -68,13 +60,5 @@ query GetCategoryManga($categoryId: Int!) {
       }
       totalCount
     }
-  }
-}
-
-mutation SetCategoryMeta($categoryId: Int!, $key: String!, $value: String!) {
-  setCategoryMeta(
-    input: {meta: {categoryId: $categoryId, key: $key, value: $value}}
-  ) {
-    clientMutationId
   }
 }

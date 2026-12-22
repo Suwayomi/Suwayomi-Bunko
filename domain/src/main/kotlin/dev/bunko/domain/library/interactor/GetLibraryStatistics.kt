@@ -6,27 +6,18 @@
 
 package dev.bunko.domain.library.interactor
 
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.library.model.LibraryStatistics
 import dev.bunko.domain.library.service.LibraryRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.singleOrNull
 import me.tatarka.inject.annotations.Inject
 
 @Inject
 class GetLibraryStatistics(
     private val libraryRepository: LibraryRepository,
 ) {
-    suspend fun await(onError: suspend (Throwable) -> Unit = {}): LibraryStatistics? =
-        asFlow()
-            .catch {
-                onError(it)
-                log.warn(it) { "Failed to get library statistics" }
-            }
-            .singleOrNull()
-
-    fun asFlow(): Flow<LibraryStatistics> = libraryRepository.getStatistics()
+    suspend fun await(): Result<LibraryStatistics> =
+        log.logged({ "Failed to get library statistics" }) { libraryRepository.getStatistics() }
 
     companion object {
         private val log = logging()

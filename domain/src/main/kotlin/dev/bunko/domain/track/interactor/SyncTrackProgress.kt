@@ -10,14 +10,12 @@ import com.diamondedge.logging.logging
 import dev.bunko.core.di.AppScope
 import dev.bunko.core.lang.throwIfCancellation
 import dev.bunko.domain.track.service.TrackRepository
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.tatarka.inject.annotations.Inject
+import dev.bunko.core.di.ApplicationScope
 
 // marking a chapter read over graphql only stores the flag; trackers sync on trackProgress.
 // reads arriving while a sync is running collapse into one follow-up per manga instead of a call each
@@ -25,8 +23,8 @@ import me.tatarka.inject.annotations.Inject
 @Inject
 class SyncTrackProgress(
     private val trackRepository: TrackRepository,
+    scope: ApplicationScope,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val pending = MutableStateFlow(emptySet<Long>())
     private val wake = Channel<Unit>(Channel.CONFLATED)
 

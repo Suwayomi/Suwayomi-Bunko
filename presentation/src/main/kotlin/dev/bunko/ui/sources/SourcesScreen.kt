@@ -6,20 +6,16 @@
 
 package dev.bunko.ui.sources
 
+import dev.bunko.ui.base.screen.BaseScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.ScreenKey
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 
-class SourcesScreen : Screen {
-    override val key: ScreenKey = uniqueScreenKey
-
+class SourcesScreen : BaseScreen() {
     @Composable
     override fun Content() {
-        val browse = remember { BrowseScreen(initialTab = 0) }
+        val browse = remember { BrowseScreen(BrowseTab.Sources) }
         LocalNavigator.currentOrThrow.saveableState("sourcesHome", browse) {
             browse.Content()
         }

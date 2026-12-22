@@ -6,6 +6,7 @@
 
 package dev.bunko.ui.library.components
 
+import dev.bunko.uicore.theme.BunkoShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,8 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -23,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,7 +29,6 @@ import androidx.compose.ui.util.fastForEachIndexed
 import dev.bunko.domain.category.model.Category
 import kotlinx.collections.immutable.ImmutableList
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryTabs(
     pagerState: PagerState,
@@ -68,7 +65,7 @@ fun LibraryTabs(
     }
 }
 
-private val CountPillShape = RoundedCornerShape(100)
+private val CountPillShape = BunkoShapes.Pill
 
 @Composable
 fun CountPill(
@@ -76,12 +73,12 @@ fun CountPill(
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 14.sp,
 ) {
-    val alpha = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) 0.12f else 0.08f
     Text(
         text = text,
         fontSize = fontSize,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
-            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = alpha), CountPillShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest, CountPillShape)
             .padding(horizontal = 6.dp, vertical = 1.dp),
     )
 }

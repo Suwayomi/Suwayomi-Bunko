@@ -6,10 +6,14 @@
 
 package dev.bunko.ui.reader.viewer
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,11 +25,11 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -36,15 +40,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.bunko.domain.reader.model.Direction
-import dev.bunko.ui.base.model.StableHolder
-import dev.bunko.ui.reader.ChapterSeparator
-import dev.bunko.ui.reader.ReaderImage
 import dev.bunko.ui.reader.model.MoveTo
 import dev.bunko.ui.reader.model.PageMove
 import dev.bunko.ui.reader.model.ReaderChapter
 import dev.bunko.ui.reader.model.ReaderItem
 import dev.bunko.ui.reader.model.ReaderPage
-import dev.bunko.ui.reader.model.ReaderPageSeparator
 import dev.bunko.uicore.components.HorizontalScrollbar
 import dev.bunko.uicore.components.VerticalScrollbar
 import dev.bunko.uicore.components.rememberScrollbarAdapter
@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.mapLatest
+import kotlin.math.abs
 
 @Composable
 fun ContinuousReader(
@@ -64,11 +65,11 @@ fun ContinuousReader(
     direction: Direction,
     maxSize: Int,
     padding: Int,
-    currentPage: ReaderItem?,
-    currentPageOffset: Int,
+    initialPage: ReaderItem?,
+    initialPageOffset: Int,
     loadingModifier: Modifier,
     pageContentScale: ContentScale,
-    pageEmitterHolder: StableHolder<SharedFlow<PageMove>>,
+    pageMoves: SharedFlow<PageMove>,
     retry: (ReaderPage) -> Unit,
     progress: (ReaderItem) -> Unit,
     updateLastPageReadOffset: (Int) -> Unit,
@@ -77,12 +78,22 @@ fun ContinuousReader(
     autoScrollSpeed: Int,
 ) {
     BoxWithConstraints(modifier then Modifier.fillMaxSize()) {
-        val state = rememberLazyListState(pages.indexOf(currentPage).coerceAtLeast(1), currentPageOffset)
+        val initialIndex = remember { pages.indexOf(initialPage).coerceAtLeast(1) }
+        val state = remember { LazyListState(initialIndex) }
+        LaunchedEffect(state) {
+            val page = pages.getOrNull(initialIndex) as? ReaderPage
+            if (page != null && initialPageOffset > 0) state.offsetOnceDecoded(page, initialPageOffset)
+        }
+        val laidOut = remember { arrayOf(pages) }
+        SideEffect {
+            if (laidOut[0] !== pages) state.keepPlace(laidOut[0], pages)
+            laidOut[0] = pages
+        }
         val density = LocalDensity.current
         val currentPages by rememberUpdatedState(pages)
         val pageStep by rememberUpdatedState(with(density) { maxHeight.toPx() } * PAGE_STEP)
-        LaunchedEffect(state, pageEmitterHolder) {
-            pageEmitterHolder.item
+        LaunchedEffect(state, pageMoves) {
+            pageMoves
                 .mapLatest { pageMove ->
                     when (pageMove) {
                         is PageMove.Direction -> when (pageMove.moveTo) {
@@ -109,23 +120,11 @@ fun ContinuousReader(
                 currentUpdateOffset(state.progressItemOffset())
             }
         }
+        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { currentUpdateOffset(state.progressItemOffset()) }
         LaunchedEffect(state) {
-            var anchor: Pair<Any, Int>? = null
-            var itemCount = -1
             var reported: ReaderItem? = null
             snapshotFlow { state.layoutInfo }.collect { info ->
-                val first = info.visibleItemsInfo.firstOrNull() ?: return@collect
-                val previous = anchor
-                if (previous != null && info.totalItemsCount != itemCount && first.key != previous.first) {
-                    val index = currentPages.indexOfFirst { readerItemKey(it) == previous.first }
-                    if (index >= 0) {
-                        state.scrollToItem(index, previous.second)
-                        return@collect
-                    }
-                }
-                anchor = first.key to (info.viewportStartOffset - first.offset)
-                itemCount = info.totalItemsCount
-                val last = currentPages.getOrNull(info.visibleItemsInfo.last().index) ?: return@collect
+                val last = currentPages.getOrNull(info.visibleItemsInfo.lastOrNull()?.index ?: return@collect) ?: return@collect
                 if (last != reported) {
                     reported = last
                     currentProgress(last)
@@ -152,60 +151,67 @@ fun ContinuousReader(
             Direction.Down -> PaddingValues(bottom = padding.dp)
         }
 
-        when (direction.isVertical) {
-            true -> {
-                LazyColumn(
-                    state = state,
-                    reverseLayout = direction == Direction.Up,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    items(
-                        modifier = Modifier.fillMaxWidth()
-                            .padding(contentPadding),
-                        pages = pages,
-                        imageModifier = imageModifier,
-                        loadingModifier = loadingModifier,
-                        pageContentScale = pageContentScale,
-                        retry = retry,
-                        requestPreloadChapter = requestPreloadChapter,
-                    )
-                }
-                VerticalScrollbar(
-                    modifier = Modifier.align(Alignment.CenterEnd)
-                        .fillMaxHeight(),
-                    adapter = rememberScrollbarAdapter(state),
-                    reverseLayout = direction == Direction.Up,
-                )
-            }
-
-            false -> {
-                LazyRow(
-                    state = state,
-                    reverseLayout = direction == Direction.Left,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxHeight(),
-                ) {
-                    items(
-                        modifier = Modifier.fillMaxHeight()
-                            .padding(contentPadding),
-                        pages = pages,
-                        imageModifier = imageModifier,
-                        loadingModifier = loadingModifier,
-                        pageContentScale = pageContentScale,
-                        retry = retry,
-                        requestPreloadChapter = requestPreloadChapter,
-                    )
-                }
-                HorizontalScrollbar(
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth(),
-                    adapter = rememberScrollbarAdapter(state),
-                    reverseLayout = direction == Direction.Left,
-                )
-            }
+        val content: LazyListScope.() -> Unit = {
+            items(
+                modifier = (if (direction.isVertical) Modifier.fillMaxWidth() else Modifier.fillMaxHeight()).padding(contentPadding),
+                pages = pages,
+                imageModifier = imageModifier,
+                loadingModifier = loadingModifier,
+                pageContentScale = pageContentScale,
+                retry = retry,
+                requestPreloadChapter = requestPreloadChapter,
+            )
+        }
+        if (direction.isVertical) {
+            LazyColumn(
+                state = state,
+                reverseLayout = direction == Direction.Up,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth(),
+                content = content,
+            )
+            VerticalScrollbar(
+                modifier = Modifier.align(Alignment.CenterEnd)
+                    .fillMaxHeight(),
+                adapter = rememberScrollbarAdapter(state),
+                reverseLayout = direction == Direction.Up,
+            )
+        } else {
+            LazyRow(
+                state = state,
+                reverseLayout = direction == Direction.Left,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxHeight(),
+                content = content,
+            )
+            HorizontalScrollbar(
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+                adapter = rememberScrollbarAdapter(state),
+                reverseLayout = direction == Direction.Left,
+            )
         }
     }
+}
+
+private suspend fun LazyListState.offsetOnceDecoded(
+    page: ReaderPage,
+    offset: Int,
+) {
+    page.bitmapInfo.first { it != null }
+    withFrameNanos { }
+    withFrameNanos { }
+    val first = layoutInfo.visibleItemsInfo.firstOrNull() ?: return
+    if (first.key == readerItemKey(page) && firstVisibleItemScrollOffset == 0) scrollToItem(first.index, offset)
+}
+
+private fun LazyListState.keepPlace(
+    before: List<ReaderItem>,
+    after: List<ReaderItem>,
+) {
+    val key = readerItemKey(before.getOrNull(firstVisibleItemIndex) ?: return)
+    val index = after.indexOfFirst { readerItemKey(it) == key }
+    if (index >= 0 && abs(index - firstVisibleItemIndex) >= KEY_LOOKUP_REACH) requestScrollToItem(index, firstVisibleItemScrollOffset)
 }
 
 private fun LazyListState.progressItemOffset(): Int {
@@ -243,29 +249,31 @@ private fun LazyListScope.items(
     retry: (ReaderPage) -> Unit,
     requestPreloadChapter: (ReaderChapter) -> Unit,
 ) {
-    items(pages, key = ::readerItemKey) { image ->
-        when (image) {
-            is ReaderPage -> Box(modifier, contentAlignment = Alignment.Center) {
-                ReaderImage(
-                    drawableHolder = image.bitmap.collectAsState().value,
-                    bitmapInfo = image.bitmapInfo.collectAsState().value,
-                    progress = image.progress.collectAsState().value,
-                    status = image.status.collectAsState().value,
-                    error = image.error.collectAsState().value,
-                    imageModifier = imageModifier,
-                    loadingModifier = loadingModifier,
-                    contentScale = pageContentScale,
-                    retry = { retry(image) },
-                )
-            }
-
-            is ReaderPageSeparator -> ChapterSeparator(
-                previousChapter = image.previousChapter,
-                nextChapter = image.nextChapter,
+    items(pages, key = ::readerItemKey, contentType = ::readerItemType) { item ->
+        val content = @Composable {
+            ReaderItemContent(
+                item = item,
+                imageModifier = imageModifier,
+                loadingModifier = (item as? ReaderPage)?.drawnSize(imageModifier, pageContentScale) ?: loadingModifier,
+                contentScale = pageContentScale,
+                retry = retry,
                 requestPreloadChapter = requestPreloadChapter,
             )
         }
+        if (item is ReaderPage) Box(modifier, contentAlignment = Alignment.Center) { content() } else content()
     }
 }
 
+@Composable
+private fun ReaderPage.drawnSize(
+    imageModifier: Modifier,
+    contentScale: ContentScale,
+): Modifier? {
+    val size = bitmapInfo.collectAsStateWithLifecycle().value?.size ?: return null
+    if (contentScale != ContentScale.FillWidth && contentScale != ContentScale.FillHeight) return null
+    return imageModifier.aspectRatio(size.width.toFloat() / size.height, matchHeightConstraintsFirst = contentScale == ContentScale.FillHeight)
+}
+
 private const val PAGE_STEP = 0.8F
+
+private const val KEY_LOOKUP_REACH = 100

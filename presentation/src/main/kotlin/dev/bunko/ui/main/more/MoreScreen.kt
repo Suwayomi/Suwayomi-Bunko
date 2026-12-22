@@ -6,22 +6,18 @@
 
 package dev.bunko.ui.main.more
 
+import dev.bunko.ui.base.screen.BaseScreen
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.bunko.ui.viewModel
 import dev.bunko.ui.main.more.components.MoreContent
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.ScreenKey
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
 
-class MoreScreen : Screen {
-    override val key: ScreenKey = uniqueScreenKey
-
+class MoreScreen : BaseScreen() {
     @Composable
     override fun Content() {
         val vm = viewModel { moreViewModel() }
         MoreContent(
-            incognito = vm.incognito.collectAsState().value,
+            incognito = vm.incognito.collectAsStateWithLifecycle().value,
             setIncognito = { vm.incognito.value = it },
         )
     }

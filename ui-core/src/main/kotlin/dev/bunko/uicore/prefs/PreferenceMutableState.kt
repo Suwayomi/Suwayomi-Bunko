@@ -20,7 +20,7 @@ class PreferenceMutableStateFlow<T>(
     private val state: MutableStateFlow<T> = MutableStateFlow(preference.get()),
 ) : MutableStateFlow<T> by state {
     init {
-        preference.changes()
+        preference.values()
             .onEach { state.value = it }
             .launchIn(scope)
     }

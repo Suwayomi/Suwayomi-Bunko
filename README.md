@@ -11,6 +11,8 @@
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/library.jpg" width="240" alt="Library" /> | <img src="docs/screenshots/entry.jpg" width="240" alt="Entry" /> | <img src="docs/screenshots/reader.jpg" width="240" alt="Reader" /> |
 
+<img src="docs/screenshots/desktop-library.jpg" width="802" alt="Library on desktop" />
+
 ## what it does / why it's different
 
 - **server-first.** direct suwayomi-server integration via graphql, with no local extensions or backups to manage.
@@ -21,12 +23,12 @@
 
 ## requirements
 
-- **android 8.0+.**
+- **android 8.0+**, or **linux / windows 10+** for [desktop](desktop/README.md).
 - **suwayomi-server 2.4.2366+ with graphql enabled.**
 
 ## install / building
 
-grab the latest apk from [releases](https://github.com/Suwayomi/Suwayomi-Bunko/releases), or build it yourself:
+grab the latest apk or desktop package from [releases](https://github.com/Suwayomi/Suwayomi-Bunko/releases), or build it yourself:
 
 ```bash
 git clone https://github.com/Suwayomi/Suwayomi-Bunko.git

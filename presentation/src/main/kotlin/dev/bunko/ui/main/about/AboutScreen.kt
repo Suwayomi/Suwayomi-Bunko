@@ -6,23 +6,19 @@
 
 package dev.bunko.ui.main.about
 
+import dev.bunko.ui.base.screen.BaseScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalUriHandler
 import dev.bunko.ui.main.about.components.AboutContent
 import dev.bunko.ui.main.about.licenses.LicensesScreen
 import dev.bunko.ui.viewModel
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.ScreenKey
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import kotlinx.coroutines.launch
 
-class AboutScreen : Screen {
-    override val key: ScreenKey = uniqueScreenKey
-
+class AboutScreen : BaseScreen() {
     @Composable
     override fun Content() {
         val vm = viewModel { aboutViewModel() }
@@ -36,8 +32,9 @@ class AboutScreen : Screen {
             }
         }
         AboutContent(
-            about = vm.aboutHolder.collectAsState().value,
-            formattedBuildTime = vm.formattedBuildTime.collectAsState().value,
+            about = vm.serverAbout.collectAsStateWithLifecycle().value,
+            retryAbout = vm::retryAbout,
+            formattedBuildTime = vm.formattedBuildTime.collectAsStateWithLifecycle().value,
             checkForUpdates = vm::checkForUpdates,
             openSourceLicenses = {
                 navigator push LicensesScreen()

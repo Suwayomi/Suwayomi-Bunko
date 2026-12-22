@@ -7,36 +7,25 @@
 package dev.bunko.data.updates
 
 import dev.bunko.data.ApolloAppClient
+import dev.bunko.data.util.answered
+import dev.bunko.data.util.mutate
+import dev.bunko.data.graphql.StopUpdateMutation
 import dev.bunko.data.graphql.UpdateCategoryMutation
 import dev.bunko.data.graphql.UpdateLibraryMutation
 import dev.bunko.domain.updates.service.UpdatesRepository
-import com.apollographql.apollo.ApolloClient
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 
 class UpdatesRepositoryImpl(
-    private val apolloAppClient: ApolloAppClient,
+    private val apollo: ApolloAppClient,
 ) : UpdatesRepository {
-    val apolloClient: ApolloClient
-        get() = apolloAppClient.value
+    override suspend fun updateLibrary() {
+        apollo.mutate(UpdateLibraryMutation()).updateLibraryManga.answered("start the library update")
+    }
 
-    override fun updateLibrary(): Flow<Unit> =
-        apolloClient.mutation(
-            UpdateLibraryMutation(),
-        )
-            .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                data.updateLibraryManga!!.clientMutationId
-            }
+    override suspend fun stopUpdate() {
+        apollo.mutate(StopUpdateMutation())
+    }
 
-    override fun updateCategory(categoryId: Long): Flow<Unit> =
-        apolloClient.mutation(
-            UpdateCategoryMutation(listOf(categoryId.toInt())),
-        )
-            .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                data.updateCategoryManga!!.clientMutationId
-            }
+    override suspend fun updateCategory(categoryId: Long) {
+        apollo.mutate(UpdateCategoryMutation(listOf(categoryId.toInt()))).updateCategoryManga.answered("start the category update")
+    }
 }

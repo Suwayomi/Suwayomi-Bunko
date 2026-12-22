@@ -6,11 +6,9 @@
 
 package dev.bunko.domain.reader.model
 
-import androidx.compose.runtime.Stable
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Stable
 enum class TappingInvertMode(
     val shouldInvertHorizontal: Boolean = false,
     val shouldInvertVertical: Boolean = false,

@@ -17,6 +17,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import android.content.Context
+import android.content.Intent
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
@@ -29,6 +31,7 @@ import dev.bunko.ui.base.theme.AppTheme
 import dev.bunko.ui.reader.LocalOrientationController
 import dev.bunko.ui.reader.OrientationController
 import dev.bunko.ui.reader.OrientationLock
+import dev.bunko.ui.reader.ReaderIntents
 import dev.bunko.ui.reader.ReaderMenu
 
 class ReaderActivity : AppCompatActivity() {
@@ -41,8 +44,8 @@ class ReaderActivity : AppCompatActivity() {
         val appComponent = AppComponent.getInstance(applicationContext)
         val hooks = appComponent.hooks
 
-        val mangaId = intent.getLongExtra("manga", -1)
-        val chapterId = intent.getLongExtra("chapter", -1)
+        val mangaId = intent.getLongExtra(EXTRA_MANGA, -1)
+        val chapterId = intent.getLongExtra(EXTRA_CHAPTER, -1)
         if (mangaId == -1L || chapterId == -1L) {
             finish()
             return
@@ -83,5 +86,21 @@ class ReaderActivity : AppCompatActivity() {
         OrientationLock.Unlocked -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         OrientationLock.Portrait -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         OrientationLock.Landscape -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    }
+
+    object Intents : ReaderIntents {
+        override fun open(
+            context: Context,
+            mangaId: Long,
+            chapterId: Long,
+        ): Intent =
+            Intent(context, ReaderActivity::class.java)
+                .putExtra(EXTRA_MANGA, mangaId)
+                .putExtra(EXTRA_CHAPTER, chapterId)
+    }
+
+    private companion object {
+        const val EXTRA_MANGA = "manga"
+        const val EXTRA_CHAPTER = "chapter"
     }
 }

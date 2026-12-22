@@ -6,6 +6,7 @@
 
 package dev.bunko.ui.manga.tracking
 
+import dev.bunko.uicore.theme.BunkoShapes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,13 +22,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,7 +55,6 @@ import dev.bunko.domain.track.model.Tracker
 import dev.bunko.i18n.MR
 import dev.bunko.uicore.resources.stringResource
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrackingSheet(
     state: TrackingState,
@@ -180,7 +178,7 @@ private fun TrackRecordCard(
     val uriHandler = LocalUriHandler.current
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = BunkoShapes.Tile,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column {
@@ -290,7 +288,7 @@ private fun RowScope.TrackCell(
         Text(
             value ?: stringResource(MR.strings.track_not_set),
             style = MaterialTheme.typography.bodyMedium,
-            color = if (value != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            color = if (value != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

@@ -42,14 +42,14 @@ import dev.bunko.ui.base.dialog.AppDialog
 import dev.bunko.ui.base.dialog.DialogButton
 import dev.bunko.ui.base.dialog.DialogContentPadding
 import dev.bunko.ui.base.dialog.DialogMessage
-import dev.bunko.ui.base.dialog.DialogState
+import dev.bunko.ui.base.dialog.rememberDialogState
 import dev.bunko.ui.base.dialog.SingleChoiceList
 import dev.bunko.uicore.resources.stringResource
 import kotlinx.collections.immutable.toImmutableList
 
 // these dialogs are shown by their caller, so each one starts visible and reports every close
 @Composable
-private fun rememberShownDialog() = remember { DialogState(showing = true) }
+private fun rememberShownDialog() = rememberDialogState(showing = true)
 
 @Composable
 internal fun ChoiceDialog(

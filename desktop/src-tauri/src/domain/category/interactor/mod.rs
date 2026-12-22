@@ -1,0 +1,9 @@
+pub mod create_category;
+pub mod delete_category;
+pub mod get_categories;
+pub mod get_manga_categories;
+pub mod get_manga_list_from_category;
+pub mod get_mangas_categories;
+pub mod modify_category;
+pub mod reorder_category;
+pub mod update_mangas_categories;

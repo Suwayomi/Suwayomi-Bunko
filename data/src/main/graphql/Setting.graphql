@@ -226,7 +226,9 @@ mutation SetSettings(
       }
     }
   ) {
-    clientMutationId
+    settings {
+      ...SettingsTypeFragment
+    }
   }
 }
 

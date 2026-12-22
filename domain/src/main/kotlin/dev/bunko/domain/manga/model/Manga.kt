@@ -6,15 +6,9 @@
 
 package dev.bunko.domain.manga.model
 
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.Stable
 import dev.bunko.domain.chapter.model.ChapterListOptions
 import dev.bunko.domain.source.model.Source
-import dev.bunko.i18n.MR
-import dev.icerock.moko.resources.StringResource
-import kotlinx.serialization.Transient
 
-@Immutable
 data class Manga(
     val id: Long,
     val sourceId: Long,
@@ -23,33 +17,26 @@ data class Manga(
     val thumbnailUrl: String?,
     val thumbnailUrlLastFetched: Long = 0,
     val initialized: Boolean,
-    val artist: String?,
-    val author: String?,
-    val description: String?,
-    val genre: List<String>,
-    val status: MangaStatus,
     val inLibrary: Boolean,
-    val source: Source?,
-    val updateStrategy: UpdateStrategy,
-    val freshData: Boolean,
-    val meta: MangaMeta,
-    val realUrl: String?,
-    val lastFetchedAt: Long?,
+    val status: MangaStatus,
     val chaptersLastFetchedAt: Long?,
-    val inLibraryAt: Long,
-    val unreadCount: Int?,
-    val downloadCount: Int?,
-    val chapterCount: Int?,
-    val lastChapterReadTime: Long? = null,
-    val age: Long?,
-    val chaptersAge: Long?,
+    val source: Source? = null,
+    val artist: String? = null,
+    val author: String? = null,
+    val description: String? = null,
+    val genre: List<String> = emptyList(),
+    val realUrl: String? = null,
+    val meta: MangaMeta = MangaMeta(),
+    val inLibraryAt: Long = 0,
+    val unreadCount: Int? = null,
+    val downloadCount: Int? = null,
+    val chapterCount: Int? = null,
     val bookmarkCount: Int? = null,
     val latestUploadAt: Long? = null,
     val latestFetchAt: Long? = null,
     val lastReadAt: Long? = null,
 )
 
-@Immutable
 data class MangaMeta(
     val bunkoReaderMode: String = DEFAULT_READER_MODE,
     val chapterOptions: ChapterListOptions? = null,
@@ -57,26 +44,15 @@ data class MangaMeta(
 ) {
     companion object {
         const val DEFAULT_READER_MODE = "default"
-        const val READER_MODE_KEY = "@@bunkoReaderMode"
-        const val ORIENTATION_KEY = "@@bunkoOrientation"
     }
 }
 
-@Stable
-enum class MangaStatus(
-    @Transient val res: StringResource,
-) {
-    UNKNOWN(MR.strings.status_unknown),
-    ONGOING(MR.strings.status_ongoing),
-    COMPLETED(MR.strings.status_completed),
-    LICENSED(MR.strings.status_licensed),
-    PUBLISHING_FINISHED(MR.strings.status_publishing_finished),
-    CANCELLED(MR.strings.status_cancelled),
-    ON_HIATUS(MR.strings.status_on_hiatus),
-}
-
-@Stable
-enum class UpdateStrategy {
-    ALWAYS_UPDATE,
-    ONLY_FETCH_ONCE,
+enum class MangaStatus {
+    UNKNOWN,
+    ONGOING,
+    COMPLETED,
+    LICENSED,
+    PUBLISHING_FINISHED,
+    CANCELLED,
+    ON_HIATUS,
 }

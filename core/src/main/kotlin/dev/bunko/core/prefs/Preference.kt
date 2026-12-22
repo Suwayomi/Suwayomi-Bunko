@@ -27,12 +27,13 @@ interface Preference<T> {
 
     fun changes(): Flow<T>
 
+    fun values(): Flow<T> = changes().onStart { emit(get()) }
+
     fun stateIn(scope: CoroutineScope): StateFlow<T>
 }
 
 fun <T> Preference<T>.getAsFlow(action: (suspend (T) -> Unit)? = null): Flow<T> {
-    val flow = changes()
-        .onStart { emit(get()) }
+    val flow = values()
     return if (action != null) {
         flow.onEach(action = action)
     } else {

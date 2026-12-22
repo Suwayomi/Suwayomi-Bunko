@@ -8,13 +8,15 @@ package dev.bunko.domain.source.model.sourcepreference
 
 sealed interface SourcePreference {
     val position: Int
+    val title: String?
+    val summary: String?
 }
 
 data class SwitchSourcePreference(
     override val position: Int,
     val key: String?,
-    val title: String?,
-    val summary: String?,
+    override val title: String?,
+    override val summary: String?,
     val visible: Boolean,
     val enabled: Boolean,
     val currentValue: Boolean?,
@@ -24,8 +26,8 @@ data class SwitchSourcePreference(
 data class CheckBoxSourcePreference(
     override val position: Int,
     val key: String?,
-    val title: String?,
-    val summary: String?,
+    override val title: String?,
+    override val summary: String?,
     val visible: Boolean,
     val enabled: Boolean,
     val currentValue: Boolean?,
@@ -35,8 +37,8 @@ data class CheckBoxSourcePreference(
 data class EditTextSourcePreference(
     override val position: Int,
     val key: String?,
-    val title: String?,
-    val summary: String?,
+    override val title: String?,
+    override val summary: String?,
     val visible: Boolean,
     val enabled: Boolean,
     val currentValue: String?,
@@ -49,8 +51,8 @@ data class EditTextSourcePreference(
 data class ListSourcePreference(
     override val position: Int,
     val key: String?,
-    val title: String?,
-    val summary: String?,
+    override val title: String?,
+    override val summary: String?,
     val visible: Boolean,
     val enabled: Boolean,
     val currentValue: String?,
@@ -62,8 +64,8 @@ data class ListSourcePreference(
 data class MultiSelectListSourcePreference(
     override val position: Int,
     val key: String?,
-    val title: String?,
-    val summary: String?,
+    override val title: String?,
+    override val summary: String?,
     val visible: Boolean,
     val enabled: Boolean,
     val currentValue: List<String>?,

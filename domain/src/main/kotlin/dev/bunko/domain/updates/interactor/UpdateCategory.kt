@@ -6,40 +6,21 @@
 
 package dev.bunko.domain.updates.interactor
 
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.category.model.Category
 import dev.bunko.domain.updates.service.UpdatesRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
 import me.tatarka.inject.annotations.Inject
 
 @Inject
 class UpdateCategory(
     private val updatesRepository: UpdatesRepository,
 ) {
-    suspend fun await(
-        categoryId: Long,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(categoryId)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to update category $categoryId" }
-        }
-        .collect()
+    suspend fun await(categoryId: Long): Result<Unit> =
+        log.logged({ "Failed to update category $categoryId" }) { updatesRepository.updateCategory(categoryId) }
 
-    suspend fun await(
-        category: Category,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(category)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to update category ${category.name}(${category.id})" }
-        }
-        .collect()
-
-    fun asFlow(categoryId: Long) = updatesRepository.updateCategory(categoryId)
-
-    fun asFlow(category: Category) = updatesRepository.updateCategory(category.id)
+    suspend fun await(category: Category): Result<Unit> =
+        log.logged({ "Failed to update category ${category.name}(${category.id})" }) { updatesRepository.updateCategory(category.id) }
 
     companion object {
         private val log = logging()

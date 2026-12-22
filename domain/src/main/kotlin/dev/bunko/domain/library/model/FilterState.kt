@@ -6,11 +6,9 @@
 
 package dev.bunko.domain.library.model
 
-import androidx.compose.runtime.Stable
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Stable
 enum class FilterState {
     IGNORED,
     INCLUDED,

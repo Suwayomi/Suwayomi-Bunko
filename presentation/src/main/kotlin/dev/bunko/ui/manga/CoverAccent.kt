@@ -8,31 +8,44 @@ package dev.bunko.ui.manga
 
 import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.material.MaterialTheme as M2Theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.graphics.ColorUtils
 import com.diamondedge.logging.logging
 import dev.bunko.domain.manga.model.Manga
 import dev.bunko.ui.manga.accent.CoverAccents
+import dev.bunko.uicore.theme.BunkoMotion
+import dev.bunko.uicore.theme.Contrast
+import dev.bunko.uicore.theme.Palette
+import dev.bunko.uicore.theme.ThemeTokens
+import dev.bunko.uicore.theme.color
+import dev.bunko.uicore.theme.extraColors
+import dev.bunko.uicore.theme.lab
 import dev.bunko.uicore.theme.atTone
 import dev.bunko.uicore.theme.tone
+import kotlinx.coroutines.delay
 
 private val log = logging()
 
 private const val SAMPLE_SIZE = 32
 private const val HUE_BINS = 24
-private const val MIN_CONTRAST = 4.5
 
-private val AccentSpec = tween<Color>(durationMillis = 350)
+private val AccentSpec = tween<Color>(durationMillis = BunkoMotion.ACCENT_MS)
+
+private const val ACCENT_SNAP_MS = BunkoMotion.SHORT_MS.toLong()
 
 @Composable
 fun CoverAccentTheme(
@@ -42,32 +55,56 @@ fun CoverAccentTheme(
     content: @Composable (onCoverBitmap: (Bitmap) -> Unit) -> Unit,
 ) {
     val base = MaterialTheme.colorScheme
-    val stored by accents.accents.collectAsState()
-    val accent = stored[mangaId]?.argb?.let(::Color)
-    val target = remember(base, accent) {
-        accent?.let { base.withAccent(contrastSafeAccent(it, base.background), base.background) } ?: base
+    val background = base.background.toArgb()
+    val palette = MaterialTheme.extraColors.palette
+    val accent by remember(accents, mangaId) { accents.accentOf(mangaId) }.collectAsStateWithLifecycle(accents.accentNow(mangaId))
+    val colors by produceState(accent?.let { accents.colorsNow(it, background, palette) }, accents, accent, background, palette) {
+        value = accent?.let { accents.colors(it, background, palette) }
     }
-    val scheme = target.animated()
-    val colors = M2Theme.colors.copy(primary = scheme.primary, onPrimary = scheme.onPrimary)
+    var entering by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(ACCENT_SNAP_MS)
+        entering = false
+    }
+    val target = remember(base, colors) { colors?.let(base::withAccent) ?: base }
+    val scheme = target.animated(if (entering) snap() else AccentSpec)
+    val onCoverBitmap = remember(accents, manga) {
+        { bitmap: Bitmap -> if (manga != null && !accents.isCurrent(manga)) accents.record(manga, bitmap) }
+    }
     MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-        M2Theme(colors = colors, typography = M2Theme.typography, shapes = M2Theme.shapes) {
-            content { bitmap ->
-                if (manga != null && !accents.isCurrent(manga)) accents.record(manga, bitmap)
-            }
-        }
+        content(onCoverBitmap)
     }
 }
 
 @Composable
-private fun ColorScheme.animated(): ColorScheme =
-    copy(
-        primary = animateColorAsState(primary, AccentSpec, label = "primary").value,
-        onPrimary = animateColorAsState(onPrimary, AccentSpec, label = "onPrimary").value,
-        primaryContainer = animateColorAsState(primaryContainer, AccentSpec, label = "primaryContainer").value,
-        onPrimaryContainer = animateColorAsState(onPrimaryContainer, AccentSpec, label = "onPrimaryContainer").value,
-        secondaryContainer = animateColorAsState(secondaryContainer, AccentSpec, label = "secondaryContainer").value,
-        onSecondaryContainer = animateColorAsState(onSecondaryContainer, AccentSpec, label = "onSecondaryContainer").value,
-    )
+private fun ColorScheme.animated(spec: AnimationSpec<Color>): ColorScheme {
+    val primary by animateColorAsState(primary, spec, label = "primary")
+    val onPrimary by animateColorAsState(onPrimary, spec, label = "onPrimary")
+    val primaryContainer by animateColorAsState(primaryContainer, spec, label = "primaryContainer")
+    val onPrimaryContainer by animateColorAsState(onPrimaryContainer, spec, label = "onPrimaryContainer")
+    val secondaryContainer by animateColorAsState(secondaryContainer, spec, label = "secondaryContainer")
+    val onSecondaryContainer by animateColorAsState(onSecondaryContainer, spec, label = "onSecondaryContainer")
+    val container by animateColorAsState(surfaceContainer, spec, label = "surfaceContainer")
+    val containerHigh by animateColorAsState(surfaceContainerHigh, spec, label = "surfaceContainerHigh")
+    val containerHighest by animateColorAsState(surfaceContainerHighest, spec, label = "surfaceContainerHighest")
+    return remember(
+        this, primary, onPrimary, primaryContainer, onPrimaryContainer, secondaryContainer, onSecondaryContainer,
+        container, containerHigh, containerHighest,
+    ) {
+        copy(
+            primary = primary,
+            onPrimary = onPrimary,
+            primaryContainer = primaryContainer,
+            onPrimaryContainer = onPrimaryContainer,
+            secondaryContainer = secondaryContainer,
+            onSecondaryContainer = onSecondaryContainer,
+            surfaceContainer = container,
+            surfaceContainerHigh = containerHigh,
+            surfaceContainerHighest = containerHighest,
+            surfaceVariant = containerHighest,
+        )
+    }
+}
 
 internal fun dominantColor(bitmap: Bitmap): Color? {
     val small = runCatching {
@@ -78,6 +115,10 @@ internal fun dominantColor(bitmap: Bitmap): Color? {
     }
     val pixels = IntArray(SAMPLE_SIZE * SAMPLE_SIZE)
     small.getPixels(pixels, 0, SAMPLE_SIZE, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE)
+    return dominantColor(pixels)
+}
+
+internal fun dominantColor(pixels: IntArray): Color? {
     val weight = FloatArray(HUE_BINS)
     val rgb = Array(HUE_BINS) { FloatArray(3) }
     val hsv = FloatArray(3)
@@ -101,40 +142,61 @@ internal fun dominantColor(bitmap: Bitmap): Color? {
 internal fun contrastSafeAccent(
     accent: Color,
     background: Color,
-): Color {
-    val dark = background.luminance() < 0.5f
-    val hsl = FloatArray(3).also { ColorUtils.colorToHSL(accent.toArgb(), it) }
-    repeat(25) {
-        val argb = ColorUtils.HSLToColor(hsl)
-        if (ColorUtils.calculateContrast(argb, background.toArgb()) >= MIN_CONTRAST) return Color(argb)
-        hsl[2] = (hsl[2] + if (dark) 0.04f else -0.04f).coerceIn(0f, 1f)
-    }
-    return Color(ColorUtils.HSLToColor(hsl))
-}
+): Color =
+    Color(
+        Contrast.toRgb(
+            Contrast.legible(
+                Contrast.toLab(accent.toArgb()),
+                listOf(Contrast.toLab(background.toArgb())),
+                Contrast.AA,
+            ),
+        ),
+    )
 
-private fun ColorScheme.withAccent(
+@Immutable
+internal data class AccentColors(
+    val primary: Color,
+    val onPrimary: Color,
+    val container: Color,
+    val onContainer: Color,
+    val surfaces: List<Color>? = null,
+)
+
+internal fun accentColors(
     accent: Color,
     background: Color,
-): ColorScheme {
+    palette: Palette? = null,
+): AccentColors {
     val dark = background.tone() < 50
-    val container = accent.atTone(if (dark) 30.0 else 90.0)
-    val onContainer = accent.atTone(if (dark) 90.0 else 10.0)
-    return copy(
+    return AccentColors(
         primary = accent,
-        onPrimary = readableOn(accent),
-        primaryContainer = container,
-        onPrimaryContainer = onContainer,
-        secondaryContainer = container,
-        onSecondaryContainer = onContainer,
-        surfaceTint = accent,
+        onPrimary = Color(Contrast.readable(accent.toArgb())),
+        container = accent.atTone(if (dark) 30.0 else 90.0),
+        onContainer = accent.atTone(if (dark) 90.0 else 10.0),
+        surfaces = palette?.let { ThemeTokens.tintedSurfaces(it, accent.lab()).map { lab -> lab.color() } },
     )
 }
 
-private fun readableOn(color: Color): Color =
-    if (ColorUtils.calculateContrast(Color.White.toArgb(), color.toArgb()) >=
-        ColorUtils.calculateContrast(Color.Black.toArgb(), color.toArgb())
-    ) {
-        Color.White
-    } else {
-        Color.Black
+internal fun ColorScheme.withAccent(colors: AccentColors): ColorScheme =
+    copy(
+        primary = colors.primary,
+        onPrimary = colors.onPrimary,
+        primaryContainer = colors.container,
+        onPrimaryContainer = colors.onContainer,
+        secondaryContainer = colors.container,
+        onSecondaryContainer = colors.onContainer,
+        surfaceTint = colors.primary,
+    ).let { scheme ->
+        val (container, high, highest) = colors.surfaces ?: return@let scheme
+        scheme.copy(
+            surfaceContainer = container,
+            surfaceContainerHigh = high,
+            surfaceContainerHighest = highest,
+            surfaceVariant = highest,
+        )
     }
+
+internal fun ColorScheme.withAccent(
+    accent: Color,
+    background: Color,
+): ColorScheme = withAccent(accentColors(accent, background))

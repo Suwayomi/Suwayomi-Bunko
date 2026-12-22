@@ -8,14 +8,13 @@ package dev.bunko.ui.reader
 
 import dev.bunko.domain.chapter.interactor.GetChapterPages
 import dev.bunko.domain.reader.service.ReaderPreferences
-import dev.bunko.domain.server.Http
 import dev.bunko.ui.base.image.BitmapDecoderFactory
-import dev.bunko.ui.base.offline.OfflineChapterStore
+import dev.bunko.domain.offline.service.OfflineChapterStore
+import dev.bunko.ui.reader.loader.ChapterPageCache
 import dev.bunko.ui.reader.loader.PagesState
 import dev.bunko.ui.reader.loader.ServerPageLoader
 import dev.bunko.ui.reader.model.ReaderChapter
 import com.diamondedge.logging.logging
-import com.seiko.imageloader.cache.disk.DiskCache
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.filterIsInstance
@@ -25,8 +24,7 @@ import kotlinx.coroutines.flow.take
 
 class ChapterLoader(
     private val readerPreferences: ReaderPreferences,
-    private val http: Http,
-    private val chapterCache: DiskCache,
+    private val pageCache: ChapterPageCache,
     private val offlineStore: OfflineChapterStore,
     private val bitmapDecoderFactory: BitmapDecoderFactory,
     private val getChapterPages: GetChapterPages,
@@ -38,7 +36,7 @@ class ChapterLoader(
         chapter.state = ReaderChapter.State.Loading
         log.debug { "Loading pages for ${chapter.chapter.name}" }
         chapter.pageLoader?.recycle()
-        val loader = ServerPageLoader(chapter, readerPreferences, http, chapterCache, offlineStore, bitmapDecoderFactory, getChapterPages)
+        val loader = ServerPageLoader(chapter, readerPreferences, pageCache, offlineStore, bitmapDecoderFactory, getChapterPages)
         val pages = loader.getPages()
         pages
             .dropWhile { it is PagesState.Loading }

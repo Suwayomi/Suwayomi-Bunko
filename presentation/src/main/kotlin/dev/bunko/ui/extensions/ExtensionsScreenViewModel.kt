@@ -6,13 +6,13 @@
 
 package dev.bunko.ui.extensions
 
+import dev.bunko.ui.base.toastFailure
 import dev.bunko.domain.ServerListeners
-import dev.bunko.ui.base.userMessage
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.text.intl.Locale
 import dev.bunko.core.io.deleteTemp
 import dev.bunko.core.io.saveTo
-import dev.bunko.core.lang.displayName
+import dev.bunko.ui.base.LanguageGroup
+import dev.bunko.ui.base.groupedByLanguage
 import dev.bunko.core.lang.throwIfCancellation
 import dev.bunko.domain.extension.interactor.GetExtensionList
 import dev.bunko.domain.extension.interactor.InstallExtension
@@ -31,10 +31,13 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -66,27 +69,23 @@ class ExtensionsScreenViewModel(
 
     private val _enabledLangs = extensionPreferences.languages().asStateFlow()
     val enabledLangs = _enabledLangs.map { it.toImmutableSet() }
-        .stateIn(scope, SharingStarted.Eagerly, persistentSetOf())
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), persistentSetOf())
 
-    val extensions = combine(
-        _state,
-        enabledLangs
-    ) { state, enabledLangs ->
-        search(
-            state.searchQuery,
-            state.extensionList,
-            enabledLangs,
-            state.workingExtensions
-        )
-    }.stateIn(scope, SharingStarted.Eagerly, persistentListOf())
+    val extensions = combine(_state, enabledLangs, ::Pair)
+        .mapLatest { (state, enabledLangs) ->
+            search(state.searchQuery, state.extensionList, enabledLangs, state.workingExtensions)
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), persistentListOf())
 
     val availableLangs = _state.map { state ->
         state.extensionList?.map { it.lang }.orEmpty().distinct().toImmutableList()
-    }.stateIn(scope, SharingStarted.Eagerly, persistentListOf())
+    }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), persistentListOf())
 
     val isLoading = _state.map { state ->
         state.extensionList == null
-    }.stateIn(scope, SharingStarted.Eagerly, true)
+    }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), true)
+
 
     init {
         scope.launch {
@@ -95,7 +94,7 @@ class ExtensionsScreenViewModel(
     }
 
     private suspend fun getExtensions() {
-        val extensionList = getExtensionList.await(onError = { toast(it.userMessage.toPlatformString()) })
+        val extensionList = getExtensionList.await().onFailure { toastFailure(it) }.getOrNull()
         _state.update { current ->
             current.copy(extensionList = extensionList ?: current.extensionList.orEmpty())
         }
@@ -105,13 +104,12 @@ class ExtensionsScreenViewModel(
         source: Source,
         fileName: String?,
     ) {
-        log.info { "Install file clicked" }
         scope.launch {
             val type = if (fileName?.endsWith(".jar", ignoreCase = true) == true) "jar" else "apk"
             val file = FileSystem.SYSTEM_TEMPORARY_DIRECTORY.resolve("bunko.${Random.nextLong()}.$type")
             try {
                 source.saveTo(file)
-                installExtensionFile.await(file, onError = { toast(it.userMessage.toPlatformString()) })
+                installExtensionFile.await(file).onFailure { toastFailure(it) }
             } catch (e: Exception) {
                 log.warn(e) { "Error creating apk file" }
                 e.throwIfCancellation()
@@ -125,46 +123,33 @@ class ExtensionsScreenViewModel(
     }
 
     fun install(extension: Extension) {
-        log.info { "Install clicked" }
-        runExtensionAction(extension, MR.strings.extension_installed_toast) { onError ->
-            installExtension.await(extension, onError)
-        }
+        runExtensionAction(extension, MR.strings.extension_installed_toast) { installExtension.await(extension) }
     }
 
     fun update(extension: Extension) {
-        log.info { "Update clicked" }
-        runExtensionAction(extension, MR.strings.extension_updated_toast) { onError ->
-            updateExtension.await(extension, onError)
-        }
+        runExtensionAction(extension, MR.strings.extension_updated_toast) { updateExtension.await(extension) }
     }
 
     fun uninstall(extension: Extension) {
-        log.info { "Uninstall clicked" }
-        runExtensionAction(extension, MR.strings.extension_uninstalled_toast) { onError ->
-            uninstallExtension.await(extension, onError)
-        }
+        runExtensionAction(extension, MR.strings.extension_uninstalled_toast) { uninstallExtension.await(extension) }
     }
 
     private fun runExtensionAction(
         extension: Extension,
         successMessage: StringResource,
-        action: suspend (onError: suspend (Throwable) -> Unit) -> Unit,
+        action: suspend () -> Result<Unit>,
     ) {
         scope.launch {
             _state.update { current ->
                 current.copy(workingExtensions = current.workingExtensions + extension.pkgName)
             }
-            var failed = false
-            action {
-                failed = true
-                toast(it.userMessage.toPlatformString())
-            }
+            val result = action().onFailure { toastFailure(it) }
             getExtensions()
             serverListeners.updateSources()
             _state.update { current ->
                 current.copy(workingExtensions = current.workingExtensions - extension.pkgName)
             }
-            if (!failed) {
+            if (result.isSuccess) {
                 toast(successMessage.toPlatformString(extension.name))
             }
         }
@@ -201,36 +186,20 @@ class ExtensionsScreenViewModel(
     }
 
     private fun List<Extension>.splitSort(workingExtensions: List<String>): ImmutableList<ExtensionUI> {
-        val all = MR.strings.all.toPlatformString()
-        val availableLabel = MR.strings.available.toPlatformString()
         val byName = compareBy<Extension, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
         fun List<Extension>.toItems() = map { ExtensionUI.ExtensionItem(it, it.pkgName in workingExtensions) }
-        fun section(title: String, items: List<Extension>): List<ExtensionUI> =
-            if (items.isEmpty()) emptyList() else listOf(ExtensionUI.Header(title)) + items.toItems()
+        fun section(section: ExtensionSection, items: List<Extension>): List<ExtensionUI> =
+            if (items.isEmpty()) emptyList() else listOf(ExtensionUI.Header(section)) + items.toItems()
 
         val (installed, notInstalled) = partition(Extension::installed)
         val (updates, rest) = installed.partition { it.hasUpdate && !it.obsolete }
 
         return (
-            section(
-                "${MR.strings.updates_available.toPlatformString()} (${updates.size})",
-                updates.sortedWith(byName),
-            ) +
-                section(
-                    MR.strings.installed.toPlatformString(),
-                    rest.sortedWith(compareBy<Extension> { !it.obsolete }.then(byName)),
-                ) +
+            section(ExtensionSection.Updates(updates.size), updates.sortedWith(byName)) +
+                section(ExtensionSection.Installed, rest.sortedWith(compareBy<Extension> { !it.obsolete }.then(byName))) +
                 notInstalled
-                    .groupBy { if (it.lang == "all") all else Locale(it.lang).displayName }
-                    .toList()
-                    .sortedWith(
-                        compareBy<Pair<String, *>> { (key) ->
-                            if (key == all) 1 else 2
-                        }.thenBy(String.CASE_INSENSITIVE_ORDER, Pair<String, *>::first),
-                    )
-                    .flatMap { (lang, items) ->
-                        section("$availableLabel · $lang", items.sortedWith(byName))
-                    }
+                    .groupedByLanguage { it.lang }
+                    .flatMap { (language, items) -> section(ExtensionSection.Available(language), items.sortedWith(byName)) }
             ).toImmutableList()
     }
 
@@ -242,11 +211,32 @@ class ExtensionsScreenViewModel(
 @Immutable
 sealed class ExtensionUI {
     data class Header(
-        val header: String,
+        val section: ExtensionSection,
     ) : ExtensionUI()
 
     data class ExtensionItem(
         val extension: Extension,
         val isWorking: Boolean = false,
     ) : ExtensionUI()
+}
+
+@Immutable
+sealed interface ExtensionSection {
+    val key: String
+
+    data class Updates(
+        val count: Int,
+    ) : ExtensionSection {
+        override val key = "updates"
+    }
+
+    data object Installed : ExtensionSection {
+        override val key = "installed"
+    }
+
+    data class Available(
+        val language: LanguageGroup,
+    ) : ExtensionSection {
+        override val key = "available-${language.key}"
+    }
 }

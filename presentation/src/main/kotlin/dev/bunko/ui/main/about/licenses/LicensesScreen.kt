@@ -6,15 +6,11 @@
 
 package dev.bunko.ui.main.about.licenses
 
+import dev.bunko.ui.base.screen.BaseScreen
 import androidx.compose.runtime.Composable
 import dev.bunko.ui.main.about.licenses.components.LicensesContent
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.ScreenKey
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
 
-class LicensesScreen : Screen {
-    override val key: ScreenKey = uniqueScreenKey
-
+class LicensesScreen : BaseScreen() {
     @Composable
     override fun Content() {
         LicensesContent()

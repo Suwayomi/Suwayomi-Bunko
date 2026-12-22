@@ -6,7 +6,11 @@
 
 package dev.bunko.domain.backup.model
 
+data class MissingSource(
+    val id: Long,
+    val name: String,
+)
+
 data class BackupValidationResult(
-    val missingSources: List<String>,
-    val missingTrackers: List<String>,
+    val missingSources: List<MissingSource>,
 )

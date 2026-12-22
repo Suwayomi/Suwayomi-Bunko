@@ -6,9 +6,9 @@
 
 package dev.bunko.uicore.components
 
+import dev.bunko.uicore.theme.BunkoShapes
+import dev.bunko.uicore.theme.BunkoMotion
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.animateColor
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -26,47 +26,47 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-private val SkeletonLineShape = RoundedCornerShape(4.dp)
+private val SkeletonLineShape = BunkoShapes.Badge
 
 @Composable
 fun SkeletonHost(
     modifier: Modifier = Modifier,
+    fadeOut: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val highlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
     val colors = remember(highlight) { listOf(Color.Transparent, highlight, Color.Transparent) }
-    val fade = remember { listOf(Color.Black, Color.Black, Color.Transparent) }
     val progress = rememberInfiniteTransition(label = "skeleton").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1_100, delayMillis = 250, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(
+            tween(BunkoMotion.SKELETON_SWEEP_MS, delayMillis = BunkoMotion.SKELETON_PAUSE_MS, easing = LinearEasing),
+        ),
         label = "skeleton-sweep",
     )
     val reveal = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { reveal.animateTo(1f, tween(220, delayMillis = 150)) }
+    LaunchedEffect(Unit) {
+        reveal.animateTo(1f, tween(BunkoMotion.SKELETON_REVEAL_MS, delayMillis = BunkoMotion.SKELETON_REVEAL_DELAY_MS))
+    }
 
     Box(
         modifier
@@ -74,19 +74,25 @@ fun SkeletonHost(
             .graphicsLayer {
                 alpha = reveal.value
                 compositingStrategy = CompositingStrategy.Offscreen
-            }.drawWithContent {
-                drawContent()
+            }.drawWithCache {
                 val band = size.width * 0.5f
-                val x = -band + (size.width + band * 2) * progress.value
-                drawRect(
-                    brush = Brush.linearGradient(colors, Offset(x - band, 0f), Offset(x + band, band * 0.4f)),
-                    blendMode = BlendMode.SrcAtop,
-                )
-                drawRect(brush = Brush.verticalGradient(fade), blendMode = BlendMode.DstIn)
+                val travel = size.width + band * 2
+                val sweep = Brush.linearGradient(colors, Offset(-band * 2, 0f), Offset(0f, band * 0.4f))
+                val fade = if (fadeOut) Brush.verticalGradient(FadeStops) else null
+                onDrawWithContent {
+                    drawContent()
+                    val x = travel * progress.value
+                    translate(left = x) {
+                        drawRect(sweep, topLeft = Offset(-x, 0f), size = size, blendMode = BlendMode.SrcAtop)
+                    }
+                    if (fade != null) drawRect(fade, blendMode = BlendMode.DstIn)
+                }
             },
         content = content,
     )
 }
+
+private val FadeStops = listOf(Color.Black, Color.Black, Color.Transparent)
 
 @Composable
 fun SkeletonBlock(
@@ -94,38 +100,6 @@ fun SkeletonBlock(
     shape: Shape = SkeletonLineShape,
 ) {
     Spacer(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
-}
-
-@Composable
-fun rememberSkeletonPulse(): State<Color> {
-    val from = MaterialTheme.colorScheme.surfaceContainerHighest
-    val to = MaterialTheme.colorScheme.surfaceContainerHigh
-    return rememberInfiniteTransition(label = "skeleton-pulse").animateColor(
-        initialValue = from,
-        targetValue = to,
-        animationSpec = infiniteRepeatable(tween(800, easing = LinearEasing), RepeatMode.Reverse),
-        label = "skeleton-pulse-color",
-    )
-}
-
-@Composable
-fun rememberStaticSkeletonColor(): State<Color> {
-    val color = MaterialTheme.colorScheme.surfaceContainerHighest
-    return remember(color) { mutableStateOf(color) }
-}
-
-@Composable
-fun SkeletonPulseBlock(
-    pulse: State<Color>,
-    modifier: Modifier = Modifier,
-    shape: Shape = SkeletonLineShape,
-) {
-    Spacer(
-        modifier.drawWithCache {
-            val outline = shape.createOutline(size, layoutDirection, this)
-            onDrawBehind { drawOutline(outline, pulse.value) }
-        },
-    )
 }
 
 @Composable
@@ -142,7 +116,7 @@ fun SkeletonListRow(
     coverHeight: Dp,
     lines: Int,
     modifier: Modifier = Modifier,
-    coverShape: Shape = RoundedCornerShape(8.dp),
+    coverShape: Shape = BunkoShapes.Cover,
     coverAspectRatio: Float = mangaAspectRatio,
 ) {
     Row(
@@ -168,7 +142,7 @@ fun SkeletonList(
     modifier: Modifier = Modifier,
     rows: Int = 12,
     coverAspectRatio: Float = mangaAspectRatio,
-    coverShape: Shape = RoundedCornerShape(8.dp),
+    coverShape: Shape = BunkoShapes.Cover,
 ) {
     SkeletonHost(modifier.fillMaxSize()) {
         Column(Modifier.padding(vertical = 4.dp)) {

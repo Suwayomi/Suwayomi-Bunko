@@ -6,72 +6,23 @@
 
 package dev.bunko.uicore.theme
 
-import androidx.compose.material.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.graphics.Color
 
-@Stable
-class ExtraColors(
-    tertiary: Color,
-    onTertiary: Color,
-    surfaceContainer: Color = Color(0xFF0C0C0C),
-    surfaceContainerHigh: Color = Color(0xFF141414),
-) {
-    var tertiary by mutableStateOf(tertiary, structuralEqualityPolicy())
-        internal set
-    var onTertiary by mutableStateOf(onTertiary, structuralEqualityPolicy())
-        internal set
-    var surfaceContainer by mutableStateOf(surfaceContainer, structuralEqualityPolicy())
-        internal set
-    var surfaceContainerHigh by mutableStateOf(surfaceContainerHigh, structuralEqualityPolicy())
-        internal set
+@Immutable
+data class ExtraColors(
+    val isLight: Boolean,
+    val softText: Color,
+    val palette: Palette?,
+)
 
-    fun copy(
-        tertiary: Color = this.tertiary,
-        onTertiary: Color = this.onTertiary,
-        surfaceContainer: Color = this.surfaceContainer,
-        surfaceContainerHigh: Color = this.surfaceContainerHigh,
-    ): ExtraColors =
-        ExtraColors(
-            tertiary,
-            onTertiary,
-            surfaceContainer,
-            surfaceContainerHigh,
-        )
-
-    override fun toString(): String =
-        "ExtraColors(" +
-            "tertiary=$tertiary, " +
-            "onTertiary=$onTertiary, " +
-            "surfaceContainer=$surfaceContainer, " +
-            "surfaceContainerHigh=$surfaceContainerHigh, " +
-            ")"
-
-    companion object {
-        @Composable
-        fun WithExtraColors(
-            extraColors: ExtraColors,
-            content: @Composable () -> Unit,
-        ) {
-            CompositionLocalProvider(
-                LocalExtraColors provides extraColors,
-                content = content,
-            )
-        }
-    }
-}
+val LocalExtraColors = staticCompositionLocalOf<ExtraColors> { error("AppTheme provides the extra colours") }
 
 val MaterialTheme.extraColors: ExtraColors
     @Composable
+    @ReadOnlyComposable
     get() = LocalExtraColors.current
-
-private val LocalExtraColors = staticCompositionLocalOf<ExtraColors> {
-    error("The AppColors composable must be called before usage")
-}

@@ -113,7 +113,7 @@ fun OrientationLock.icon(): ImageVector =
     }
 
 private fun readerModeIcon(mode: String): ImageVector =
-    when (DefaultReaderMode.entries.find { it.res == mode }) {
+    when (DefaultReaderMode.of(mode)) {
         DefaultReaderMode.RTL -> Icons.Outlined.KeyboardDoubleArrowLeft
         DefaultReaderMode.LTR -> Icons.Outlined.KeyboardDoubleArrowRight
         DefaultReaderMode.Vertical -> Icons.Outlined.KeyboardDoubleArrowDown

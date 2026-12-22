@@ -41,17 +41,16 @@ interface PreferenceStore {
         defaultValue: Set<String> = emptySet(),
     ): Preference<Set<String>>
 
-    fun <T> getObject(
-        key: String,
-        defaultValue: T,
-        serializer: (T) -> String,
-        deserializer: (String) -> T,
-    ): Preference<T>
-
     fun <T> getJsonObject(
         key: String,
         defaultValue: T,
         serializer: KSerializer<T>,
         serializersModule: SerializersModule = EmptySerializersModule(),
+    ): Preference<T>
+
+    fun <T : Enum<T>> getEnum(
+        key: String,
+        defaultValue: T,
+        serializer: KSerializer<T>,
     ): Preference<T>
 }

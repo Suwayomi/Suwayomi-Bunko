@@ -6,15 +6,12 @@
 
 package dev.bunko.domain.track.model
 
-import androidx.compose.runtime.Immutable
 
-@Immutable
 data class TrackStatus(
     val value: Int,
     val name: String,
 )
 
-@Immutable
 data class Tracker(
     val id: Int,
     val name: String,
@@ -27,7 +24,6 @@ data class Tracker(
     val supportsTrackDeletion: Boolean,
 )
 
-@Immutable
 data class TrackRecord(
     val id: Int,
     val trackerId: Int,
@@ -42,7 +38,6 @@ data class TrackRecord(
     val totalChapters: Int,
 )
 
-@Immutable
 data class TrackSearch(
     val remoteId: Long,
     val title: String,

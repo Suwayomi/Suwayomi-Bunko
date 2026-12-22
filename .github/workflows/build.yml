@@ -3,8 +3,10 @@ name: Build
 on:
   push:
     branches: [main, master]
+    paths-ignore: ['desktop/**', '.github/workflows/desktop-*.yml']
   pull_request:
     branches: [main, master]
+    paths-ignore: ['desktop/**', '.github/workflows/desktop-*.yml']
 
 permissions:
   contents: read
@@ -34,4 +36,10 @@ jobs:
         with:
           name: apks
           path: android/build/outputs/apk/*/*.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mapping
+          path: android/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error

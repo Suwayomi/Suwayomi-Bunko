@@ -6,15 +6,14 @@
 
 package dev.bunko.domain.history
 
+import dev.bunko.domain.base.MetaKey
 import dev.bunko.domain.ServerListeners
 import dev.bunko.domain.chapter.model.Chapter
 import dev.bunko.domain.chapter.model.ReadHistoryPage
 import dev.bunko.domain.chapter.service.ChapterRepository
-import dev.bunko.domain.global.model.GlobalMeta
 import dev.bunko.domain.global.service.GlobalRepository
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.first
+import dev.bunko.domain.base.logged
+import com.diamondedge.logging.logging
 import me.tatarka.inject.annotations.Inject
 
 @Inject
@@ -23,38 +22,34 @@ class ReadHistory(
     private val globalRepository: GlobalRepository,
     private val serverListeners: ServerListeners,
 ) {
-    suspend fun clearedAt(): Result<Long> = attempt { globalRepository.getGlobalMeta().first().historyClearedAt }
+    suspend fun clearedAt(): Result<Long> =
+        log.logged({ "Failed to read when history was cleared" }) { globalRepository.getGlobalMeta().historyClearedAt }
 
     suspend fun page(
         clearedAt: Long,
         offset: Int,
         count: Int = PAGE_SIZE,
     ): Result<ReadHistoryPage> =
-        attempt {
-            val page = chapterRepository.getReadHistory(clearedAt, count, offset).first()
+        log.logged({ "Failed to get read history at $offset" }) {
+            val page = chapterRepository.getReadHistory(clearedAt, count, offset)
             page.copy(entries = page.entries.filter { it.chapter.isVisibleInHistory() })
         }
 
-    suspend fun remove(chapter: Chapter): Result<Unit> =
-        attempt {
-            val readAt = chapter.lastReadAt ?: return@attempt
-            chapterRepository.updateChapterMeta(chapter.id, Chapter.META_HISTORY_HIDDEN_AT, readAt.toString()).collect()
+    suspend fun remove(chapter: Chapter): Result<Unit> {
+        val readAt = chapter.lastReadAt ?: return Result.success(Unit)
+        return log.logged({ "Failed to hide chapter ${chapter.id} from history" }) {
+            chapterRepository.updateChapterMeta(chapter.id, MetaKey.HistoryHiddenAt, readAt.toString())
             serverListeners.updateManga(chapter.mangaId)
         }
+    }
 
     suspend fun clear(newestReadAt: Long): Result<Unit> =
-        attempt { globalRepository.updateGlobalMeta(GlobalMeta.KEY_HISTORY_CLEARED_AT, newestReadAt.toString()).collect() }
-
-    private inline fun <T> attempt(block: () -> T): Result<T> =
-        try {
-            Result.success(block())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
+        log.logged({ "Failed to clear history" }) {
+            globalRepository.updateGlobalMeta(MetaKey.HistoryClearedAt, newestReadAt.toString())
         }
 
     companion object {
+        private val log = logging()
         const val PAGE_SIZE = 50
     }
 }

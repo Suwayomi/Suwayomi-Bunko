@@ -6,10 +6,11 @@
 
 package dev.bunko.domain.updates.service
 
-import kotlinx.coroutines.flow.Flow
 
 interface UpdatesRepository {
-    fun updateLibrary(): Flow<Unit>
+    suspend fun updateLibrary()
 
-    fun updateCategory(categoryId: Long): Flow<Unit>
+    suspend fun updateCategory(categoryId: Long)
+
+    suspend fun stopUpdate()
 }

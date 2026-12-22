@@ -6,16 +6,12 @@
 
 package dev.bunko.ui.history.components
 
+import dev.bunko.ui.base.screenEdges
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -42,17 +38,19 @@ import dev.bunko.ui.base.navigation.ActionItem
 import dev.bunko.ui.base.navigation.Toolbar
 import dev.bunko.ui.base.relativeDate
 import dev.bunko.ui.history.HistoryEntry
-import dev.bunko.ui.history.ReadHistoryViewModel.State
-import dev.bunko.ui.main.components.bottomNav
+import dev.bunko.ui.base.LoadState
+import dev.bunko.ui.base.LoadStateContent
+import dev.bunko.ui.base.loaded
+import dev.bunko.ui.history.HistoryPage
+import dev.bunko.uicore.components.SkeletonList
+import dev.bunko.uicore.components.bottomBars
 import dev.bunko.uicore.components.EmptyScreen
-import dev.bunko.uicore.components.ErrorScreen
-import dev.bunko.uicore.components.LoadingScreen
 import dev.bunko.uicore.resources.stringResource
 import kotlinx.collections.immutable.persistentListOf
 
 @Composable
 fun ReadHistoryContent(
-    state: State,
+    state: LoadState<HistoryPage>,
     onResume: (HistoryEntry) -> Unit,
     onOpenManga: (HistoryEntry) -> Unit,
     onRemove: (HistoryEntry) -> Unit,
@@ -61,11 +59,11 @@ fun ReadHistoryContent(
     onLoadMore: () -> Unit,
 ) {
     val clearDialog = rememberDialogState()
-    val canClear = state is State.Loaded && state.days.isNotEmpty()
+    val canClear = state.loaded?.days?.isNotEmpty() == true
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         modifier = Modifier.windowInsetsPadding(
-            WindowInsets.statusBars.add(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
+            WindowInsets.screenEdges,
         ),
         topBar = {
             val clearName = stringResource(MR.strings.history_clear)
@@ -80,13 +78,11 @@ fun ReadHistoryContent(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            when (state) {
-                State.Loading -> LoadingScreen()
-                is State.Failed -> ErrorScreen(state.message, retry = onRetry)
-                is State.Loaded -> if (state.isEmpty) {
+            LoadStateContent(state, skeleton = { SkeletonList(coverHeight = 64.dp, lines = 2) }, retry = onRetry) { page ->
+                if (page.isEmpty) {
                     EmptyScreen(stringResource(MR.strings.history_empty))
                 } else {
-                    HistoryList(state, onResume, onOpenManga, onRemove, onLoadMore)
+                    HistoryList(page, onResume, onOpenManga, onRemove, onLoadMore)
                 }
             }
         }
@@ -103,7 +99,7 @@ fun ReadHistoryContent(
 
 @Composable
 private fun HistoryList(
-    state: State.Loaded,
+    state: HistoryPage,
     onResume: (HistoryEntry) -> Unit,
     onOpenManga: (HistoryEntry) -> Unit,
     onRemove: (HistoryEntry) -> Unit,
@@ -122,7 +118,7 @@ private fun HistoryList(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = WindowInsets.bottomNav.add(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)).asPaddingValues(),
+        contentPadding = WindowInsets.bottomBars.asPaddingValues(),
     ) {
         if (state.pending.isNotEmpty()) {
             item(key = "pending") { DayHeader(stringResource(MR.strings.history_pending)) }

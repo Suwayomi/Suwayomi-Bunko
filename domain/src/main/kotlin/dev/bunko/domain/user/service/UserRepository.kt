@@ -1,13 +1,11 @@
 package dev.bunko.domain.user.service
 
 import dev.bunko.domain.user.model.LoginData
-import kotlinx.coroutines.flow.Flow
 
 interface UserRepository {
+    suspend fun loginUI(username: String, password: String): LoginData
 
-    fun loginUI(username: String, password: String): Flow<LoginData>
+    suspend fun refreshUI(refreshToken: String): String
 
-    fun refreshUI(refreshToken: String): Flow<String>
-
-    fun loginSimple(username: String, password: String): Flow<String>
+    suspend fun loginSimple(username: String, password: String): String
 }

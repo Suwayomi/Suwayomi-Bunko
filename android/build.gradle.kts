@@ -1,4 +1,3 @@
-import Config.migrationCode
 import java.util.Properties
 
 class ReleaseSigning(val storeFile: File, val storePassword: String, val keyAlias: String, val keyPassword: String)
@@ -45,6 +44,7 @@ dependencies {
     implementation(projects.presentation)
 
     implementation(libs.androidx.work)
+    implementation(libs.androidx.activity.compose)
     implementation(libs.lifecycle.process)
     implementation(libs.lifecycle.runtime)
     implementation(libs.apollo.runtime)
@@ -52,14 +52,19 @@ dependencies {
     baselineProfile(projects.baselineprofile)
 
     ksp(libs.kotlinInject.compiler)
+
+    testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.work.testing)
 }
 
 android {
     namespace = "dev.bunko.android"
     defaultConfig {
         applicationId = "dev.bunko.android"
-        versionCode = migrationCode
-        versionName = version.toString()
+        targetSdk = Config.targetSdk
+        versionCode = Config.migrationCode
+        versionName = Config.versionName
     }
     buildTypes {
         getByName("debug") {
@@ -87,6 +92,12 @@ android {
         buildConfig = true
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
     packaging {
         resources.excludes.addAll(listOf(
             "META-INF/DEPENDENCIES",
@@ -103,9 +114,18 @@ android {
 }
 
 androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        tasks.register<CheckKeptNames>("checkReleaseKeptNames") {
+            mapping = variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.OBFUSCATION_MAPPING_FILE)
+            names = listOf("dev.bunko.android.data.update.UpdateCheckWorker")
+            report = layout.buildDirectory.file("outputs/mapping/release/kept-names.txt")
+        }
+    }
     onVariants(selector().withBuildType("nonMinifiedRelease")) { it.applicationId.set("dev.bunko.android.profiling") }
     onVariants(selector().withBuildType("benchmarkRelease")) { it.applicationId.set("dev.bunko.android.profiling") }
 }
+
+tasks.matching { it.name == "assembleRelease" }.configureEach { dependsOn("checkReleaseKeptNames") }
 
 aboutLibraries {
     library {

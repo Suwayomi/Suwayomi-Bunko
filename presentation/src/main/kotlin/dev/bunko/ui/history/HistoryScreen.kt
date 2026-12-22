@@ -6,26 +6,22 @@
 
 package dev.bunko.ui.history
 
+import dev.bunko.ui.base.screen.BaseScreen
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import dev.bunko.ui.history.components.ReadHistoryContent
 import dev.bunko.ui.manga.MangaScreen
 import dev.bunko.ui.reader.rememberReaderLauncher
 import dev.bunko.ui.viewModel
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.ScreenKey
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 
-class HistoryScreen : Screen {
-    override val key: ScreenKey = uniqueScreenKey
-
+class HistoryScreen : BaseScreen() {
     @Composable
     override fun Content() {
         val vm = viewModel { readHistoryViewModel() }
-        val state by vm.state.collectAsState()
+        val state by vm.state.collectAsStateWithLifecycle()
         val navigator = LocalNavigator.currentOrThrow
         val readerLauncher = rememberReaderLauncher()
         ReadHistoryContent(

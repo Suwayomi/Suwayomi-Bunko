@@ -10,8 +10,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration
 
 fun CoroutineScope.launchDefault(
     start: CoroutineStart = CoroutineStart.DEFAULT,
@@ -41,3 +45,9 @@ fun <T> Result<T>.throwIfCancellation(): Result<T> {
     }
     return this
 }
+
+fun Flow<Boolean>.lingering(grace: Duration): Flow<Boolean> =
+    transformLatest {
+        if (!it) delay(grace)
+        emit(it)
+    }

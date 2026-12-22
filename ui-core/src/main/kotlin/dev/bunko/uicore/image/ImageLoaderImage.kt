@@ -60,7 +60,7 @@ private val log = logging()
 private const val INSTANT_RESOLVE_MS = 50L
 
 private object RecentBitmaps {
-    private val entries = object : LruCache<Any, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
+    private val entries = object : LruCache<Any, Bitmap>(BitmapBudget.recentBytes) {
         override fun sizeOf(
             key: Any,
             value: Bitmap,
@@ -122,12 +122,14 @@ fun ImageLoaderImage(
     contentAlignment: Alignment = Alignment.Center,
     animationSpec: FiniteAnimationSpec<Float>? = tween(BunkoMotion.MEDIUM_MS, easing = LinearOutSlowInEasing),
     onBitmap: ((android.graphics.Bitmap) -> Unit)? = null,
+    requestScale: Float = 1f,
 ) {
     key(data) {
         val sizeResolver = remember { AsyncSizeResolver() }
         val imageLoader = LocalImageLoader.current
         val recentKey = remember {
-            imageLoader.config.run { componentRegistry.key(data, defaultOptions) } ?: data
+            val key = imageLoader.config.run { componentRegistry.key(data, defaultOptions) } ?: data
+            if (requestScale == 1f) key else key to requestScale
         }
         val recent = remember { RecentBitmaps.get(recentKey) }
         val request = remember {
@@ -137,7 +139,7 @@ fun ImageLoaderImage(
             }
         }
         val measured = remember(sizeResolver) {
-            Modifier.onSizeChanged { sizeResolver.setSize(it.toRequestSize()) }
+            Modifier.onSizeChanged { sizeResolver.setSize(it.toRequestSize(requestScale)) }
         }
         if (animationSpec != null) {
             val imageAction by rememberImageAction(
@@ -217,5 +219,5 @@ fun ImageLoaderImage(
     }
 }
 
-private fun IntSize.toRequestSize(): Size =
-    if (width > 0 && height > 0) Size(width.toFloat(), height.toFloat()) else Size.Unspecified
+private fun IntSize.toRequestSize(scale: Float): Size =
+    if (width > 0 && height > 0) Size((width * scale).coerceAtLeast(1f), (height * scale).coerceAtLeast(1f)) else Size.Unspecified

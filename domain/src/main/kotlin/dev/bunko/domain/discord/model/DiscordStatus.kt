@@ -6,18 +6,15 @@
 
 package dev.bunko.domain.discord.model
 
-import dev.bunko.i18n.MR
-import dev.icerock.moko.resources.StringResource
 import kotlinx.serialization.Serializable
 
 @Serializable
 enum class DiscordStatus(
     val wire: String,
-    val res: StringResource,
 ) {
-    Online("online", MR.strings.discord_status_online),
-    Idle("idle", MR.strings.discord_status_idle),
-    Dnd("dnd", MR.strings.discord_status_dnd),
+    Online("online"),
+    Idle("idle"),
+    Dnd("dnd"),
 }
 
 data class ReadingActivity(

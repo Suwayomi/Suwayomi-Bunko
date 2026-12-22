@@ -6,9 +6,9 @@
 
 package dev.bunko.ui.sources.components
 
+import dev.bunko.uicore.theme.BunkoShapes
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -16,11 +16,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
-private val ChipShape = RoundedCornerShape(50)
+private val ChipShape = BunkoShapes.Pill
 
 @Composable
 fun SourceFilterChip(
@@ -41,17 +40,26 @@ fun SourceFilterChip(
     )
 }
 
+enum class ChipTone { Neutral, Accent, Error }
+
 @Composable
 fun SourceStatusChip(
     text: String,
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    tone: ChipTone = ChipTone.Neutral,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val (container, content) =
+        when (tone) {
+            ChipTone.Neutral -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
+            ChipTone.Accent -> scheme.primaryContainer to scheme.onPrimaryContainer
+            ChipTone.Error -> scheme.errorContainer to scheme.onErrorContainer
+        }
     Surface(
         modifier = modifier,
         shape = ChipShape,
-        color = color.copy(alpha = 0.14f),
-        contentColor = color,
+        color = container,
+        contentColor = content,
     ) {
         Text(
             text,

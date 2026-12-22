@@ -6,32 +6,30 @@
 
 package dev.bunko.ui.base
 
+import dev.bunko.domain.ui.service.UiPreferences
 import dev.bunko.ui.settings.tracking.TrackerOAuth
-import dev.bunko.domain.schedule.AniListStatusStore
-import dev.bunko.ui.schedule.AniListStatusFile
-import okio.Path.Companion.toOkioPath
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.compositionLocalOf
 import dev.bunko.core.di.AppScope
-import dev.bunko.domain.chapter.interactor.GetChapterPages
-import dev.bunko.domain.server.Http
-import dev.bunko.domain.server.service.ServerPreferences
+import dev.bunko.core.di.ApplicationScope
 import dev.bunko.ui.ViewModelComponent
-import dev.bunko.ui.base.offline.OfflineChapterStore
-import dev.bunko.ui.base.offline.OfflineChapters
-import dev.bunko.ui.base.offline.offlineChaptersRoot
+import dev.bunko.ui.reader.LocalReaderIntents
+import dev.bunko.ui.reader.ReaderIntents
+import dev.bunko.ui.reader.loader.ChapterPageCache
+import dev.bunko.domain.chapter.service.CachedPages
+import dev.bunko.domain.offline.service.OfflineChapterStore
 import dev.bunko.ui.base.image.ImageLoaderProvider
-import dev.bunko.ui.base.image.configure
+import dev.bunko.ui.base.image.DiskCacheFolder
+import dev.bunko.ui.base.image.LimitedDiskCache
+import dev.bunko.ui.base.image.limitedDiskCache
 import dev.bunko.uicore.vm.ContextWrapper
 import com.seiko.imageloader.ImageLoader
 import com.seiko.imageloader.LocalImageLoader
-import com.seiko.imageloader.cache.disk.DiskCache
 import me.tatarka.inject.annotations.Provides
-import okio.FileSystem
 
-typealias ImageCache = DiskCache
+typealias ImageCache = LimitedDiskCache
 
-typealias ChapterCache = DiskCache
+typealias ChapterCache = LimitedDiskCache
 
 interface UiComponent {
     val imageLoader: ImageLoader
@@ -44,9 +42,9 @@ interface UiComponent {
 
     val chapterCache: ChapterCache
 
-    val offlineChapters: OfflineChapters
-
     val trackerOAuth: TrackerOAuth
+
+    val readerIntents: ReaderIntents
 
     @AppScope
     @Provides
@@ -57,43 +55,27 @@ interface UiComponent {
 
     @AppScope
     @Provides
-    fun imageCacheFactory(): ImageCache =
-        DiskCache(FileSystem.SYSTEM) {
-            configure(contextWrapper, "image_cache")
-        }
+    fun imageCacheFactory(
+        uiPreferences: UiPreferences,
+        scope: ApplicationScope,
+    ): ImageCache = limitedDiskCache(contextWrapper, DiskCacheFolder.Images, uiPreferences.imageCacheLimit(), scope)
 
     @AppScope
     @Provides
-    fun chapterCacheFactory(): ChapterCache =
-        DiskCache(FileSystem.SYSTEM) {
-            configure(contextWrapper, "chapter_cache")
-        }
+    fun chapterCacheFactory(
+        uiPreferences: UiPreferences,
+        scope: ApplicationScope,
+    ): ChapterCache = limitedDiskCache(contextWrapper, DiskCacheFolder.Chapters, uiPreferences.chapterCacheLimit(), scope)
 
-    @AppScope
     @Provides
-    fun aniListStatusStoreFactory(): AniListStatusStore =
-        AniListStatusFile(contextWrapper.filesDir.toOkioPath() / "anilist_statuses", FileSystem.SYSTEM)
-
-    @AppScope
-    @Provides
-    fun offlineChaptersFactory(
-        getChapterPages: GetChapterPages,
-        http: Http,
-        serverPreferences: ServerPreferences,
-    ): OfflineChapters =
-        OfflineChapters(
-            OfflineChapterStore(offlineChaptersRoot(contextWrapper), FileSystem.SYSTEM),
-            getChapterPages,
-            http,
-            serverPreferences,
-            contextWrapper,
-        )
+    fun cachedPages(cache: ChapterPageCache): CachedPages = cache
 
     @Provides
     fun getHooks(viewModelComponent: ViewModelComponent) =
         arrayOf(
             LocalViewModels provides viewModelComponent,
             LocalImageLoader provides imageLoader,
+            LocalReaderIntents provides readerIntents,
         )
 }
 

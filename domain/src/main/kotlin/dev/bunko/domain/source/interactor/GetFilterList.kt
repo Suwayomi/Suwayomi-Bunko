@@ -6,40 +6,21 @@
 
 package dev.bunko.domain.source.interactor
 
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.source.model.Source
+import dev.bunko.domain.source.model.sourcefilters.SourceFilter
 import dev.bunko.domain.source.service.SourceRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.singleOrNull
 import me.tatarka.inject.annotations.Inject
 
 @Inject
 class GetFilterList(
     private val sourceRepository: SourceRepository,
 ) {
-    suspend fun await(
-        source: Source,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(source.id)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to get filter list for ${source.displayName}" }
-        }
-        .singleOrNull()
+    suspend fun await(source: Source): Result<List<SourceFilter>> =
+        log.logged({ "Failed to get filter list for ${source.displayName}" }) { sourceRepository.getFilterList(source.id) }
 
-    suspend fun await(
-        sourceId: Long,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(sourceId)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to get filter list for $sourceId" }
-        }
-        .singleOrNull()
-
-    fun asFlow(source: Source) = sourceRepository.getFilterList(source.id)
-
-    fun asFlow(sourceId: Long) = sourceRepository.getFilterList(sourceId)
+    suspend fun await(sourceId: Long): Result<List<SourceFilter>> = log.logged({ "Failed to get filter list for $sourceId" }) { sourceRepository.getFilterList(sourceId) }
 
     companion object {
         private val log = logging()

@@ -6,19 +6,15 @@
 
 package dev.bunko.domain.category.model
 
-import androidx.compose.runtime.Immutable
 
-@Immutable
 data class Category(
     val id: Long,
     val order: Int,
     val name: String,
     val default: Boolean,
-    val meta: CategoryMeta,
     val size: Int = 0,
 ) {
-    @Immutable
-    data class CategoryMeta(
-        val example: Int = 0,
-    )
+    companion object {
+        const val DEFAULT_ID = 0L
+    }
 }

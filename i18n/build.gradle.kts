@@ -20,8 +20,13 @@ kotlin {
     }
 }
 
-tasks {
-    registerLocalizationTask(project)
+val generateLocales = tasks.register<GenerateLocales>("generateLocales") {
+    values = layout.projectDirectory.dir("src/commonMain/moko-resources/values")
+    output = layout.projectDirectory.file("src/commonMain/moko-resources/files/languages.json")
+}
+
+tasks.matching { it.name.startsWith("generateMR") }.configureEach {
+    dependsOn(generateLocales)
 }
 
 multiplatformResources {

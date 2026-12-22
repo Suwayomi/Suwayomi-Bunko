@@ -6,22 +6,18 @@
 
 package dev.bunko.ui.categories.components
 
+import dev.bunko.ui.base.screenEdges
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -44,59 +40,34 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.bunko.i18n.MR
 import dev.bunko.ui.base.navigation.Toolbar
 import dev.bunko.ui.categories.CategoriesScreenViewModel.MenuCategory
-import dev.bunko.ui.main.components.bottomNav
+import dev.bunko.uicore.components.bottomBars
 import dev.bunko.uicore.components.VerticalScrollbar
 import dev.bunko.uicore.components.rememberScrollbarAdapter
 import dev.bunko.uicore.resources.stringResource
-import com.diamondedge.logging.logging
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
 import dev.bunko.ui.base.dialog.rememberDialogState
 
-private val log = logging()
-
-@OptIn(DelicateCoroutinesApi::class)
 @Composable
 fun CategoriesScreenContent(
     categories: ImmutableList<MenuCategory>,
-    updateRemoteCategories: suspend () -> Unit,
     moveCategoryUp: (MenuCategory) -> Unit,
     moveCategoryDown: (MenuCategory) -> Unit,
     renameCategory: (MenuCategory, String) -> Unit,
     deleteCategory: (MenuCategory) -> Unit,
     createCategory: (String) -> Unit,
-    notifyFinished: (() -> Unit)? = null,
 ) {
-    DisposableEffect(Unit) {
-        onDispose {
-            val handler = CoroutineExceptionHandler { _, throwable ->
-                log.warn(throwable) { "Error updating remote categories" }
-            }
-            GlobalScope.launch(handler) {
-                updateRemoteCategories()
-                notifyFinished?.invoke()
-            }
-        }
-    }
-
     val createDialogState = rememberDialogState()
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         modifier = Modifier.windowInsetsPadding(
-            WindowInsets.statusBars.add(
-                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
-            ),
+            WindowInsets.screenEdges,
         ),
         topBar = {
             Toolbar(
@@ -109,13 +80,9 @@ fun CategoriesScreenContent(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = state,
-                contentPadding = WindowInsets.bottomNav.add(
-                    WindowInsets.navigationBars.only(
-                        WindowInsetsSides.Bottom,
-                    ),
-                ).asPaddingValues(),
+                contentPadding = WindowInsets.bottomBars.asPaddingValues(),
             ) {
-                itemsIndexed(categories, key = { _, c -> c.id ?: "order-${c.order}" },contentType = { _, _ -> "category" }) { i, category ->
+                itemsIndexed(categories, key = { _, c -> c.key }, contentType = { _, _ -> "category" }) { i, category ->
                     val renameDialogState = rememberDialogState()
                     val deleteDialogState = rememberDialogState()
                     CategoryRow(
@@ -155,9 +122,7 @@ fun CategoriesScreenContent(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .windowInsetsPadding(
-                        WindowInsets.bottomNav.add(
-                            WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
-                        ),
+                        WindowInsets.bottomBars,
                     )
                     .padding(16.dp),
                 onClick = {
@@ -169,11 +134,7 @@ fun CategoriesScreenContent(
                 Modifier.align(Alignment.CenterEnd)
                     .fillMaxHeight()
                     .windowInsetsPadding(
-                        WindowInsets.bottomNav.add(
-                            WindowInsets.navigationBars.only(
-                                WindowInsetsSides.Bottom,
-                            ),
-                        ),
+                        WindowInsets.bottomBars,
                     ),
             )
         }

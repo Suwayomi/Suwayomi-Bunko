@@ -6,22 +6,19 @@
 
 package dev.bunko.ui.schedule
 
+import dev.bunko.ui.base.screen.BaseScreen
+import dev.bunko.ui.base.screenEdges
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -33,7 +30,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,9 +39,9 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -56,126 +52,99 @@ import androidx.compose.ui.unit.dp
 import dev.bunko.i18n.MR
 import dev.bunko.ui.base.navigation.ActionItem
 import dev.bunko.ui.base.navigation.Toolbar
-import dev.bunko.ui.main.components.bottomNav
+import dev.bunko.uicore.components.bottomBars
 import dev.bunko.ui.manga.MangaScreen
 import dev.bunko.ui.migration.MigrationConfigScreen
 import dev.bunko.ui.schedule.components.RecentRow
 import dev.bunko.ui.schedule.components.ScheduleFilterBar
 import dev.bunko.ui.schedule.components.ScheduleRow
+import dev.bunko.ui.base.LoadStateContent
 import dev.bunko.ui.viewModel
+import dev.bunko.uicore.components.SkeletonList
 import dev.bunko.uicore.components.EmptyScreen
-import dev.bunko.uicore.components.ErrorScreen
-import dev.bunko.uicore.components.LoadingScreen
 import dev.bunko.uicore.components.RefreshBox
 import dev.bunko.uicore.resources.stringResource
 import dev.icerock.moko.resources.StringResource
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.ScreenKey
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.datetime.LocalDate
 
-class ScheduleScreen : Screen {
-    override val key: ScreenKey = uniqueScreenKey
-
+class ScheduleScreen : BaseScreen() {
     @Composable
     override fun Content() {
-        var tab by rememberSaveable { mutableIntStateOf(lastTab) }
+        val vm = viewModel { scheduleViewModel() }
+        var tab by rememberSaveable { mutableStateOf(vm.lastTab) }
+        val navigator = LocalNavigator.currentOrThrow
         val tabs: @Composable () -> Unit = {
             ScheduleTabs(tab) {
                 tab = it
-                lastTab = it
+                vm.lastTab = it
             }
         }
         when (tab) {
-            TAB_UPCOMING -> UpcomingTab(tabs)
-            else -> RecentTab(tabs)
-        }
-    }
-
-    @Composable
-    private fun UpcomingTab(tabs: @Composable () -> Unit) {
-        val vm = viewModel { scheduleViewModel() }
-        val state by vm.state.collectAsState()
-        val navigator = LocalNavigator.currentOrThrow
-        ScheduleScaffold(tabs, vm::refresh) {
-            when (val s = state) {
-                ScheduleViewModel.State.Loading -> LoadingScreen()
-                is ScheduleViewModel.State.Failed -> ErrorScreen(s.message, retry = vm::refresh)
-                is ScheduleViewModel.State.Loaded -> FilteredSections(
-                    filters = Filters(s.week, s.selectedDay, vm::selectDay, s.categories, s.selectedCategory, vm::selectCategory),
-                    isEmpty = s.categories.isEmpty() && s.sections.isEmpty(),
-                    isFilteredEmpty = s.sections.isEmpty(),
-                    isRefreshing = vm.isRefreshing.collectAsState().value,
-                    onRefresh = vm::refresh,
-                    note = MR.strings.schedule_note,
-                ) {
-                    s.sections.forEach { section ->
-                        val open = section.group in s.expanded
-                        section(section.group.name, section.group.title, section.series.size, open, { vm.toggle(section.group) }) {
-                            items(section.series, key = { "${section.group.name}-${it.manga.id}" }, contentType = { "series" }) { series ->
-                                ScheduleRow(series, onClick = { navigator push MangaScreen(series.manga.id) })
-                            }
-                        }
-                    }
-                }
+            ScheduleTab.Upcoming -> FeedTab(vm.upcoming, tabs, MR.strings.schedule_note) { series, _ ->
+                ScheduleRow(series, onClick = { navigator push MangaScreen(series.manga.id) })
+            }
+            ScheduleTab.Recent -> FeedTab(
+                vm.recent,
+                tabs,
+                MR.strings.recent_note,
+                migrate = { section ->
+                    section.series.map { it.manga.id }
+                        .takeIf { section.group == RecentGroup.Quiet }
+                        ?.let { ids -> { navigator push MigrationConfigScreen(ids) } }
+                },
+            ) { series, now ->
+                RecentRow(series, now, onClick = { navigator push MangaScreen(series.manga.id) })
             }
         }
-    }
-
-    @Composable
-    private fun RecentTab(tabs: @Composable () -> Unit) {
-        val vm = viewModel { recentViewModel() }
-        val state by vm.state.collectAsState()
-        val navigator = LocalNavigator.currentOrThrow
-        ScheduleScaffold(tabs, vm::refresh) {
-            when (val s = state) {
-                RecentViewModel.State.Loading -> LoadingScreen()
-                is RecentViewModel.State.Failed -> ErrorScreen(s.message, retry = vm::refresh)
-                is RecentViewModel.State.Loaded -> FilteredSections(
-                    filters = Filters(s.week, s.selectedDay, vm::selectDay, s.categories, s.selectedCategory, vm::selectCategory),
-                    isEmpty = s.categories.isEmpty() && s.sections.isEmpty(),
-                    isFilteredEmpty = s.sections.isEmpty(),
-                    isRefreshing = vm.isRefreshing.collectAsState().value,
-                    onRefresh = vm::refresh,
-                    note = MR.strings.recent_note,
-                ) {
-                    s.sections.forEach { section ->
-                        val open = section.group in s.expanded
-                        val migrate = section.series.map { it.manga.id }
-                            .takeIf { section.group == RecentGroup.Quiet }
-                            ?.let { ids -> { navigator push MigrationConfigScreen(ids) } }
-                        section(section.group.name, section.group.title, section.series.size, open, { vm.toggle(section.group) }, migrate) {
-                            items(section.series, key = { "${section.group.name}-${it.manga.id}" }, contentType = { "series" }) { series ->
-                                RecentRow(series, s.now, onClick = { navigator push MangaScreen(series.manga.id) })
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private companion object {
-        const val TAB_UPCOMING = 0
-        var lastTab = TAB_UPCOMING
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <S : Any, G> FeedTab(
+    model: ReleaseFeedModel<S, G>,
+    tabs: @Composable () -> Unit,
+    note: StringResource,
+    migrate: (FeedSection<S, G>) -> (() -> Unit)? = { null },
+    row: @Composable (series: S, now: Long) -> Unit,
+) where G : Enum<G>, G : FeedGroup {
+    val state by model.state.collectAsStateWithLifecycle()
+    ScheduleScaffold(tabs, model::refresh) {
+        LoadStateContent(state, skeleton = { SkeletonList(coverHeight = 64.dp, lines = 2) }, retry = model::load) { feed ->
+            FilteredSections(
+                filters = Filters(feed.week, feed.selectedDay, model::selectDay, feed.categories, feed.selectedCategory, model::selectCategory),
+                isEmpty = feed.total == 0,
+                isFilteredEmpty = feed.sections.isEmpty(),
+                isRefreshing = model.isRefreshing.collectAsStateWithLifecycle().value,
+                onRefresh = model::refresh,
+                note = note,
+            ) {
+                feed.sections.forEach { section ->
+                    val open = section.group in feed.expanded
+                    section(section.group.name, section.group.title, section.series.size, open, { model.toggle(section.group) }, migrate(section)) {
+                        items(section.series, key = { "${section.group.name}-${model.mangaId(it)}" }, contentType = { "series" }) { series ->
+                            row(series, feed.now)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ScheduleTabs(
-    selected: Int,
-    onSelect: (Int) -> Unit,
+    selected: ScheduleTab,
+    onSelect: (ScheduleTab) -> Unit,
 ) {
-    PrimaryTabRow(selectedTabIndex = selected) {
-        listOf(MR.strings.schedule_tab_upcoming, MR.strings.schedule_tab_recent).forEachIndexed { index, title ->
+    PrimaryTabRow(selectedTabIndex = selected.ordinal) {
+        ScheduleTab.entries.forEach { tab ->
             Tab(
-                selected = selected == index,
-                onClick = { onSelect(index) },
-                text = { Text(stringResource(title)) },
+                selected = selected == tab,
+                onClick = { onSelect(tab) },
+                text = { Text(stringResource(tab.title)) },
             )
         }
     }
@@ -190,7 +159,7 @@ private fun ScheduleScaffold(
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         modifier = Modifier.windowInsetsPadding(
-            WindowInsets.statusBars.add(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
+            WindowInsets.screenEdges,
         ),
         topBar = {
             Column {
@@ -246,7 +215,7 @@ private fun FilteredSections(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = WindowInsets.bottomNav.add(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)).asPaddingValues(),
+                    contentPadding = WindowInsets.bottomBars.asPaddingValues(),
                 ) {
                     sections()
                     item(key = "note") {

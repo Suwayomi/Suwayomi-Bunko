@@ -1,0 +1,26 @@
+{
+  "name": "bunko-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && vite build",
+    "test": "node --import ./tests/resolve.ts --import ./tests/window.ts --test \"tests/**/*.test.ts\"",
+    "preview": "vite preview",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.2.0",
+    "@tauri-apps/plugin-dialog": "^2.2.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.2.0",
+    "@types/node": "^22.20.8",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6"
+  }
+}

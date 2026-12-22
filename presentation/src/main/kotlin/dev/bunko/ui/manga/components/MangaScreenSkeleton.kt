@@ -35,11 +35,11 @@ fun MangaScreenSkeleton(topInset: Dp) {
     SkeletonHost(Modifier.fillMaxSize()) {
         Column {
             Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, top = topInset + 8.dp, end = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                Modifier.fillMaxWidth().padding(mangaHeaderPadding(topInset)),
+                horizontalArrangement = Arrangement.spacedBy(MangaHeaderGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SkeletonBlock(Modifier.width(100.dp).aspectRatio(mangaAspectRatio), LibraryCoverShape)
+                SkeletonBlock(Modifier.width(MangaCoverWidth).aspectRatio(mangaAspectRatio), LibraryCoverShape)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SkeletonTextLine(fraction = 0.9f, height = 20.dp)
                     SkeletonTextLine(fraction = 0.6f, height = 20.dp)

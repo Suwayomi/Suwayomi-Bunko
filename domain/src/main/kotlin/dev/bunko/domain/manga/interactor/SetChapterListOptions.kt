@@ -6,6 +6,7 @@
 
 package dev.bunko.domain.manga.interactor
 
+import dev.bunko.domain.base.MetaKey
 import dev.bunko.domain.chapter.model.ChapterListOptions
 import kotlinx.serialization.json.Json
 import me.tatarka.inject.annotations.Inject
@@ -18,11 +19,10 @@ class SetChapterListOptions(
     suspend fun await(
         mangaId: Long,
         options: ChapterListOptions?,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = setMangaMetaValue.await(
-        mangaId = mangaId,
-        key = ChapterListOptions.META_KEY,
-        value = options?.let { Json.encodeToString(ChapterListOptions.serializer(), it) },
-        onError = onError,
-    )
+    ): Result<Unit> =
+        setMangaMetaValue.await(
+            mangaId = mangaId,
+            key = MetaKey.ChapterOptions,
+            value = options?.let { Json.encodeToString(ChapterListOptions.serializer(), it) },
+        )
 }

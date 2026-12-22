@@ -6,26 +6,22 @@
 
 package dev.bunko.ui.statistics.components
 
+import dev.bunko.ui.base.screenEdges
+import dev.bunko.uicore.theme.BunkoShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CollectionsBookmark
@@ -45,11 +41,9 @@ import androidx.compose.ui.unit.dp
 import dev.bunko.domain.library.model.LibraryStatistics
 import dev.bunko.i18n.MR
 import dev.bunko.ui.base.navigation.Toolbar
-import dev.bunko.ui.base.userMessage
-import dev.bunko.ui.main.components.bottomNav
-import dev.bunko.ui.statistics.StatisticsState
-import dev.bunko.uicore.components.ErrorScreen
-import dev.bunko.uicore.components.LoadStateCrossfade
+import dev.bunko.uicore.components.bottomBars
+import dev.bunko.ui.base.LoadState
+import dev.bunko.ui.base.LoadStateContent
 import dev.bunko.uicore.components.SkeletonBlock
 import dev.bunko.uicore.components.SkeletonHost
 import dev.bunko.uicore.resources.stringResource
@@ -58,22 +52,18 @@ import java.util.Locale
 
 @Composable
 fun StatisticsScreenContent(
-    state: StatisticsState,
+    state: LoadState<LibraryStatistics>,
     onRetry: () -> Unit,
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         modifier = Modifier.windowInsetsPadding(
-            WindowInsets.statusBars.add(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
+            WindowInsets.screenEdges,
         ),
         topBar = { Toolbar(stringResource(MR.strings.location_statistics)) },
     ) { padding ->
-        LoadStateCrossfade(state, Modifier.padding(padding).fillMaxSize()) { current ->
-            when (current) {
-                StatisticsState.Loading -> StatisticsSkeleton()
-                is StatisticsState.Failed -> ErrorScreen(stringResource(current.e.userMessage), retry = onRetry)
-                is StatisticsState.Loaded -> StatisticsList(current.statistics)
-            }
+        LoadStateContent(state, skeleton = { StatisticsSkeleton() }, Modifier.padding(padding).fillMaxSize(), retry = onRetry) {
+            StatisticsList(it)
         }
     }
 }
@@ -84,7 +74,7 @@ private fun StatisticsList(statistics: LibraryStatistics) {
     fun count(value: Int) = number.format(value)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = WindowInsets.bottomNav.add(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+        contentPadding = WindowInsets.bottomBars
             .asPaddingValues(),
     ) {
         item {
@@ -132,7 +122,7 @@ private fun StatisticsList(statistics: LibraryStatistics) {
     }
 }
 
-private val CardShape = RoundedCornerShape(20.dp)
+private val CardShape = BunkoShapes.Banner
 
 @Composable
 private fun StatisticsSection(

@@ -6,6 +6,7 @@
 
 package dev.bunko.ui.downloads.components
 
+import dev.bunko.ui.base.screenEdges
 import dev.bunko.uicore.components.EmptyScreen
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -14,19 +15,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -55,14 +51,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.bunko.domain.base.ServiceStatus
 import dev.bunko.domain.download.model.DownloadChapter
 import dev.bunko.domain.download.model.DownloadQueueItem
 import dev.bunko.domain.download.model.DownloaderState
 import dev.bunko.i18n.MR
 import dev.bunko.ui.base.navigation.Toolbar
 import dev.bunko.ui.library.components.libraryCoverFrame
-import dev.bunko.ui.main.components.bottomNav
+import dev.bunko.uicore.components.bottomBars
 import dev.bunko.uicore.components.DropdownIconButton
+import dev.bunko.uicore.components.ErrorScreen
+import dev.bunko.uicore.components.LoadingScreen
 import dev.bunko.uicore.components.MangaListItem
 import dev.bunko.uicore.components.MangaListItemColumn
 import dev.bunko.uicore.components.MangaListItemImage
@@ -78,6 +77,9 @@ import kotlinx.collections.immutable.ImmutableList
 fun DownloadsScreenContent(
     downloadQueue: ImmutableList<DownloadQueueItem>,
     downloadStatus: DownloaderState,
+    serviceStatus: ServiceStatus,
+    serviceError: String?,
+    reconnect: () -> Unit,
     startDownloading: () -> Unit,
     pauseDownloading: () -> Unit,
     clearQueue: () -> Unit,
@@ -91,9 +93,7 @@ fun DownloadsScreenContent(
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         modifier = Modifier.windowInsetsPadding(
-            WindowInsets.statusBars.add(
-                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
-            ),
+            WindowInsets.screenEdges,
         ),
         topBar = {
             Toolbar(stringResource(MR.strings.location_downloads))
@@ -104,11 +104,7 @@ fun DownloadsScreenContent(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = state,
-                contentPadding = WindowInsets.bottomNav.add(
-                    WindowInsets.navigationBars.only(
-                        WindowInsetsSides.Bottom,
-                    ),
-                ).asPaddingValues(),
+                contentPadding = WindowInsets.bottomBars.asPaddingValues(),
             ) {
                 item(key = "queue-controls") {
                     QueueControls(
@@ -133,18 +129,21 @@ fun DownloadsScreenContent(
                 }
             }
             if (downloadQueue.isEmpty()) {
-                EmptyScreen(stringResource(MR.strings.downloads_empty))
+                when (serviceStatus) {
+                    ServiceStatus.STARTING -> LoadingScreen()
+                    ServiceStatus.STOPPED -> ErrorScreen(
+                        serviceError ?: stringResource(MR.strings.error_generic),
+                        retry = reconnect,
+                    )
+                    ServiceStatus.RUNNING -> EmptyScreen(stringResource(MR.strings.downloads_empty))
+                }
             }
             VerticalScrollbar(
                 rememberScrollbarAdapter(state),
                 Modifier.align(Alignment.CenterEnd)
                     .fillMaxHeight()
                     .windowInsetsPadding(
-                        WindowInsets.bottomNav.add(
-                            WindowInsets.navigationBars.only(
-                                WindowInsetsSides.Bottom,
-                            ),
-                        ),
+                        WindowInsets.bottomBars,
                     ),
             )
         }
@@ -285,7 +284,7 @@ private fun QueueControls(
                     text = stringResource(MR.plurals.downloads_chapters_queued, queueSize, queueSize),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                if (!running) {
+                if (!running && queueSize > 0) {
                     Text(
                         text = stringResource(MR.strings.downloads_paused),
                         style = MaterialTheme.typography.bodySmall,
@@ -293,14 +292,16 @@ private fun QueueControls(
                     )
                 }
             }
-            FilledTonalButton(onClick = if (running) pauseDownloading else startDownloading) {
-                Icon(
-                    if (running) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(if (running) MR.strings.action_pause else MR.strings.action_continue))
+            if (running || queueSize > 0) {
+                FilledTonalButton(onClick = if (running) pauseDownloading else startDownloading) {
+                    Icon(
+                        if (running) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(if (running) MR.strings.action_pause else MR.strings.action_continue))
+                }
             }
             IconButton(onClick = clearQueue, enabled = queueSize > 0) {
                 Icon(Icons.Rounded.ClearAll, stringResource(MR.strings.action_clear_queue))

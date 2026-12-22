@@ -1,0 +1,112 @@
+mutation SetMangaInLibrary($id: Int!, $inLibrary: Boolean!) {
+  updateManga(input: {id: $id, patch: {inLibrary: $inLibrary}}) {
+    clientMutationId
+  }
+}
+
+mutation SetMangasInLibrary($ids: [Int!]!, $inLibrary: Boolean!) {
+  updateMangas(input: {ids: $ids, patch: {inLibrary: $inLibrary}}) {
+    clientMutationId
+  }
+}
+subscription LibraryUpdateStatusChanged {
+  libraryUpdateStatusChanged(input: {maxUpdates: 0}) {
+    jobsInfo {
+      ...UpdaterJobsInfoFragment
+    }
+  }
+}
+query GetReleaseSchedule($since: LongString!) {
+  mangas(condition: {inLibrary: true}) {
+    nodes {
+      ...MangaFragment
+      latestUploadedChapter {
+        uploadDate
+      }
+      source {
+        ...SourceFragment
+      }
+      categories {
+        nodes {
+          id
+        }
+      }
+      trackRecords {
+        nodes {
+          remoteId
+          remoteUrl
+        }
+      }
+    }
+  }
+  chapters(filter: {inLibrary: {equalTo: true}, uploadDate: {greaterThan: $since}}) {
+    nodes {
+      mangaId
+      uploadDate
+    }
+  }
+}
+
+query GetLibraryStatistics {
+  mangas(condition: {inLibrary: true}) {
+    nodes {
+      id
+      status
+      sourceId
+      updateStrategy
+      unreadCount
+      downloadCount
+      chapters {
+        totalCount
+      }
+      lastReadChapter {
+        lastReadAt
+      }
+      categories {
+        nodes {
+          id
+        }
+      }
+      trackRecords {
+        nodes {
+          trackerId
+          displayScore
+          tracker {
+            scores
+          }
+        }
+      }
+    }
+  }
+  categories {
+    nodes {
+      id
+      includeInUpdate
+    }
+  }
+  settings {
+    excludeCompleted
+    excludeNotStarted
+    excludeUnreadChapters
+    excludeEntryWithUnreadChapters
+  }
+}
+
+query GetLibraryManga {
+  mangas(condition: {inLibrary: true}) {
+    nodes {
+      ...MangaFragment
+      latestUploadedChapter {
+        uploadDate
+      }
+    }
+  }
+}
+
+query GetLibraryMangaWithTitle($title: String!) {
+  mangas(condition: {inLibrary: true}, filter: {title: {includesInsensitive: $title}}) {
+    nodes {
+      ...LibraryMangaFragment
+    }
+  }
+}

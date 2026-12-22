@@ -24,7 +24,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -69,6 +68,7 @@ fun LibraryToolbar(
     onToggleOnDeviceOnly: () -> Unit,
     onClickFilter: () -> Unit,
     onClickUpdateLibrary: () -> Unit,
+    onClickStopUpdate: (() -> Unit)?,
     onClickOpenRandomManga: () -> Unit,
     onClickRestartLibraryUpdates: (() -> Unit)?,
     onClickUnselectAll: () -> Unit,
@@ -92,13 +92,13 @@ fun LibraryToolbar(
             onToggleOnDeviceOnly = onToggleOnDeviceOnly,
             onClickFilter = onClickFilter,
             onClickUpdateLibrary = onClickUpdateLibrary,
+            onClickStopUpdate = onClickStopUpdate,
             onClickOpenRandomManga = onClickOpenRandomManga,
             onClickRestartLibraryUpdates = onClickRestartLibraryUpdates,
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LibraryRegularToolbar(
     hasActiveFilters: Boolean,
@@ -109,6 +109,7 @@ private fun LibraryRegularToolbar(
     onToggleOnDeviceOnly: () -> Unit,
     onClickFilter: () -> Unit,
     onClickUpdateLibrary: () -> Unit,
+    onClickStopUpdate: (() -> Unit)?,
     onClickOpenRandomManga: () -> Unit,
     onClickRestartLibraryUpdates: (() -> Unit)?,
 ) {
@@ -185,6 +186,7 @@ private fun LibraryRegularToolbar(
             }
             OverflowMenu(
                 onClickUpdateLibrary = onClickUpdateLibrary,
+                onClickStopUpdate = onClickStopUpdate,
                 onClickOpenRandomManga = onClickOpenRandomManga,
                 onClickRestartLibraryUpdates = onClickRestartLibraryUpdates,
             )
@@ -196,6 +198,7 @@ private fun LibraryRegularToolbar(
 @Composable
 private fun OverflowMenu(
     onClickUpdateLibrary: () -> Unit,
+    onClickStopUpdate: (() -> Unit)?,
     onClickOpenRandomManga: () -> Unit,
     onClickRestartLibraryUpdates: (() -> Unit)?,
 ) {
@@ -204,9 +207,16 @@ private fun OverflowMenu(
         Icon(imageVector = Icons.Rounded.MoreVert, contentDescription = null)
     }
     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-        OverflowItem(stringResource(MR.strings.action_update_library)) {
-            expanded = false
-            onClickUpdateLibrary()
+        if (onClickStopUpdate != null) {
+            OverflowItem(stringResource(MR.strings.action_stop_update)) {
+                expanded = false
+                onClickStopUpdate()
+            }
+        } else {
+            OverflowItem(stringResource(MR.strings.action_update_library)) {
+                expanded = false
+                onClickUpdateLibrary()
+            }
         }
         OverflowItem(stringResource(MR.strings.action_open_random_manga)) {
             expanded = false
@@ -237,7 +247,7 @@ private fun SearchField(
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val textColor = MaterialTheme.colorScheme.onSurface
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    LaunchedEffect(Unit) { if (query.isEmpty()) focusRequester.requestFocus() }
     BasicTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -260,7 +270,6 @@ private fun SearchField(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LibrarySelectionToolbar(
     selectedCount: Int,
@@ -287,7 +296,6 @@ private fun LibrarySelectionToolbar(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LabeledIconButton(
     label: String,

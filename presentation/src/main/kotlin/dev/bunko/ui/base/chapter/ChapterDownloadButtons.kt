@@ -27,7 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -47,9 +47,6 @@ data class ChapterDownloadItem(
     val manga: Manga?,
     val chapter: Chapter,
 ) {
-    private val _isSelected = MutableStateFlow(false)
-    val isSelected = _isSelected.asStateFlow()
-
     private val _downloadState: MutableStateFlow<ChapterDownloadState> = MutableStateFlow(
         when (chapter.downloaded) {
             true -> ChapterDownloadState.Downloaded
@@ -61,10 +58,7 @@ data class ChapterDownloadItem(
     private val _downloadChapterFlow: MutableStateFlow<DownloadQueueItem?> = MutableStateFlow(null)
     val downloadChapterFlow = _downloadChapterFlow.asStateFlow()
 
-    fun updateFrom(downloadingChapters: List<DownloadQueueItem>) {
-        val downloadingChapter = downloadingChapters.find {
-            it.chapter.id == chapter.id
-        }
+    fun updateFrom(downloadingChapter: DownloadQueueItem?) {
         if (downloadingChapter != null && downloadState.value != ChapterDownloadState.Downloading) {
             _downloadState.value = ChapterDownloadState.Downloading
         }
@@ -88,8 +82,6 @@ data class ChapterDownloadItem(
             it._downloadState.value = _downloadState.value
             it._downloadChapterFlow.value = _downloadChapterFlow.value
         }
-
-    fun isSelected(selectedItems: List<Long>): Boolean = (chapter.id in selectedItems).also { _isSelected.value = it }
 }
 
 enum class ChapterDownloadState {
@@ -105,8 +97,8 @@ fun ChapterDownloadIcon(
     onClickStop: (Chapter) -> Unit,
     onClickDelete: (Chapter) -> Unit,
 ) {
-    val downloadChapter by chapter.downloadChapterFlow.collectAsState()
-    val downloadState by chapter.downloadState.collectAsState()
+    val downloadChapter by chapter.downloadChapterFlow.collectAsStateWithLifecycle()
+    val downloadState by chapter.downloadState.collectAsStateWithLifecycle()
 
     when (downloadState) {
         ChapterDownloadState.Downloaded -> {
@@ -137,7 +129,7 @@ private fun DownloadIconButton(onClick: () -> Unit) {
     ) {
         Surface(
             shape = CircleShape,
-            border = BorderStroke(1.5.dp, LocalContentColor.current.copy(alpha = DISABLED_ALPHA)),
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurfaceVariant),
         ) {
             Icon(
                 Icons.Rounded.ArrowDownward,
@@ -145,7 +137,7 @@ private fun DownloadIconButton(onClick: () -> Unit) {
                 Modifier
                     .size(22.dp)
                     .padding(2.dp),
-                LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
+                MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -173,7 +165,7 @@ private fun DownloadingIconButton(
                 Modifier
                     .size(26.dp)
                     .padding(2.dp),
-                LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
+                MaterialTheme.colorScheme.onSurfaceVariant,
                 2.dp,
             )
 
@@ -196,14 +188,14 @@ private fun DownloadingIconButton(
                     Modifier
                         .size(22.dp)
                         .padding(2.dp),
-                    LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
+                    MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 CircularProgressIndicator(
                     Modifier
                         .size(26.dp)
                         .padding(2.dp),
-                    LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
+                    MaterialTheme.colorScheme.onSurfaceVariant,
                     2.dp,
                 )
             }
@@ -263,4 +255,3 @@ private fun DownloadedIconButton(
     }
 }
 
-private const val DISABLED_ALPHA = 0.38f

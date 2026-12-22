@@ -6,11 +6,10 @@
 
 package dev.bunko.domain.source.interactor
 
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.source.model.sourcepreference.SourcePreference
 import dev.bunko.domain.source.service.SourceRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
 import me.tatarka.inject.annotations.Inject
 
 @Inject
@@ -20,22 +19,10 @@ class SetSourceSetting(
     suspend fun await(
         sourceId: Long,
         sourcePreference: SourcePreference,
-        onError: suspend (Throwable) -> Unit = {
-        },
-    ) = asFlow(sourceId, sourcePreference)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to set setting for $sourceId with index = ${sourcePreference.position}" }
+    ): Result<Unit> =
+        log.logged({ "Failed to set setting for $sourceId with index = ${sourcePreference.position}" }) {
+            sourceRepository.setSourceSetting(sourceId, sourcePreference)
         }
-        .collect()
-
-    fun asFlow(
-        sourceId: Long,
-        sourcePreference: SourcePreference,
-    ) = sourceRepository.setSourceSetting(
-        sourceId,
-        sourcePreference,
-    )
 
     companion object {
         private val log = logging()

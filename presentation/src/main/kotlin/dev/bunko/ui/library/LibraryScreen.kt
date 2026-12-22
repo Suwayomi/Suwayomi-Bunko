@@ -6,11 +6,14 @@
 
 package dev.bunko.ui.library
 
-import android.content.res.Configuration
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.runtime.collectAsState
-import dev.bunko.domain.library.model.FilterState
+import androidx.compose.runtime.remember
+import dev.bunko.domain.base.ServiceStatus
+import dev.bunko.ui.library.settings.LibrarySheet
+import dev.bunko.ui.main.components.LibraryUpdatesPresenter
+import dev.bunko.ui.reader.ReaderLauncher
+import cafe.adriel.voyager.navigator.Navigator
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.bunko.ui.base.screen.BaseScreen
 import dev.bunko.ui.library.components.LibraryScreenContent
 import dev.bunko.ui.library.settings.getLibraryDisplay
@@ -21,6 +24,7 @@ import dev.bunko.ui.migration.MigrationConfigScreen
 import dev.bunko.ui.reader.rememberReaderLauncher
 import dev.bunko.ui.sources.globalsearch.GlobalSearchScreen
 import dev.bunko.ui.stateViewModel
+import dev.bunko.ui.rememberPresenter
 import dev.bunko.ui.viewModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -30,60 +34,52 @@ class LibraryScreen : BaseScreen() {
     override fun Content() {
         val vm = stateViewModel { libraryViewModel(it) }
         val settingsVM = viewModel { librarySettingsViewModel() }
-        val updatesVM = viewModel { libraryUpdatesViewModel(false) }
+        val updates = rememberPresenter { libraryUpdatesPresenter() }
         val navigator = LocalNavigator.currentOrThrow
         val readerLauncher = rememberReaderLauncher()
-        val hasActiveFilters = listOf(
-            settingsVM.filterDownloaded,
-            settingsVM.filterUnread,
-            settingsVM.filterCompleted,
-            settingsVM.filterStarted,
-            settingsVM.filterBookmarked,
-        ).any { it.collectAsState().value != FilterState.IGNORED }
+        val actions = remember(vm, updates, navigator, readerLauncher) { LibraryScreenActions(vm, updates, navigator, readerLauncher) }
+        val sheet: @Composable () -> Unit = remember(settingsVM) {
+            {
+                LibrarySheet(
+                    libraryFilters = getLibraryFilters(settingsVM),
+                    librarySort = getLibrarySort(settingsVM),
+                    libraryDisplay = getLibraryDisplay(settingsVM),
+                )
+            }
+        }
         LibraryScreenContent(
-            libraryState = vm.categories.collectAsState().value,
-            selectedCategoryIndex = vm.selectedCategoryIndex.collectAsState().value,
-            displayMode = vm.displayMode.collectAsState().value,
-            gridColumns = if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                vm.gridColumnsLandscape.collectAsState().value
-            } else {
-                vm.gridColumns.collectAsState().value
-            },
-            gridSize = vm.gridSize.collectAsState().value,
-            query = vm.query.collectAsState().value,
-            updateQuery = vm::updateQuery,
-            onDeviceOnly = vm.onDeviceOnly.collectAsState().value,
-            toggleOnDeviceOnly = vm::toggleOnDeviceOnly,
-            getLibraryForPage = { vm.getLibraryForCategoryId(it).collectAsState() },
-            onPageChanged = vm::setSelectedPage,
-            resume = vm.resume.collectAsState().value,
-            onResume = readerLauncher::launch,
-            onClickManga = { navigator push MangaScreen(it) },
-            onRemoveMangaClicked = vm::removeManga,
-            onDeleteDownloadsClicked = vm::deleteDownloads,
-            onSetRead = vm::setRead,
-            onDownloadUnread = vm::downloadUnread,
-            onMigrate = { navigator push MigrationConfigScreen(it.toList()) },
-            categoriesOf = vm::categoriesOf,
-            onSetCategories = vm::setCategories,
-            onCreateCategory = vm::createCategory,
-            editableCategories = vm.editableCategories.collectAsState().value,
-            isRefreshing = vm.isRefreshing.collectAsState().value,
-            onRefreshCategory = vm::refreshCategory,
-            onGlobalSearch = { navigator push GlobalSearchScreen(it) },
-            onUpdateLibrary = vm::updateLibrary,
-            showingMenu = vm.showingMenu.collectAsState().value,
-            setShowingMenu = vm::setShowingMenu,
-            libraryFilters = getLibraryFilters(settingsVM),
-            librarySort = getLibrarySort(settingsVM),
-            libraryDisplay = getLibraryDisplay(settingsVM),
-            hasActiveFilters = hasActiveFilters,
-            showUnread = vm.unreadBadges.collectAsState().value,
-            showDownloaded = vm.downloadBadges.collectAsState().value,
-            showLanguage = vm.languageBadges.collectAsState().value,
-            showLocal = vm.localBadges.collectAsState().value,
-            updateWebsocketStatus = updatesVM.serviceStatus.collectAsState().value,
-            restartLibraryUpdates = updatesVM::restartLibraryUpdates,
+            libraryState = vm.categories.collectAsStateWithLifecycle().value,
+            selectedCategoryIndex = vm.selectedCategoryIndex.collectAsStateWithLifecycle().value,
+            layout = vm.layout.collectAsStateWithLifecycle().value,
+            controls = vm.controls.collectAsStateWithLifecycle().value,
+            resume = vm.resume.collectAsStateWithLifecycle().value,
+            editableCategories = vm.editableCategories.collectAsStateWithLifecycle().value,
+            updatesStopped = updates.serviceStatus.collectAsStateWithLifecycle().value == ServiceStatus.STOPPED,
+            updating = updates.jobsInfo.collectAsStateWithLifecycle().value.isRunning,
+            getLibraryForPage = { vm.getLibraryForCategoryId(it).collectAsStateWithLifecycle() },
+            sheet = sheet,
+            actions = actions,
         )
     }
+}
+
+private class LibraryScreenActions(
+    private val vm: LibraryScreenViewModel,
+    private val updates: LibraryUpdatesPresenter,
+    private val navigator: Navigator,
+    private val readerLauncher: ReaderLauncher,
+) : LibraryActions,
+    LibraryModelActions by vm {
+    override fun openManga(mangaId: Long) = navigator.push(MangaScreen(mangaId))
+
+    override fun resume(
+        chapterId: Long,
+        mangaId: Long,
+    ) = readerLauncher.launch(chapterId, mangaId)
+
+    override fun globalSearch(query: String) = navigator.push(GlobalSearchScreen(query))
+
+    override fun migrate(mangaIds: Set<Long>) = navigator.push(MigrationConfigScreen(mangaIds.toList()))
+
+    override fun restartLibraryUpdates() = updates.restartLibraryUpdates()
 }

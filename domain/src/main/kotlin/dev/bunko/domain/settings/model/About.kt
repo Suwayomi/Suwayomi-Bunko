@@ -6,10 +6,7 @@
 
 package dev.bunko.domain.settings.model
 
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.Stable
 
-@Immutable
 data class About(
     val name: String,
     val version: String,
@@ -19,7 +16,6 @@ data class About(
     val discord: String,
 )
 
-@Stable
 enum class AboutBuildType {
     Preview,
     Stable,

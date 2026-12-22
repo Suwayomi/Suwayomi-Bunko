@@ -45,7 +45,12 @@ abstract class ForegroundWhileActiveService : Service() {
         flags: Int,
         startId: Int,
     ): Int {
-        startForeground(notificationId, currentNotification())
+        try {
+            startForeground(notificationId, currentNotification())
+        } catch (e: IllegalStateException) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         session?.cancel()
         session = scope.launch {
             val progress = launch { postProgress() }

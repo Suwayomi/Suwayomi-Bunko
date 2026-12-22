@@ -7,34 +7,54 @@
 package dev.bunko.domain.library.service
 
 import dev.bunko.domain.ServerListeners
-import dev.bunko.domain.base.WebsocketService
+import dev.bunko.domain.base.ServerSubscription
+import dev.bunko.domain.base.ServiceStatus
 import dev.bunko.domain.library.model.UpdaterJobsInfo
 import com.diamondedge.logging.logging
+import dev.bunko.core.di.AppScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import me.tatarka.inject.annotations.Inject
 
+@AppScope
 @Inject
 class LibraryUpdateService(
     private val libraryUpdateRepository: LibraryRepository,
     private val serverListeners: ServerListeners,
-) {
-    fun getSubscription() = libraryUpdateRepository.libraryUpdateSubscription()
-        .onStart {
-            log.info { "Starting library update status subscription" }
-            status.value = WebsocketService.Status.STARTING
-        }
-        .catch { error ->
-            log.error(error) { "Error in library update status subscription" }
-            status.value = WebsocketService.Status.STOPPED
-        }
+) : ServerSubscription {
+    private val _status = MutableStateFlow(ServiceStatus.STARTING)
+    val status: StateFlow<ServiceStatus> = _status.asStateFlow()
+
+    private val _jobsInfo = MutableStateFlow(
+        UpdaterJobsInfo(
+            finishedJobs = 0,
+            isRunning = false,
+            skippedCategoriesCount = 0,
+            skippedMangasCount = 0,
+            totalJobs = 0,
+        ),
+    )
+    val jobsInfo: StateFlow<UpdaterJobsInfo> = _jobsInfo.asStateFlow()
+
+    val isUpdating: Flow<Boolean> = _jobsInfo.map { it.isRunning }.distinctUntilChanged()
+    override val name = "Library update subscription"
+
+    override fun connecting(
+        stalled: Boolean,
+        failure: Throwable?,
+    ) {
+        _status.value = if (stalled) ServiceStatus.STOPPED else ServiceStatus.STARTING
+    }
+
+    override fun subscription(): Flow<Unit> = libraryUpdateRepository.libraryUpdateSubscription()
         .map { info ->
-            status.value = WebsocketService.Status.RUNNING
-            val previous = jobsInfo.getAndUpdate { info }
+            _status.value = ServiceStatus.RUNNING
+            val previous = _jobsInfo.getAndUpdate { info }
             if (previous.isRunning && !info.isRunning) {
                 log.info { "Library update finished, reloading library data" }
                 serverListeners.updateLibrary()
@@ -43,18 +63,5 @@ class LibraryUpdateService(
 
     companion object {
         private val log = logging()
-
-        val status = MutableStateFlow(WebsocketService.Status.STARTING)
-        val jobsInfo = MutableStateFlow(
-            UpdaterJobsInfo(
-                finishedJobs = 0,
-                isRunning = false,
-                skippedCategoriesCount = 0,
-                skippedMangasCount = 0,
-                totalJobs = 0,
-            ),
-        )
-
-        val isUpdating = jobsInfo.map { it.isRunning }.distinctUntilChanged()
     }
 }

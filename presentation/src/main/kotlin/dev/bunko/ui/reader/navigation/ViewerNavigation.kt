@@ -10,11 +10,15 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntOffset
+import dev.bunko.domain.reader.model.NavigationMode
 import dev.bunko.domain.reader.model.TappingInvertMode
 import dev.bunko.ui.reader.model.Navigation
 
 @Immutable
-abstract class ViewerNavigation {
+class ViewerNavigation(
+    layout: List<Region>,
+    invertMode: TappingInvertMode,
+) {
     data class Rect(
         val xRange: IntRange,
         val yRange: IntRange,
@@ -48,17 +52,11 @@ abstract class ViewerNavigation {
         val rect: Rect,
         val type: Navigation,
     ) {
-        fun invert(invertMode: TappingInvertMode): Region {
-            if (invertMode == TappingInvertMode.NONE) return this
-            return this.copy(
-                rect = this.rect.invert(invertMode),
-            )
-        }
+        fun invert(invertMode: TappingInvertMode): Region =
+            if (invertMode == TappingInvertMode.NONE) this else copy(rect = rect.invert(invertMode))
     }
 
-    abstract val regions: List<Region>
-
-    var invertMode: TappingInvertMode = TappingInvertMode.NONE
+    val regions: List<Region> = layout.map { it.invert(invertMode) }
 
     fun getAction(
         pos: Offset,
@@ -67,12 +65,45 @@ abstract class ViewerNavigation {
         val realX = pos.x / (layoutSize.width * 0.01F)
         val realY = pos.y / (layoutSize.height * 0.01F)
         val realPos = IntOffset(realX.toInt(), realY.toInt())
+        return regions.find { realPos in it.rect }?.type ?: Navigation.MENU
+    }
 
-        val region = regions.map { it.invert(invertMode) }
-            .find { realPos in it.rect }
-        return when {
-            region != null -> region.type
-            else -> Navigation.MENU
-        }
+    companion object {
+        fun of(
+            mode: NavigationMode,
+            invertMode: TappingInvertMode,
+        ): ViewerNavigation? = mode.layout()?.let { ViewerNavigation(it, invertMode) }
+
+        private fun NavigationMode.layout(): List<Region>? =
+            when (this) {
+                NavigationMode.Disabled -> null
+                NavigationMode.RightAndLeftNavigation -> RIGHT_AND_LEFT
+                NavigationMode.KindlishNavigation -> KINDLISH
+                NavigationMode.LNavigation -> L_SHAPED
+                NavigationMode.EdgeNavigation -> EDGE
+            }
+
+        private val RIGHT_AND_LEFT = listOf(
+            Region(Rect(0, 0, 33, 100), Navigation.LEFT),
+            Region(Rect(66, 0, 100, 100), Navigation.RIGHT),
+        )
+
+        private val KINDLISH = listOf(
+            Region(Rect(33, 33, 100, 100), Navigation.NEXT),
+            Region(Rect(0, 33, 33, 100), Navigation.PREV),
+        )
+
+        private val L_SHAPED = listOf(
+            Region(Rect(0, 34, 33, 66), Navigation.PREV),
+            Region(Rect(0, 0, 100, 33), Navigation.PREV),
+            Region(Rect(67, 34, 100, 66), Navigation.NEXT),
+            Region(Rect(0, 67, 100, 100), Navigation.NEXT),
+        )
+
+        private val EDGE = listOf(
+            Region(Rect(0, 0, 33, 100), Navigation.NEXT),
+            Region(Rect(33, 66, 66, 100), Navigation.PREV),
+            Region(Rect(66, 0, 100, 100), Navigation.NEXT),
+        )
     }
 }

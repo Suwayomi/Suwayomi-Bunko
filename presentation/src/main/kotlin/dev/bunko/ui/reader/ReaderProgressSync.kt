@@ -17,7 +17,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import dev.bunko.core.di.AppScope
-import dev.bunko.core.lang.throwIfCancellation
 import dev.bunko.domain.chapter.interactor.UpdateChapter
 import dev.bunko.domain.chapter.interactor.UpdateChapterMeta
 import dev.bunko.domain.chapter.model.Chapter
@@ -28,6 +27,7 @@ import dev.bunko.domain.server.toConnectionError
 import dev.bunko.domain.user.service.UserPreferences
 import dev.bunko.domain.ui.service.UiPreferences
 import dev.bunko.uicore.vm.ContextWrapper
+import dev.bunko.ui.util.system.saveThrottled
 import com.diamondedge.logging.logging
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -35,14 +35,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import me.tatarka.inject.annotations.Inject
-import okio.FileSystem
-import okio.Path.Companion.toOkioPath
+import dev.bunko.domain.chapter.model.ChapterProgress
+import dev.bunko.domain.chapter.service.PendingProgressStore
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -61,10 +60,10 @@ class ReaderProgressSync(
     private val uiPreferences: UiPreferences,
     private val userPreferences: UserPreferences,
     private val serverPreferences: ServerPreferences,
+    private val store: PendingProgressStore,
     contextWrapper: ContextWrapper,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val store = PendingProgressStore(contextWrapper.filesDir.toOkioPath() / QUEUE_FILE, FileSystem.SYSTEM)
     private val pending = MutableStateFlow<Map<Long, ChapterProgress>>(emptyMap())
     private val unreachable = MutableStateFlow(false)
     private val authNeeded = MutableStateFlow(false)
@@ -81,7 +80,7 @@ class ReaderProgressSync(
             pending.update { loadQueue() + it }
             loaded.complete(Unit)
             wake.trySend(Unit)
-            pending.collect { persist(it.values) }
+            pending.saveThrottled(SAVE_GAP) { persist() }
         }
         scope.launch {
             for (signal in wake) drain()
@@ -161,10 +160,15 @@ class ReaderProgressSync(
             .onFailure { log.warn(it) { "Pending progress queue unreadable, starting empty" } }
             .getOrDefault(emptyMap())
 
-    private fun persist(queue: Collection<ChapterProgress>) {
-        runCatching { store.save(queue) }
-            .onFailure { log.warn(it) { "Pending progress queue not saved" } }
+    fun flush() {
+        scope.launch { persist() }
     }
+
+    private fun persist() =
+        synchronized(store) {
+            runCatching { store.save(pending.value.values) }
+                .onFailure { log.warn(it) { "Pending progress queue not saved" } }
+        }
 
     private suspend fun drain() {
         var backoff = MIN_BACKOFF
@@ -200,26 +204,24 @@ class ReaderProgressSync(
         }
     }
 
-    private suspend fun send(progress: ChapterProgress): Result<Unit> =
-        runCatching {
-            if (progress.read != null || progress.lastPageRead != null) {
-                updateChapter.asFlow(
-                    progress.chapterId,
-                    progress.mangaId,
-                    read = progress.read,
-                    lastPageRead = progress.lastPageRead,
-                    fromReader = true,
-                ).collect()
-            }
-            if (progress.pageOffset != null) {
-                updateChapterMeta.asFlow(progress.chapterId, progress.mangaId, progress.pageOffset).collect()
-            }
-        }.throwIfCancellation()
+    private suspend fun send(progress: ChapterProgress): Result<Unit> {
+        if (progress.read != null || progress.lastPageRead != null) {
+            updateChapter.await(
+                progress.chapterId,
+                progress.mangaId,
+                read = progress.read,
+                lastPageRead = progress.lastPageRead,
+                fromReader = true,
+            ).onFailure { return Result.failure(it) }
+        }
+        progress.pageOffset?.let { return updateChapterMeta.await(progress.chapterId, progress.mangaId, it) }
+        return Result.success(Unit)
+    }
 
     private companion object {
-        const val QUEUE_FILE = "pending_progress"
         val MIN_BACKOFF: Duration = 5.seconds
         val MAX_BACKOFF: Duration = 1.minutes
+        val SAVE_GAP: Duration = 5.seconds
         val log = logging()
     }
 }

@@ -48,10 +48,11 @@ class ColorPreference(
         preference.changes()
             .map { get() }
 
-    override fun stateIn(scope: CoroutineScope): StateFlow<Color> =
-        preference.changes().map {
-            get()
-        }.stateIn(scope, SharingStarted.Eagerly, get())
+    override fun values(): Flow<Color> =
+        preference.values()
+            .map { get() }
+
+    override fun stateIn(scope: CoroutineScope): StateFlow<Color> = values().stateIn(scope, SharingStarted.Eagerly, get())
 }
 
 fun Preference<Int>.asColor(): ColorPreference = ColorPreference(this)

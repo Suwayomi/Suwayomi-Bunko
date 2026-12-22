@@ -6,6 +6,8 @@
 
 package dev.bunko.ui.migration
 
+import dev.bunko.ui.base.screenEdges
+import dev.bunko.uicore.theme.BunkoShapes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,12 +24,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.SwapHoriz
@@ -37,7 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,7 +56,6 @@ import dev.bunko.i18n.MR
 import dev.bunko.ui.base.navigation.Action
 import dev.bunko.ui.base.navigation.ActionItem
 import dev.bunko.ui.base.navigation.Toolbar
-import dev.bunko.ui.base.navigation.ToolbarDefault
 import dev.bunko.ui.base.screen.BaseScreen
 import dev.bunko.ui.base.userMessage
 import dev.bunko.ui.viewModel
@@ -81,7 +79,7 @@ class MigrationMangaScreen(
     override fun Content() {
         val vm = viewModel { migrationLibraryViewModel() }
         val navigator = LocalNavigator.currentOrThrow
-        val state = vm.state.collectAsState().value
+        val state = vm.state.collectAsStateWithLifecycle().value
         LaunchedEffect(vm) { vm.start() }
         val manga = (state as? MigrationLibraryState.Loaded)?.mangaFor(sourceId).orEmpty()
         var selection by remember { mutableStateOf(emptySet<Long>()) }
@@ -91,7 +89,7 @@ class MigrationMangaScreen(
         Scaffold(
             contentWindowInsets = WindowInsets(0),
             modifier = Modifier.windowInsetsPadding(
-                WindowInsets.statusBars.add(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
+                WindowInsets.screenEdges,
             ),
             topBar = {
                 Column {
@@ -100,7 +98,7 @@ class MigrationMangaScreen(
                         isActionMode = selecting,
                         closable = selecting || navigator.size > 1,
                         onClose = { if (selecting) selection = emptySet() else navigator.pop() },
-                        closeIcon = if (selecting) Icons.Rounded.Close else ToolbarDefault,
+                        closeIcon = if (selecting) Icons.Rounded.Close else null,
                         actions = {
                             migrationActions(
                                 selecting = selecting,
@@ -172,7 +170,7 @@ private fun MigrationMangaItem(
         ImageLoaderImage(
             manga,
             contentDescription = manga.title,
-            modifier = Modifier.height(64.dp).aspectRatio(mangaAspectRatio).clip(RoundedCornerShape(6.dp)),
+            modifier = Modifier.height(64.dp).aspectRatio(mangaAspectRatio).clip(BunkoShapes.Small),
             contentScale = ContentScale.Crop,
             filterQuality = FilterQuality.Medium,
         )

@@ -10,36 +10,33 @@ import dev.bunko.domain.source.model.MangaPage
 import dev.bunko.domain.source.model.Source
 import dev.bunko.domain.source.model.sourcefilters.SourceFilter
 import dev.bunko.domain.source.model.sourcepreference.SourcePreference
-import kotlinx.coroutines.flow.Flow
 
 interface SourceRepository {
-    fun getSourceList(): Flow<List<Source>>
+    suspend fun getSourceList(): List<Source>
 
-    fun getSourceInfo(sourceId: Long): Flow<Source>
-
-    fun getPopularManga(
+    suspend fun getPopularManga(
         sourceId: Long,
         pageNum: Int,
-    ): Flow<MangaPage>
+    ): MangaPage
 
-    fun getLatestManga(
+    suspend fun getLatestManga(
         sourceId: Long,
         pageNum: Int,
-    ): Flow<MangaPage>
+    ): MangaPage
 
-    fun getFilterList(sourceId: Long): Flow<List<SourceFilter>>
+    suspend fun getFilterList(sourceId: Long): List<SourceFilter>
 
-    fun getSearchResults(
+    suspend fun getSearchResults(
         sourceId: Long,
         pageNum: Int,
         searchTerm: String?,
         filters: List<SourceFilter>?,
-    ): Flow<MangaPage>
+    ): MangaPage
 
-    fun getSourceSettings(sourceId: Long): Flow<List<SourcePreference>>
+    suspend fun getSourceSettings(sourceId: Long): List<SourcePreference>
 
-    fun setSourceSetting(
+    suspend fun setSourceSetting(
         sourceId: Long,
         sourcePreference: SourcePreference,
-    ): Flow<Unit>
+    )
 }

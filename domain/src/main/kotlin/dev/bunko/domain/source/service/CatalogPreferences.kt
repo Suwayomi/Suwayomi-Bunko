@@ -6,7 +6,7 @@
 
 package dev.bunko.domain.source.service
 
-import androidx.compose.ui.text.intl.Locale
+import java.util.Locale
 import dev.bunko.core.prefs.Preference
 import dev.bunko.core.prefs.PreferenceStore
 import dev.bunko.domain.library.model.DisplayMode
@@ -16,7 +16,7 @@ import kotlinx.serialization.builtins.serializer
 class CatalogPreferences(
     private val preferenceStore: PreferenceStore,
 ) {
-    fun languages(): Preference<Set<String>> = preferenceStore.getStringSet("enabled_langs", setOfNotNull("en", Locale.current.language))
+    fun languages(): Preference<Set<String>> = preferenceStore.getStringSet("enabled_langs", setOfNotNull("en", Locale.getDefault().language))
 
     fun pinnedSources(): Preference<Set<String>> = preferenceStore.getStringSet("pinned_sources", emptySet())
 
@@ -44,7 +44,7 @@ class CatalogPreferences(
     fun migrationByChapterNumber(): Preference<Boolean> = preferenceStore.getBoolean("migration_by_chapter_number", false)
 
     fun displayMode(): Preference<DisplayMode> =
-        preferenceStore.getJsonObject(
+        preferenceStore.getEnum(
             "display_mode",
             DisplayMode.CompactGrid,
             DisplayMode.serializer(),

@@ -6,7 +6,7 @@ import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import dev.bunko.i18n.MR
@@ -19,7 +19,7 @@ private const val TREE_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.F
 @Composable
 fun ImageSaveFolderPreference(folder: MutableStateFlow<String>) {
     val resolver = LocalContext.current.contentResolver
-    val value by folder.collectAsState()
+    val value by folder.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             resolver.takePersistableUriPermission(uri, TREE_FLAGS)

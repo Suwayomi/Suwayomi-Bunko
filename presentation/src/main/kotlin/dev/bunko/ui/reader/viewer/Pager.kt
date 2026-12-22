@@ -12,11 +12,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerSnapDistance
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,7 +28,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.IntSize
 import dev.bunko.domain.reader.model.Direction
-import dev.bunko.ui.base.model.StableHolder
 import dev.bunko.ui.reader.ChapterSeparator
 import dev.bunko.ui.reader.ReaderImage
 import dev.bunko.ui.reader.model.MoveTo
@@ -46,11 +45,12 @@ import kotlinx.coroutines.flow.mapLatest
 fun PagerReader(
     modifier: Modifier,
     direction: Direction,
-    currentPage: ReaderItem?,
+    initialPage: ReaderItem?,
+    currentPage: () -> ReaderItem?,
     pages: ImmutableList<ReaderItem>,
     loadingModifier: Modifier,
     pageContentScale: ContentScale,
-    pageEmitterHolder: StableHolder<SharedFlow<PageMove>>,
+    pageMoves: SharedFlow<PageMove>,
     onTap: (position: Offset, size: IntSize) -> Unit,
     onLongPress: () -> Unit,
     retry: (ReaderPage) -> Unit,
@@ -59,15 +59,16 @@ fun PagerReader(
 ) {
     val latestPages by rememberUpdatedState(pages)
     val latestCurrentPage by rememberUpdatedState(currentPage)
-    val state = rememberPagerState(initialPage = pages.indexOf(currentPage).coerceAtLeast(1)) { latestPages.size }
+    val initialIndex = remember { pages.indexOf(initialPage).coerceAtLeast(1) }
+    val state = remember { PagerState(currentPage = initialIndex) { latestPages.size } }
 
-    LaunchedEffect(state, pageEmitterHolder) {
-        pageEmitterHolder.item
+    LaunchedEffect(state, pageMoves) {
+        pageMoves
             .mapLatest { pageMove ->
                 val pages = latestPages
                 val target = when (pageMove) {
                     is PageMove.Direction -> {
-                        val current = pages.indexOf(latestCurrentPage ?: return@mapLatest)
+                        val current = pages.indexOf(latestCurrentPage() ?: return@mapLatest)
                         if (current < 0) return@mapLatest
                         when (pageMove.moveTo) {
                             MoveTo.Previous -> current - 1
@@ -86,7 +87,7 @@ fun PagerReader(
     LaunchedEffect(pages) {
         val previous = shownPages
         shownPages = pages
-        val current = latestCurrentPage ?: return@LaunchedEffect
+        val current = latestCurrentPage() ?: return@LaunchedEffect
         val index = pages.indexOf(current)
         if (index >= 0 && index != previous.indexOf(current)) state.scrollToPage(index)
     }
@@ -135,7 +136,7 @@ fun PagerReader(
 internal fun readerItemKey(item: ReaderItem): Any =
     when (item) {
         is ReaderPage -> item.chapter.chapter.id to item.index2
-        is ReaderPageSeparator -> "separator:${item.previousChapter?.chapter?.id}:${item.nextChapter?.chapter?.id}"
+        is ReaderPageSeparator -> item.key
     }
 
 @Composable
@@ -154,23 +155,47 @@ private fun PagerPage(
         Modifier.fillMaxSize().readerZoom(pagerAxis = axis, active = settled, onLongPress = onLongPress, onTap = onTap),
         contentAlignment = Alignment.Center,
     ) {
-        when (item) {
-            is ReaderPage -> ReaderImage(
-                drawableHolder = item.bitmap.collectAsState().value,
-                bitmapInfo = item.bitmapInfo.collectAsState().value,
-                progress = item.progress.collectAsState().value,
-                status = item.status.collectAsState().value,
-                error = item.error.collectAsState().value,
-                loadingModifier = loadingModifier,
-                retry = { retry(item) },
-                contentScale = pageContentScale,
-            )
-
-            is ReaderPageSeparator -> ChapterSeparator(
-                previousChapter = item.previousChapter,
-                nextChapter = item.nextChapter,
-                requestPreloadChapter = requestPreloadChapter,
-            )
-        }
+        ReaderItemContent(
+            item = item,
+            loadingModifier = loadingModifier,
+            contentScale = pageContentScale,
+            retry = retry,
+            requestPreloadChapter = requestPreloadChapter,
+        )
     }
 }
+
+@Composable
+internal fun ReaderItemContent(
+    item: ReaderItem,
+    imageModifier: Modifier = Modifier.fillMaxSize(),
+    loadingModifier: Modifier,
+    contentScale: ContentScale,
+    retry: (ReaderPage) -> Unit,
+    requestPreloadChapter: (ReaderChapter) -> Unit,
+) {
+    when (item) {
+        is ReaderPage -> ReaderImage(
+            decode = item.bitmap.collectAsStateWithLifecycle().value,
+            bitmapInfo = item.bitmapInfo.collectAsStateWithLifecycle().value,
+            status = item.status.collectAsStateWithLifecycle().value,
+            error = item.error.collectAsStateWithLifecycle().value,
+            imageModifier = imageModifier,
+            loadingModifier = loadingModifier,
+            contentScale = contentScale,
+            retry = { retry(item) },
+        )
+
+        is ReaderPageSeparator -> ChapterSeparator(
+            previousChapter = item.previousChapter,
+            nextChapter = item.nextChapter,
+            requestPreloadChapter = requestPreloadChapter,
+        )
+    }
+}
+
+internal fun readerItemType(item: ReaderItem): Any =
+    when (item) {
+        is ReaderPage -> "page"
+        is ReaderPageSeparator -> "separator"
+    }

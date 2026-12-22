@@ -6,14 +6,7 @@
 
 package dev.bunko.domain.server
 
-import io.ktor.client.network.sockets.ConnectTimeoutException
-import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.ResponseException
-import java.net.ConnectException
-import java.net.NoRouteToHostException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
-import javax.net.ssl.SSLException
 
 sealed interface ConnectionError {
     val detail: String
@@ -53,32 +46,23 @@ val ConnectionError.isNetwork: Boolean
         this is ConnectionError.Timeout ||
         this is ConnectionError.Tls
 
-private val AUTH_STATUS = setOf(401, 403)
-
 fun Throwable.toConnectionError(): ConnectionError {
-    val chain = generateSequence(this) { it.cause }.take(MAX_CAUSE_DEPTH).toList()
+    val chain = NetworkFailure.causes(this).toList()
     val detail = chain.firstOrNull { it is FailoverException }?.message
         ?: chain.lastOrNull { !it.message.isNullOrBlank() }?.message
         ?: toString()
     val status = chain.firstNotNullOfOrNull { (it as? ResponseException)?.response?.status?.value }
     return when {
-        status in AUTH_STATUS || chain.any { it.message.looksUnauthorized() } -> ConnectionError.Unauthorized(detail)
+        status != null && NetworkFailure.isAuthStatus(status) -> ConnectionError.Unauthorized(detail)
+        chain.any { it is ServerUnauthorizedException } -> ConnectionError.Unauthorized(detail)
+        chain.any { NetworkFailure.looksUnauthorized(it.message) } -> ConnectionError.Unauthorized(detail)
         status == 404 -> ConnectionError.NotSuwayomi(detail)
-        chain.any { it is UnknownHostException } -> ConnectionError.HostNotFound(detail)
-        chain.any { it is SSLException } -> ConnectionError.Tls(detail)
-        chain.any { it.isConnectFailure() } -> ConnectionError.Unreachable(detail)
-        chain.any { it is SocketTimeoutException || it is HttpRequestTimeoutException } -> ConnectionError.Timeout(detail)
-        else -> ConnectionError.Other(detail)
+        else -> when (NetworkFailure.of(this)) {
+            NetworkFailure.HostNotFound -> ConnectionError.HostNotFound(detail)
+            NetworkFailure.Tls -> ConnectionError.Tls(detail)
+            NetworkFailure.ConnectTimeout, NetworkFailure.Refused -> ConnectionError.Unreachable(detail)
+            NetworkFailure.SlowAnswer -> ConnectionError.Timeout(detail)
+            NetworkFailure.Dropped, null -> ConnectionError.Other(detail)
+        }
     }
 }
-
-private const val MAX_CAUSE_DEPTH = 16
-
-private fun Throwable.isConnectFailure() =
-    this is ConnectException ||
-        this is NoRouteToHostException ||
-        this is ConnectTimeoutException ||
-        (this is SocketTimeoutException && message.orEmpty().contains("connect", ignoreCase = true))
-
-private fun String?.looksUnauthorized() =
-    this != null && (contains("unauthorized", ignoreCase = true) || contains("unauthenticated", ignoreCase = true))

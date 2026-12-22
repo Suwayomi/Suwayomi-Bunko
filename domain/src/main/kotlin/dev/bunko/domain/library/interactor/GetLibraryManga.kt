@@ -6,27 +6,17 @@
 
 package dev.bunko.domain.library.interactor
 
-import com.diamondedge.logging.logging
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.library.service.LibraryRepository
 import dev.bunko.domain.manga.model.Manga
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.singleOrNull
+import com.diamondedge.logging.logging
 import me.tatarka.inject.annotations.Inject
 
 @Inject
 class GetLibraryManga(
     private val libraryRepository: LibraryRepository,
 ) {
-    suspend fun await(onError: suspend (Throwable) -> Unit = {}): List<Manga>? =
-        asFlow()
-            .catch {
-                onError(it)
-                log.warn(it) { "Failed to get library manga" }
-            }
-            .singleOrNull()
-
-    fun asFlow(): Flow<List<Manga>> = libraryRepository.getLibraryManga()
+    suspend fun await(): Result<List<Manga>> = log.logged({ "Failed to get library manga" }) { libraryRepository.getLibraryManga() }
 
     companion object {
         private val log = logging()

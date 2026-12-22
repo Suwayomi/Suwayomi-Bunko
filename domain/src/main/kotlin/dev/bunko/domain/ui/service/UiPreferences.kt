@@ -14,7 +14,7 @@ import dev.bunko.domain.ui.model.ThemeMode
 class UiPreferences(
     private val preferenceStore: PreferenceStore,
 ) {
-    fun themeMode(): Preference<ThemeMode> = preferenceStore.getJsonObject("theme_mode", ThemeMode.System, ThemeMode.serializer())
+    fun themeMode(): Preference<ThemeMode> = preferenceStore.getEnum("theme_mode", ThemeMode.System, ThemeMode.serializer())
 
     fun lightTheme(): Preference<Int> = preferenceStore.getInt("theme_light", 0)
 
@@ -35,7 +35,7 @@ class UiPreferences(
     fun colorTertiaryDark(): Preference<Int> = preferenceStore.getInt("color_tertiary_dark", 0)
 
     fun startScreen(): Preference<StartScreen> =
-        preferenceStore.getJsonObject(
+        preferenceStore.getEnum(
             "start_screen",
             StartScreen.Library,
             StartScreen.serializer(),
@@ -46,6 +46,10 @@ class UiPreferences(
     fun language(): Preference<String> = preferenceStore.getString("language", "")
 
     fun dateFormat(): Preference<String> = preferenceStore.getString("date_format", "")
+
+    fun imageCacheLimit(): Preference<Int> = preferenceStore.getInt("image_cache_limit_mb", 300)
+
+    fun chapterCacheLimit(): Preference<Int> = preferenceStore.getInt("chapter_cache_limit_mb", 200)
 
     fun incognito(): Preference<Boolean> = preferenceStore.getBoolean("incognito", false)
 }

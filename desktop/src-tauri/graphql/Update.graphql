@@ -1,0 +1,17 @@
+mutation UpdateLibrary {
+  updateLibraryManga(input: {}) {
+    clientMutationId
+  }
+}
+
+mutation UpdateCategory($categories: [Int!]!) {
+  updateCategoryManga(input: {categories: $categories}) {
+    clientMutationId
+  }
+}
+
+mutation StopUpdate {
+  updateStop(input: {}) {
+    clientMutationId
+  }
+}

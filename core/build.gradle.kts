@@ -1,5 +1,3 @@
-import org.jetbrains.compose.compose
-
 plugins {
     id(libs.plugins.android.library.get().pluginId)
     id(libs.plugins.kotlin.android.get().pluginId)
@@ -30,8 +28,10 @@ dependencies {
     api(libs.multiplatformSettings.core)
     api(libs.multiplatformSettings.serialization)
     api(libs.dateTime)
-    api(compose("org.jetbrains.compose.ui:ui-text"))
     ksp(libs.kotlinInject.compiler)
+
+    testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.coroutines.test)
 }
 
 android {

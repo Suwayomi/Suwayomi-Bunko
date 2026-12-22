@@ -7,9 +7,11 @@
 package dev.bunko.ui.reader
 
 import dev.bunko.domain.server.ConnectionError
+import dev.bunko.domain.server.NetworkFailure
+import dev.bunko.domain.server.ServerRejectedException
 import dev.bunko.domain.server.toConnectionError
 import dev.bunko.i18n.MR
-import dev.bunko.ui.settings.userMessage
+import dev.bunko.ui.base.userMessage
 import dev.icerock.moko.resources.StringResource
 
 sealed interface ReaderFailure {
@@ -21,13 +23,21 @@ sealed interface ReaderFailure {
 
     data class Server(
         val error: ConnectionError,
+        val reason: String? = null,
     ) : ReaderFailure
 }
 
 fun Throwable.toReaderFailure(sourceMissing: Boolean = false): ReaderFailure {
     val error = toConnectionError()
-    return if (sourceMissing && error is ConnectionError.Other) ReaderFailure.SourceMissing else ReaderFailure.Server(error)
+    return when {
+        error !is ConnectionError.Other -> ReaderFailure.Server(error)
+        sourceMissing -> ReaderFailure.SourceMissing
+        else -> ReaderFailure.Server(error, NetworkFailure.causes(this).firstNotNullOfOrNull { (it as? ServerRejectedException)?.message })
+    }
 }
+
+val ReaderFailure.detail: String?
+    get() = (this as? ReaderFailure.Server)?.reason
 
 val ReaderFailure.message: StringResource
     get() = when (this) {

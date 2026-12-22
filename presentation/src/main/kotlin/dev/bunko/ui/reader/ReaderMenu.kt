@@ -6,6 +6,7 @@
 
 package dev.bunko.ui.reader
 
+import dev.bunko.uicore.theme.BunkoShapes
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import android.content.Context
@@ -30,12 +31,10 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material.LocalContentColor as M2ContentColor
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Checkbox
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.window.Dialog
@@ -45,12 +44,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,7 +62,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -77,30 +79,26 @@ import androidx.compose.ui.unit.toSize
 import dev.bunko.core.lang.withIOContext
 import dev.bunko.domain.reader.model.Direction
 import dev.bunko.domain.reader.model.ImageScale
-import dev.bunko.domain.reader.model.NavigationMode
 import dev.bunko.domain.reader.model.ReaderBackground
 import dev.bunko.i18n.MR
 import dev.bunko.ui.base.LocalViewModels
-import dev.bunko.ui.base.model.StableHolder
 import dev.bunko.ui.reader.model.Navigation
 import dev.bunko.ui.reader.model.PageMove
 import dev.bunko.ui.reader.model.ReaderChapter
 import dev.bunko.ui.reader.model.ReaderItem
 import dev.bunko.ui.reader.model.ReaderPage
-import dev.bunko.ui.reader.navigation.EdgeNavigation
-import dev.bunko.ui.reader.navigation.KindlishNavigation
-import dev.bunko.ui.reader.navigation.LNavigation
-import dev.bunko.ui.reader.navigation.RightAndLeftNavigation
 import dev.bunko.ui.reader.navigation.ViewerNavigation
 import dev.bunko.ui.reader.viewer.ContinuousReader
 import dev.bunko.ui.reader.viewer.PagerReader
 import dev.bunko.ui.reader.viewer.readerZoom
+import dev.bunko.uicore.theme.Contrast
 import dev.bunko.uicore.components.ErrorScreen
 import dev.bunko.uicore.components.LoadingScreen
 import dev.bunko.uicore.components.mangaAspectRatio
 import dev.bunko.uicore.resources.stringResource
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun ReaderMenu(
@@ -109,46 +107,35 @@ fun ReaderMenu(
     onCloseRequest: () -> Unit,
 ) {
     val viewModels = LocalViewModels.current
-    val vm = remember { viewModels.readerViewModel(ReaderMenuViewModel.Params(chapterId, mangaId)) }
+    var place by rememberSaveable { mutableStateOf<LongArray?>(null) }
+    val vm = remember {
+        val saved = place
+        viewModels.readerViewModel(
+            ReaderMenuViewModel.Params(saved?.get(0) ?: chapterId, mangaId, startPage = saved?.get(1)?.toInt()),
+        )
+    }
+    val shownPage by vm.currentPage.collectAsStateWithLifecycle()
+    LaunchedEffect(shownPage) {
+        (shownPage as? ReaderPage)?.let { place = longArrayOf(it.chapter.chapter.id, it.index2.toLong()) }
+    }
     val activity = LocalActivity.current
     DisposableEffect(vm) {
         onDispose { vm.close(recreating = activity?.isChangingConfigurations == true) }
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.saveProgress() }
 
-    val state by vm.state.collectAsState()
-    val previousChapter by vm.previousChapter.collectAsState()
-    val chapter by vm.chapter.collectAsState()
-    val nextChapter by vm.nextChapter.collectAsState()
-    val pages by vm.pages.collectAsState()
-    val readerModes by vm.readerModes.collectAsState()
-    val readerMode by vm.readerMode.collectAsState()
-    val continuous by vm.readerModeSettings.continuous.collectAsState()
-    val direction by vm.readerModeSettings.direction.collectAsState()
-    val padding by vm.readerModeSettings.padding.collectAsState()
-    val imageScale by vm.readerModeSettings.imageScale.collectAsState()
-    val fitSize by vm.readerModeSettings.fitSize.collectAsState()
-    val maxSize by vm.readerModeSettings.maxSize.collectAsState()
-    val navigationMode by vm.readerModeSettings.navigationMode.collectAsState()
-    val currentPage by vm.currentPage.collectAsState()
-    val currentPageOffset by vm.currentPageOffset.collectAsState()
-    val readerSession by vm.readerSession.collectAsState()
-    val readerSettingsMenuOpen by vm.readerSettingsMenuOpen.collectAsState()
-    val volumeKeys by vm.volumeKeys.collectAsState()
-    val volumeKeysInverted by vm.volumeKeysInverted.collectAsState()
-    val tappingInvertMode by vm.tappingInvertMode.collectAsState()
-    val mangaTitle by vm.mangaTitle.collectAsState()
-    val sourceMissing by vm.sourceMissing.collectAsState()
-    val dimmer by vm.dimmer.collectAsState()
-    val autoScroll by vm.autoScroll.collectAsState()
-    val autoScrollSpeed by vm.autoScrollSpeed.collectAsState()
-    val incognito by vm.incognito.collectAsState()
-    val background by vm.background.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
+    val chapters by vm.chapters.collectAsStateWithLifecycle()
+    val viewer by vm.viewer.collectAsStateWithLifecycle()
+    val hud by vm.hud.collectAsStateWithLifecycle()
+    val readerSession by vm.readerSession.collectAsStateWithLifecycle()
+    val sourceMissing by vm.sourceMissing.collectAsStateWithLifecycle()
 
     val focusRequester = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
     var volumeKeyHeld by remember { mutableStateOf(false) }
     var menuPage by remember { mutableStateOf<ReaderPage?>(null) }
-    val imageSaveTarget by vm.imageSaveTarget.collectAsState()
+    val imageSaveTarget by vm.imageSaveTarget.collectAsStateWithLifecycle()
     Surface(
         Modifier
             .focusRequester(focusRequester)
@@ -158,12 +145,12 @@ fun ReaderMenu(
             .focusable()
             .onKeyEvent {
                 if (it.key == Key.VolumeUp || it.key == Key.VolumeDown) {
-                    if (!volumeKeys) return@onKeyEvent false
+                    if (!hud.volumeKeys) return@onKeyEvent false
                     return@onKeyEvent when (it.type) {
                         KeyEventType.KeyDown -> {
                             if (!volumeKeyHeld) {
                                 volumeKeyHeld = true
-                                val back = (it.key == Key.VolumeUp) != volumeKeysInverted
+                                val back = (it.key == Key.VolumeUp) != hud.volumeKeysInverted
                                 vm.navigate(if (back) Navigation.PREV else Navigation.NEXT)
                             }
                             true
@@ -188,55 +175,24 @@ fun ReaderMenu(
                 }
             },
     ) {
-        updateTransition(state to chapter).Crossfade(contentKey = { (state, chapter) -> state is ReaderChapter.State.Loaded && chapter != null }) { (state, chapter) ->
+        updateTransition(state to chapters.chapter).Crossfade(contentKey = { (state, chapter) -> state is ReaderChapter.State.Loaded && chapter != null }) { (state, chapter) ->
             if (state is ReaderChapter.State.Loaded && chapter != null) {
-                if (pages.any { it is ReaderPage }) {
+                val hasPages = remember(chapters.pages) { chapters.pages.any { it is ReaderPage } }
+                if (hasPages) {
                     key(readerSession) {
+                        val initialPage = remember { vm.currentPage.value }
+                        val initialPageOffset = remember { vm.currentPageOffset.value }
                         ReaderHudMenu(
-                            mangaTitle = mangaTitle,
-                            previousChapter = previousChapter,
                             chapter = chapter,
-                            nextChapter = nextChapter,
-                            pages = pages,
-                            readerModes = readerModes,
-                            seriesReaderMode = vm.seriesReaderMode.collectAsState().value,
-                            seriesOrientation = vm.seriesOrientation.collectAsState().value,
-                            setSeriesOrientation = vm::setSeriesOrientation,
-                            continuous = continuous,
-                            direction = direction,
-                            padding = padding,
-                            imageScale = imageScale,
-                            fitSize = fitSize,
-                            maxSize = maxSize,
-                            navigationViewer = remember(navigationMode, tappingInvertMode) {
-                                navigationMode.toNavigation()?.apply { invertMode = tappingInvertMode }
-                            },
-                            currentPage = currentPage,
-                            currentPageOffset = currentPageOffset,
-                            navigate = vm::navigate,
-                            navigateTap = vm::navigate,
-                            pageEmitterHolder = vm.pageEmitter,
-                            retry = vm::retry,
-                            progress = vm::progress,
-                            updateLastPageReadOffset = vm::updateLastPageReadOffset,
-                            requestPreloadChapter = vm::requestPreloadChapter,
-                            readerMenuOpen = readerSettingsMenuOpen,
-                            setMangaReaderMode = vm::setMangaReaderMode,
-                            setImageScale = vm::setImageScale,
-                            movePrevChapter = vm::prevChapter,
-                            moveNextChapter = vm::nextChapter,
-                            volumeKeys = volumeKeys,
-                            setVolumeKeys = vm::setVolumeKeys,
-                            dimmer = dimmer,
-                            setDimmer = vm::setDimmer,
-                            autoScroll = autoScroll,
-                            setAutoScroll = vm::setAutoScroll,
-                            autoScrollSpeed = autoScrollSpeed,
-                            setAutoScrollSpeed = vm::setAutoScrollSpeed,
-                            background = background,
-                            setBackground = vm::setBackground,
-                            incognito = incognito,
-                            onLongPress = { menuPage = currentPage as? ReaderPage },
+                            chapters = chapters,
+                            viewer = viewer,
+                            hud = hud,
+                            initialPage = initialPage,
+                            initialPageOffset = initialPageOffset,
+                            currentPage = vm.currentPage,
+                            pageMoves = vm.pageMoves,
+                            actions = vm,
+                            onLongPress = { menuPage = vm.currentPage.value as? ReaderPage },
                             onCloseRequest = onCloseRequest,
                         )
                     }
@@ -244,9 +200,11 @@ fun ReaderMenu(
                     ErrorScreen(stringResource(MR.strings.no_pages_found))
                 }
             } else {
+                val failure = (state as? ReaderChapter.State.Error)?.error?.toReaderFailure(sourceMissing)
                 LoadingScreen(
                     state is ReaderChapter.State.Wait || state is ReaderChapter.State.Loading,
-                    errorMessage = (state as? ReaderChapter.State.Error)?.error?.let { stringResource(it.toReaderFailure(sourceMissing).message) },
+                    errorMessage = failure?.let { stringResource(it.message) },
+                    errorDetail = failure?.detail,
                     retry = vm::init,
                 )
             }
@@ -266,7 +224,7 @@ fun ReaderMenu(
             vm.savePage(page, target, dontAsk)
         }
         Dialog(onDismissRequest = { menuPage = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(Modifier.width(IntrinsicSize.Max), RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Surface(Modifier.width(IntrinsicSize.Max), BunkoShapes.Card, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Column(Modifier.widthIn(min = 180.dp).padding(vertical = 6.dp)) {
                     if (imageSaveTarget == ImageSaveTarget.Ask) {
                         SaveOption(stringResource(MR.strings.reader_save_to_phone)) { save(ImageSaveTarget.Phone) }
@@ -289,149 +247,115 @@ fun ReaderMenu(
 
 @Composable
 fun ReaderHudMenu(
-    mangaTitle: String,
-    previousChapter: ReaderChapter?,
     chapter: ReaderChapter,
-    nextChapter: ReaderChapter?,
-    pages: ImmutableList<ReaderItem>,
-    readerModes: ImmutableList<String>,
-    seriesReaderMode: String,
-    seriesOrientation: OrientationLock?,
-    setSeriesOrientation: (OrientationLock) -> Unit,
-    continuous: Boolean,
-    direction: Direction,
-    padding: Int,
-    imageScale: ImageScale,
-    fitSize: Boolean,
-    maxSize: Int,
-    navigationViewer: ViewerNavigation?,
-    currentPage: ReaderItem?,
-    currentPageOffset: Int,
-    navigate: (Int) -> Unit,
-    navigateTap: (Navigation) -> Unit,
-    pageEmitterHolder: StableHolder<SharedFlow<PageMove>>,
-    retry: (ReaderPage) -> Unit,
-    progress: (ReaderItem) -> Unit,
-    updateLastPageReadOffset: (Int) -> Unit,
-    requestPreloadChapter: (ReaderChapter) -> Unit,
-    readerMenuOpen: Boolean,
-    setMangaReaderMode: (String) -> Unit,
-    setImageScale: (ImageScale) -> Unit,
-    movePrevChapter: () -> Unit,
-    moveNextChapter: () -> Unit,
-    volumeKeys: Boolean,
-    setVolumeKeys: (Boolean) -> Unit,
-    dimmer: Float,
-    setDimmer: (Float) -> Unit,
-    autoScroll: Boolean,
-    setAutoScroll: (Boolean) -> Unit,
-    autoScrollSpeed: Int,
-    setAutoScrollSpeed: (Int) -> Unit,
-    background: ReaderBackground,
-    setBackground: (ReaderBackground) -> Unit,
-    incognito: Boolean,
+    chapters: ReaderChapters,
+    viewer: ViewerSettings,
+    hud: ReaderHudState,
+    initialPage: ReaderItem?,
+    initialPageOffset: Int,
+    currentPage: StateFlow<ReaderItem?>,
+    pageMoves: SharedFlow<PageMove>,
+    actions: ReaderActions,
     onLongPress: () -> Unit,
     onCloseRequest: () -> Unit,
 ) {
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var dimmerPreview by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(hud.dimmer) { dimmerPreview = null }
     val orientation = LocalOrientationController.current
     val latestOrientation by rememberUpdatedState(orientation)
-    LaunchedEffect(seriesOrientation) {
-        seriesOrientation?.let { latestOrientation?.onChange(it) }
+    LaunchedEffect(hud.seriesOrientation) {
+        hud.seriesOrientation?.let { latestOrientation?.onChange(it) }
     }
     val setOrientation: (OrientationLock) -> Unit = { lock ->
         orientation?.onChange(lock)
-        setSeriesOrientation(lock)
+        actions.setSeriesOrientation(lock)
     }
     if (settingsOpen) {
         ReaderSettingsSheet(
             state = ReaderSettingsState(
-                readerModes = readerModes,
-                seriesReaderMode = seriesReaderMode,
+                readerModes = hud.readerModes,
+                seriesReaderMode = hud.seriesReaderMode,
                 orientation = orientation?.current,
-                background = background,
-                volumeKeys = volumeKeys,
-                dimmer = dimmer,
-                autoScrollSpeed = autoScrollSpeed,
+                background = hud.background,
+                volumeKeys = hud.volumeKeys,
+                showPageNumber = hud.showPageNumber,
+                dimmer = hud.dimmer,
+                autoScrollSpeed = hud.autoScrollSpeed,
             ),
-            actions = ReaderSettingsActions(
-                setReaderMode = setMangaReaderMode,
-                setOrientation = setOrientation,
-                setBackground = setBackground,
-                setVolumeKeys = setVolumeKeys,
-                setDimmer = setDimmer,
-                setAutoScrollSpeed = setAutoScrollSpeed,
-            ),
-            onDismiss = { settingsOpen = false },
+            actions = remember(actions, setOrientation) {
+                ReaderSettingsActions(
+                    setReaderMode = actions::setMangaReaderMode,
+                    setOrientation = setOrientation,
+                    setBackground = actions::setBackground,
+                    setVolumeKeys = actions::setVolumeKeys,
+                    setShowPageNumber = actions::setShowPageNumber,
+                    setDimmer = actions::setDimmer,
+                    previewDimmer = { dimmerPreview = it },
+                    setAutoScrollSpeed = actions::setAutoScrollSpeed,
+                )
+            },
+            onDismiss = {
+                settingsOpen = false
+                dimmerPreview?.let(actions::setDimmer)
+            },
         )
     }
-    val canvas = background.toColor()
+    val canvas = hud.background.toColor()
+    val autoScrolling = hud.autoScroll && !hud.menuOpen
     Box(Modifier.fillMaxSize().background(canvas)) {
-        val scrim = Color.Black.copy(alpha = dimmer)
-        val onCanvas = if (canvas.luminance() > 0.5F) Color.Black else Color.White
-        CompositionLocalProvider(
-            LocalContentColor provides onCanvas,
-            M2ContentColor provides onCanvas,
-        ) {
+        val onCanvas = remember(canvas) { Color(Contrast.readable(canvas.toArgb())) }
+        CompositionLocalProvider(LocalContentColor provides onCanvas) {
             ReaderLayout(
                 modifier = Modifier.drawWithContent {
                     drawContent()
-                    if (dimmer > 0f) drawRect(scrim)
+                    val shown = dimmerPreview ?: hud.dimmer
+                    if (shown > 0f) drawRect(Color.Black, alpha = shown)
                 },
-                pages = pages,
-                continuous = continuous,
-                direction = direction,
-                padding = padding,
-                imageScale = imageScale,
-                fitSize = fitSize,
-                maxSize = maxSize,
-                navigationViewer = navigationViewer,
-                currentPage = currentPage,
-                currentPageOffset = currentPageOffset,
+                pages = chapters.pages,
+                viewer = viewer,
+                initialPage = initialPage,
+                initialPageOffset = initialPageOffset,
+                currentPage = remember(currentPage) { { currentPage.value } },
                 navigateTap = { navigation ->
-                    if (autoScroll && !readerMenuOpen) setAutoScroll(false)
-                    navigateTap(navigation)
+                    if (autoScrolling) actions.setAutoScroll(false)
+                    actions.navigate(navigation)
                 },
                 onLongPress = onLongPress,
-                pageEmitterHolder = pageEmitterHolder,
-                retry = retry,
-                progress = progress,
-                updateLastPageReadOffset = updateLastPageReadOffset,
-                requestPreloadChapter = requestPreloadChapter,
-                autoScroll = autoScroll && !readerMenuOpen,
-                autoScrollSpeed = autoScrollSpeed,
+                pageMoves = pageMoves,
+                actions = actions,
+                autoScroll = autoScrolling,
+                autoScrollSpeed = hud.autoScrollSpeed,
+            )
+        }
+        if (hud.showPageNumber) {
+            ReaderPageNumber(
+                visible = !hud.menuOpen,
+                chapter = chapter,
+                pages = chapters.pages,
+                currentPage = currentPage,
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
         val uriHandler = LocalUriHandler.current
         ReaderTopBar(
-            visible = readerMenuOpen,
-            mangaTitle = mangaTitle,
+            visible = hud.menuOpen,
+            mangaTitle = hud.mangaTitle,
             chapterName = chapter.chapter.name,
             onBack = onCloseRequest,
             onOpenInBrowser = chapter.chapter.realUrl?.let { url -> { uriHandler.openUri(url) } },
-            incognito = incognito,
+            incognito = hud.incognito,
             modifier = Modifier.align(Alignment.TopCenter),
         )
         ReaderBottomBar(
-            visible = readerMenuOpen,
-            previousChapter = previousChapter,
+            visible = hud.menuOpen,
             chapter = chapter,
-            nextChapter = nextChapter,
-            direction = direction,
-            continuous = continuous,
-            pages = pages,
+            chapters = chapters,
+            viewer = viewer,
+            hud = hud,
             currentPage = currentPage,
-            readerModes = readerModes,
-            seriesReaderMode = seriesReaderMode,
-            imageScale = imageScale,
-            navigate = navigate,
-            movePrevChapter = movePrevChapter,
-            moveNextChapter = moveNextChapter,
-            setReaderMode = setMangaReaderMode,
+            actions = actions,
             setOrientation = setOrientation,
-            setImageScale = setImageScale,
-            autoScroll = autoScroll,
-            setAutoScroll = setAutoScroll,
             onOpenSettings = { settingsOpen = true },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
@@ -442,42 +366,38 @@ fun ReaderHudMenu(
 fun ReaderLayout(
     modifier: Modifier,
     pages: ImmutableList<ReaderItem>,
-    continuous: Boolean,
-    direction: Direction,
-    padding: Int,
-    imageScale: ImageScale,
-    fitSize: Boolean,
-    maxSize: Int,
-    navigationViewer: ViewerNavigation?,
-    currentPage: ReaderItem?,
-    currentPageOffset: Int,
+    viewer: ViewerSettings,
+    initialPage: ReaderItem?,
+    initialPageOffset: Int,
+    currentPage: () -> ReaderItem?,
     navigateTap: (Navigation) -> Unit,
     onLongPress: () -> Unit,
-    pageEmitterHolder: StableHolder<SharedFlow<PageMove>>,
-    retry: (ReaderPage) -> Unit,
-    progress: (ReaderItem) -> Unit,
-    updateLastPageReadOffset: (Int) -> Unit,
-    requestPreloadChapter: (ReaderChapter) -> Unit,
+    pageMoves: SharedFlow<PageMove>,
+    actions: ReaderPageActions,
     autoScroll: Boolean,
     autoScrollSpeed: Int,
 ) {
     val loadingModifier = Modifier.widthIn(max = 700.dp)
         .fillMaxWidth()
         .aspectRatio(mangaAspectRatio)
+    val navigationViewer = remember(viewer.navigationMode, viewer.tappingInvertMode) {
+        ViewerNavigation.of(viewer.navigationMode, viewer.tappingInvertMode)
+    }
+    val direction = viewer.direction
     val onTap = { position: Offset, size: IntSize ->
         navigateTap(navigationViewer?.getAction(position, size.toSize()) ?: Navigation.MENU)
     }
-    if (continuous) {
+    if (viewer.continuous) {
         ContinuousReader(
             modifier = modifier.fillMaxSize().readerZoom(pagerAxis = null, onLongPress = onLongPress, onTap = onTap),
             pages = pages,
             direction = direction,
-            maxSize = maxSize,
-            padding = padding,
-            currentPage = currentPage,
-            currentPageOffset = currentPageOffset,
+            maxSize = viewer.maxSize,
+            padding = viewer.padding,
+            initialPage = initialPage,
+            initialPageOffset = initialPageOffset,
             loadingModifier = loadingModifier,
-            pageContentScale = if (fitSize) {
+            pageContentScale = if (viewer.fitSize) {
                 if (direction.isVertical) {
                     ContentScale.FillWidth
                 } else {
@@ -486,11 +406,11 @@ fun ReaderLayout(
             } else {
                 ContentScale.Fit
             },
-            pageEmitterHolder = pageEmitterHolder,
-            retry = retry,
-            progress = progress,
-            updateLastPageReadOffset = updateLastPageReadOffset,
-            requestPreloadChapter = requestPreloadChapter,
+            pageMoves = pageMoves,
+            retry = actions::retry,
+            progress = actions::progress,
+            updateLastPageReadOffset = actions::updateLastPageReadOffset,
+            requestPreloadChapter = actions::requestPreloadChapter,
             autoScroll = autoScroll,
             autoScrollSpeed = autoScrollSpeed,
         )
@@ -498,25 +418,25 @@ fun ReaderLayout(
         PagerReader(
             modifier = modifier,
             direction = direction,
+            initialPage = initialPage,
             currentPage = currentPage,
             pages = pages,
             loadingModifier = loadingModifier,
-            pageContentScale = imageScale.toContentScale(),
-            pageEmitterHolder = pageEmitterHolder,
+            pageContentScale = viewer.imageScale.toContentScale(),
+            pageMoves = pageMoves,
             onTap = onTap,
             onLongPress = onLongPress,
-            retry = retry,
-            progress = progress,
-            requestPreloadChapter = requestPreloadChapter,
+            retry = actions::retry,
+            progress = actions::progress,
+            requestPreloadChapter = actions::requestPreloadChapter,
         )
     }
 }
 
 @Composable
 fun ReaderImage(
-    drawableHolder: StableHolder<(suspend () -> ReaderPage.ImageDecodeState)?>,
+    decode: (suspend () -> ReaderPage.ImageDecodeState)?,
     bitmapInfo: ReaderPage.BitmapInfo?,
-    progress: Float,
     status: ReaderPage.Status,
     error: ReaderFailure?,
     imageModifier: Modifier = Modifier.fillMaxSize(),
@@ -524,9 +444,8 @@ fun ReaderImage(
     contentScale: ContentScale = ContentScale.Fit,
     retry: () -> Unit,
 ) {
-    Crossfade(drawableHolder to status) { (drawableHolder, status) ->
-        val decodeState = produceState<ReaderPage.ImageDecodeState?>(null, drawableHolder) {
-            val callback = drawableHolder.item
+    Crossfade(decode) { callback ->
+        val decodeState = produceState<ReaderPage.ImageDecodeState?>(null, callback) {
             if (callback != null) {
                 withIOContext {
                     value = callback()
@@ -552,8 +471,8 @@ fun ReaderImage(
                         modifier
                     }
                 },
-                progress,
                 (error ?: ReaderFailure.Decode.takeIf { decode != null })?.let { stringResource(it.message) },
+                error?.detail,
                 retry = retry,
             )
         }
@@ -594,7 +513,7 @@ private fun ChapterPreload(
     chapter: ReaderChapter,
     requestPreloadChapter: (ReaderChapter) -> Unit,
 ) {
-    val state by chapter.stateObserver.collectAsState()
+    val state by chapter.stateObserver.collectAsStateWithLifecycle()
     if (state == ReaderChapter.State.Loading || state == ReaderChapter.State.Wait) {
         LaunchedEffect(chapter.stateObserver) {
             requestPreloadChapter(chapter)
@@ -602,15 +521,6 @@ private fun ChapterPreload(
         CircularProgressIndicator()
     }
 }
-
-fun NavigationMode.toNavigation() =
-    when (this) {
-        NavigationMode.Disabled -> null
-        NavigationMode.RightAndLeftNavigation -> RightAndLeftNavigation()
-        NavigationMode.KindlishNavigation -> KindlishNavigation()
-        NavigationMode.LNavigation -> LNavigation()
-        NavigationMode.EdgeNavigation -> EdgeNavigation()
-    }
 
 @Composable
 fun ReaderBackground.toColor(): Color =
@@ -633,25 +543,36 @@ fun ImageScale.toContentScale() =
         ImageScale.Stretch -> ContentScale.FillBounds
     }
 
+fun interface ReaderIntents {
+    fun open(
+        context: Context,
+        mangaId: Long,
+        chapterId: Long,
+    ): Intent
+}
+
+val LocalReaderIntents =
+    staticCompositionLocalOf<ReaderIntents> { throw IllegalStateException("ReaderIntents not provided") }
+
 class ReaderLauncher(
     private val context: Context,
+    private val intents: ReaderIntents,
 ) {
     fun launch(
         chapterId: Long,
         mangaId: Long,
     ) {
-        Intent(context, Class.forName("dev.bunko.android.ReaderActivity")).apply {
-            putExtra("manga", mangaId)
-            putExtra("chapter", chapterId)
-            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
-        }.let(context::startActivity)
+        intents.open(context, mangaId, chapterId)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+            .let(context::startActivity)
     }
 }
 
 @Composable
 fun rememberReaderLauncher(): ReaderLauncher {
     val context = LocalContext.current
-    return remember(context) { ReaderLauncher(context) }
+    val intents = LocalReaderIntents.current
+    return remember(context, intents) { ReaderLauncher(context, intents) }
 }
 
 @Composable

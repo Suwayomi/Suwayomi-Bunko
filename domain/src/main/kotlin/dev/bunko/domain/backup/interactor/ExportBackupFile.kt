@@ -7,11 +7,11 @@
 package dev.bunko.domain.backup.interactor
 
 import dev.bunko.domain.backup.service.BackupRepository
+import dev.bunko.domain.base.logged
 import com.diamondedge.logging.logging
 import io.ktor.client.request.HttpRequestBuilder
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.singleOrNull
 import me.tatarka.inject.annotations.Inject
+import okio.Path
 
 @Inject
 class ExportBackupFile(
@@ -20,20 +20,12 @@ class ExportBackupFile(
     suspend fun await(
         includeCategories: Boolean,
         includeChapters: Boolean,
+        directory: Path,
         block: HttpRequestBuilder.() -> Unit = {},
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(includeCategories, includeChapters, block)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to export backup" }
+    ): Result<Path> =
+        log.logged({ "Failed to export backup" }) {
+            backupRepository.createBackup(includeCategories, includeChapters, directory, block)
         }
-        .singleOrNull()
-
-    fun asFlow(
-        includeCategories: Boolean,
-        includeChapters: Boolean,
-        block: HttpRequestBuilder.() -> Unit = {},
-    ) = backupRepository.createBackup(includeCategories, includeChapters, block)
 
     companion object {
         private val log = logging()

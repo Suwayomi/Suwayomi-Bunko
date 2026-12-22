@@ -11,24 +11,24 @@ import dev.bunko.domain.download.model.DownloadUpdates
 import kotlinx.coroutines.flow.Flow
 
 interface DownloadRepository {
-    fun startDownloading(): Flow<Unit>
+    suspend fun startDownloading()
 
-    fun stopDownloading(): Flow<Unit>
+    suspend fun stopDownloading()
 
-    fun clearDownloadQueue(): Flow<Unit>
+    suspend fun clearDownloadQueue()
 
-    fun queueChapterDownload(chapterId: Long): Flow<Unit>
+    suspend fun queueChapterDownload(chapterId: Long)
 
-    fun stopChapterDownload(chapterId: Long): Flow<Unit>
+    suspend fun stopChapterDownload(chapterId: Long)
 
-    fun reorderChapterDownload(
+    suspend fun reorderChapterDownload(
         chapterId: Long,
         to: Int,
-    ): Flow<Unit>
+    )
 
-    fun batchDownload(chapterIds: List<Long>): Flow<Unit>
+    suspend fun batchDownload(chapterIds: List<Long>)
 
     fun downloadSubscription(): Flow<DownloadUpdates>
 
-    fun downloadStatus(): Flow<DownloadStatus>
+    suspend fun downloadStatus(): DownloadStatus
 }

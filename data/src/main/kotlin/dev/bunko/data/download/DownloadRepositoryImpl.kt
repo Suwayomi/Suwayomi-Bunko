@@ -6,6 +6,11 @@
 
 package dev.bunko.data.download
 
+import dev.bunko.data.util.dataOrRejected
+import dev.bunko.data.util.fetch
+import dev.bunko.data.util.mutate
+import dev.bunko.data.util.sameNamed
+
 import dev.bunko.data.ApolloAppClient
 import dev.bunko.data.graphql.ClearDownloaderMutation
 import dev.bunko.data.graphql.DequeueChapterDownloadMutation
@@ -19,7 +24,6 @@ import dev.bunko.data.graphql.StopDownloaderMutation
 import dev.bunko.data.graphql.fragment.DownloadFragment
 import dev.bunko.domain.download.model.DownloadChapter
 import dev.bunko.domain.download.model.DownloadManga
-import dev.bunko.data.util.resilient
 import dev.bunko.domain.download.model.DownloadQueueItem
 import dev.bunko.domain.download.model.DownloadState
 import dev.bunko.domain.download.model.DownloadStatus
@@ -28,149 +32,68 @@ import dev.bunko.domain.download.model.DownloadUpdateType
 import dev.bunko.domain.download.model.DownloadUpdates
 import dev.bunko.domain.download.model.DownloaderState
 import dev.bunko.domain.download.service.DownloadRepository
-import dev.bunko.domain.download.service.DownloadService
-import dev.bunko.domain.base.WebsocketService
-import kotlinx.coroutines.flow.update
-import com.apollographql.apollo.ApolloClient
+import dev.bunko.data.graphql.type.DownloaderState as GraphQLDownloaderState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import dev.bunko.data.graphql.type.DownloadState as GraphQLDownloadState
-import dev.bunko.data.graphql.type.DownloadUpdateType as GraphQLDownloadUpdateType
-import dev.bunko.data.graphql.type.DownloaderState as GraphQLDownloaderState
 
 class DownloadRepositoryImpl(
-    private val apolloAppClient: ApolloAppClient,
+    private val apollo: ApolloAppClient,
 ) : DownloadRepository {
-    val apolloClient: ApolloClient
-        get() = apolloAppClient.value
+    override suspend fun startDownloading() {
+        apollo.mutate(StartDownloaderMutation())
+    }
 
-    override fun startDownloading(): Flow<Unit> =
-        apolloClient.mutation(
-            StartDownloaderMutation(),
-        )
-            .toFlow()
-            .map {
-                it.dataAssertNoErrors
-            }
+    override suspend fun stopDownloading() {
+        apollo.mutate(StopDownloaderMutation())
+    }
 
-    override fun stopDownloading(): Flow<Unit> =
-        apolloClient.mutation(
-            StopDownloaderMutation(),
-        )
-            .toFlow()
-            .map {
-                it.dataAssertNoErrors
-            }
+    override suspend fun clearDownloadQueue() {
+        apollo.mutate(ClearDownloaderMutation())
+    }
 
-    override fun clearDownloadQueue(): Flow<Unit> =
-        apolloClient.mutation(
-            ClearDownloaderMutation(),
-        )
-            .toFlow()
-            .map {
-                it.dataAssertNoErrors
-            }
+    override suspend fun queueChapterDownload(chapterId: Long) {
+        apollo.mutate(EnqueueChapterDownloadMutation(chapterId.toInt()))
+    }
 
-    override fun queueChapterDownload(chapterId: Long): Flow<Unit> =
-        apolloClient.mutation(
-            EnqueueChapterDownloadMutation(chapterId.toInt()),
-        )
-            .toFlow()
-            .map {
-                it.dataAssertNoErrors
-            }
+    override suspend fun stopChapterDownload(chapterId: Long) {
+        apollo.mutate(DequeueChapterDownloadMutation(chapterId.toInt()))
+    }
 
-    override fun stopChapterDownload(chapterId: Long): Flow<Unit> =
-        apolloClient.mutation(
-            DequeueChapterDownloadMutation(chapterId.toInt()),
-        )
-            .toFlow()
-            .map {
-                it.dataAssertNoErrors
-            }
-
-    override fun reorderChapterDownload(
+    override suspend fun reorderChapterDownload(
         chapterId: Long,
         to: Int,
-    ): Flow<Unit> =
-        apolloClient.mutation(
-            ReorderChapterDownloadMutation(chapterId.toInt(), to),
-        )
-            .toFlow()
-            .map {
-                it.dataAssertNoErrors
-            }
+    ) {
+        apollo.mutate(ReorderChapterDownloadMutation(chapterId.toInt(), to))
+    }
 
-    override fun batchDownload(chapterIds: List<Long>): Flow<Unit> =
-        apolloClient.mutation(
-            EnqueueChapterDownloadsMutation(chapterIds.map { it.toInt() }),
-        )
-            .toFlow()
-            .map {
-                it.dataAssertNoErrors
-            }
+    override suspend fun batchDownload(chapterIds: List<Long>) {
+        apollo.mutate(EnqueueChapterDownloadsMutation(chapterIds.map { it.toInt() }))
+    }
 
     override fun downloadSubscription(): Flow<DownloadUpdates> =
-        resilient(
-            name = "Download subscription",
-            onReconnecting = { DownloadService.status.update { if (it == WebsocketService.Status.RUNNING) WebsocketService.Status.STARTING else it } },
-        ) {
-            apolloClient.subscription(
-                DownloadStatusChangedSubscription(),
-            )
-                .toFlow()
-                .map {
-                    val data = it.dataAssertNoErrors.downloadStatusChanged
-
-                    DownloadUpdates(
-                        data.initial?.map { it.downloadFragment.toDownloadQueueItem() },
-                        data.omittedUpdates,
-                        data.state.toClient(),
-                        data.updates.map {
-                            DownloadUpdate(
-                                when (it.type) {
-                                    GraphQLDownloadUpdateType.QUEUED -> DownloadUpdateType.QUEUED
-                                    GraphQLDownloadUpdateType.DEQUEUED -> DownloadUpdateType.DEQUEUED
-                                    GraphQLDownloadUpdateType.PAUSED -> DownloadUpdateType.PAUSED
-                                    GraphQLDownloadUpdateType.STOPPED -> DownloadUpdateType.STOPPED
-                                    GraphQLDownloadUpdateType.PROGRESS -> DownloadUpdateType.PROGRESS
-                                    GraphQLDownloadUpdateType.FINISHED -> DownloadUpdateType.FINISHED
-                                    GraphQLDownloadUpdateType.ERROR -> DownloadUpdateType.ERROR
-                                    GraphQLDownloadUpdateType.POSITION -> DownloadUpdateType.POSITION
-                                    GraphQLDownloadUpdateType.UNKNOWN__ -> null
-                                },
-                                it.download.downloadFragment.toDownloadQueueItem(),
-                            )
-                        },
-                    )
-                }
-        }
-
-    override fun downloadStatus(): Flow<DownloadStatus> =
-        apolloClient.query(
-            DownloadStatusQuery(),
-        )
+        apollo.value.subscription(DownloadStatusChangedSubscription())
             .toFlow()
             .map {
-                val data = it.dataAssertNoErrors.downloadStatus
-                DownloadStatus(
+                val data = it.dataOrRejected.downloadStatusChanged
+                DownloadUpdates(
+                    data.initial?.map { it.downloadFragment.toDownloadQueueItem() },
+                    data.omittedUpdates,
                     data.state.toClient(),
-                    data.queue.map { it.downloadFragment.toDownloadQueueItem() },
+                    data.updates.map { DownloadUpdate(it.type.sameNamed<DownloadUpdateType>(), it.download.downloadFragment.toDownloadQueueItem()) },
                 )
             }
+
+    override suspend fun downloadStatus(): DownloadStatus {
+        val data = apollo.fetch(DownloadStatusQuery()).downloadStatus
+        return DownloadStatus(data.state.toClient(), data.queue.map { it.downloadFragment.toDownloadQueueItem() })
+    }
 
     companion object {
         fun DownloadFragment.toDownloadQueueItem(): DownloadQueueItem =
             DownloadQueueItem(
                 position = this.position,
                 progress = this.progress.toFloat(),
-                state = when (this.state) {
-                    GraphQLDownloadState.QUEUED -> DownloadState.QUEUED
-                    GraphQLDownloadState.DOWNLOADING -> DownloadState.DOWNLOADING
-                    GraphQLDownloadState.FINISHED -> DownloadState.FINISHED
-                    GraphQLDownloadState.ERROR -> DownloadState.ERROR
-                    GraphQLDownloadState.UNKNOWN__ -> DownloadState.ERROR
-                },
+                state = state.sameNamed<DownloadState>() ?: DownloadState.ERROR,
                 tries = this.tries,
                 chapter = DownloadChapter(
                     chapter.id.toLong(),
@@ -185,11 +108,6 @@ class DownloadRepositoryImpl(
                 ),
             )
 
-        fun GraphQLDownloaderState.toClient(): DownloaderState =
-            when (this) {
-                GraphQLDownloaderState.STARTED -> DownloaderState.STARTED
-                GraphQLDownloaderState.STOPPED -> DownloaderState.STOPPED
-                GraphQLDownloaderState.UNKNOWN__ -> DownloaderState.STOPPED
-            }
+        fun GraphQLDownloaderState.toClient(): DownloaderState = sameNamed<DownloaderState>() ?: DownloaderState.STOPPED
     }
 }

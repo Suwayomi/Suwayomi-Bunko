@@ -6,6 +6,7 @@
 
 package dev.bunko.ui.downloads
 
+import dev.bunko.ui.base.toastFailure
 import dev.bunko.ui.base.userMessage
 import dev.bunko.domain.base.ServerSubscriptions
 import dev.bunko.domain.download.interactor.ClearDownloadQueue
@@ -19,15 +20,10 @@ import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import me.tatarka.inject.annotations.Assisted
 import me.tatarka.inject.annotations.Inject
 
 @Inject
@@ -38,37 +34,33 @@ class DownloadsScreenViewModel(
     private val clearDownloadQueue: ClearDownloadQueue,
     private val stopChapterDownload: StopChapterDownload,
     private val reorderChapterDownload: ReorderChapterDownload,
+    downloadService: DownloadService,
     private val contextWrapper: ContextWrapper,
-    @Assisted standalone: Boolean,
 ) : ViewModel(contextWrapper) {
-    private val uiScope = if (standalone) {
-        MainScope()
-    } else {
-        null
-    }
+    val serviceStatus = downloadService.status
+    val serviceError = downloadService.subscriptionError
+        .map { it?.userMessage?.toPlatformString() }
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
+    val downloaderStatus = downloadService.downloaderStatus
+    val downloadQueue = downloadService.downloadQueue.map { it.toImmutableList() }
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), persistentListOf())
 
-    override val scope: CoroutineScope
-        get() = uiScope ?: super.scope
-
-    val serviceStatus = DownloadService.status.asStateFlow()
-    val downloaderStatus = DownloadService.downloaderStatus.asStateFlow()
-    val downloadQueue = DownloadService.downloadQueue.map { it.toImmutableList() }
-        .stateIn(scope, SharingStarted.Eagerly, persistentListOf())
+    fun reconnect() = serverSubscriptions.restartDownloads()
 
     fun start() {
-        scope.launch { startDownloading.await(onError = { toast(it.userMessage.toPlatformString()) }) }
+        scope.launch { startDownloading.await().onFailure { toastFailure(it) } }
     }
 
     fun pause() {
-        scope.launch { stopDownloading.await(onError = { toast(it.userMessage.toPlatformString()) }) }
+        scope.launch { stopDownloading.await().onFailure { toastFailure(it) } }
     }
 
     fun clear() {
-        scope.launch { clearDownloadQueue.await(onError = { toast(it.userMessage.toPlatformString()) }) }
+        scope.launch { clearDownloadQueue.await().onFailure { toastFailure(it) } }
     }
 
     fun stopDownload(chapter: DownloadChapter) {
-        scope.launch { stopChapterDownload.await(chapter.id, onError = { toast(it.userMessage.toPlatformString()) }) }
+        scope.launch { stopChapterDownload.await(chapter.id).onFailure { toastFailure(it) } }
     }
 
     fun moveUp(chapter: DownloadChapter) {
@@ -76,7 +68,7 @@ class DownloadsScreenViewModel(
             val index =
                 downloadQueue.value.indexOfFirst { it.chapter.id == chapter.id }
             if (index == -1 || index <= 0) return@launch
-            reorderChapterDownload.await(chapter.id, index - 1, onError = { toast(it.userMessage.toPlatformString()) })
+            reorderChapterDownload.await(chapter.id, index - 1).onFailure { toastFailure(it) }
         }
     }
 
@@ -85,30 +77,21 @@ class DownloadsScreenViewModel(
             val index =
                 downloadQueue.value.indexOfFirst { it.chapter.id == chapter.id }
             if (index == -1 || index >= downloadQueue.value.lastIndex) return@launch
-            reorderChapterDownload.await(chapter.id, index + 1, onError = { toast(it.userMessage.toPlatformString()) })
+            reorderChapterDownload.await(chapter.id, index + 1).onFailure { toastFailure(it) }
         }
     }
 
     fun moveToTop(chapter: DownloadChapter) {
         scope.launch {
-            reorderChapterDownload.await(chapter.id, 0, onError = { toast(it.userMessage.toPlatformString()) })
+            reorderChapterDownload.await(chapter.id, 0).onFailure { toastFailure(it) }
         }
     }
 
     fun moveToBottom(chapter: DownloadChapter) {
         scope.launch {
-            reorderChapterDownload.await(
-                chapter.id,
-                downloadQueue.value.lastIndex,
-                onError = { toast(it.userMessage.toPlatformString()) },
-            )
+            reorderChapterDownload.await(chapter.id, downloadQueue.value.lastIndex).onFailure { toastFailure(it) }
         }
     }
 
     fun restartDownloader() = serverSubscriptions.restartDownloads()
-
-    override fun onDispose() {
-        super.onDispose()
-        uiScope?.cancel()
-    }
 }

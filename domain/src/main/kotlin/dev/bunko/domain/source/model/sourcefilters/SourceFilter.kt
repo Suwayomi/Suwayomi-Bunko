@@ -9,33 +9,34 @@ package dev.bunko.domain.source.model.sourcefilters
 
 sealed interface SourceFilter {
     val position: Int
+    val name: String
 
     data class Checkbox(
         override val position: Int,
-        val name: String,
+        override val name: String,
         val default: Boolean,
         val value: Boolean = default,
     ) : SourceFilter
 
     data class Header(
         override val position: Int,
-        val name: String,
+        override val name: String,
     ) : SourceFilter
 
     data class Separator(
         override val position: Int,
-        val name: String,
+        override val name: String,
     ) : SourceFilter
 
     data class Group(
         override val position: Int,
-        val name: String,
+        override val name: String,
         val value: List<SourceFilter>,
     ) : SourceFilter
 
     data class Select(
         override val position: Int,
-        val name: String,
+        override val name: String,
         val values: List<String>,
         val default: Int,
         val value: Int = default,
@@ -43,7 +44,7 @@ sealed interface SourceFilter {
 
     data class Sort(
         override val position: Int,
-        val name: String,
+        override val name: String,
         val values: List<String>,
         val default: SelectionChange?,
         val value: SelectionChange? = default,
@@ -56,14 +57,14 @@ sealed interface SourceFilter {
 
     data class Text(
         override val position: Int,
-        val name: String,
+        override val name: String,
         val default: String,
         val value: String = default,
     ) : SourceFilter
 
     data class TriState(
         override val position: Int,
-        val name: String,
+        override val name: String,
         val default: TriStateValue,
         val value: TriStateValue = default,
     ) : SourceFilter {

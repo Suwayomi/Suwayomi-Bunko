@@ -7,12 +7,11 @@
 package dev.bunko.domain.chapter.interactor
 
 import dev.bunko.domain.ServerListeners
+import dev.bunko.domain.base.logged
+import dev.bunko.domain.chapter.model.Chapter
 import dev.bunko.domain.chapter.service.ChapterRepository
 import dev.bunko.domain.manga.model.Manga
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.singleOrNull
 import me.tatarka.inject.annotations.Inject
 
 @Inject
@@ -20,33 +19,14 @@ class RefreshChapters(
     private val chapterRepository: ChapterRepository,
     private val serverListeners: ServerListeners,
 ) {
-    suspend fun await(
-        mangaId: Long,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(mangaId)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to refresh chapters for $mangaId" }
-        }
-        .singleOrNull()
+    suspend fun await(mangaId: Long): Result<List<Chapter>> =
+        log.logged({ "Failed to refresh chapters for $mangaId" }) { refresh(mangaId) }
 
-    suspend fun await(
-        manga: Manga,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(manga)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to refresh chapters for ${manga.title}(${manga.id})" }
-        }
-        .singleOrNull()
+    suspend fun await(manga: Manga): Result<List<Chapter>> =
+        log.logged({ "Failed to refresh chapters for ${manga.title}(${manga.id})" }) { refresh(manga.id) }
 
-    fun asFlow(mangaId: Long, ) =
-        chapterRepository.fetchChapters(mangaId)
-            .onEach { serverListeners.updateManga(mangaId) }
-
-    fun asFlow(manga: Manga) =
-        chapterRepository.fetchChapters(manga.id)
-            .onEach { serverListeners.updateManga(manga.id) }
+    private suspend fun refresh(mangaId: Long): List<Chapter> =
+        chapterRepository.fetchChapters(mangaId).also { serverListeners.updateManga(mangaId) }
 
     companion object {
         private val log = logging()

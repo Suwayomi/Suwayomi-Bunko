@@ -59,6 +59,8 @@ enum class OverflowMode {
     NOT_SHOWN,
 }
 
+private val MENU_OFFSET = DpOffset(8.dp, (-56).dp)
+
 @Composable
 fun ActionMenu(
     items: ImmutableList<Action>,
@@ -74,7 +76,7 @@ fun ActionMenu(
     var openGroup by remember { mutableStateOf<ActionGroup?>(null) }
 
     appbarActions.fastForEach { item ->
-        key(item.hashCode()) {
+        key(item.name) {
             val icon = item.icon
             if (icon != null) {
                 when (item) {
@@ -108,10 +110,10 @@ fun ActionMenu(
         DropdownMenu(
             expanded = menuVisible.value,
             onDismissRequest = { menuVisible.value = false },
-            offset = DpOffset(8.dp, (-56).dp),
+            offset = MENU_OFFSET,
         ) {
             overflowActions.fastForEach { item ->
-                key(item.hashCode()) {
+                key(item.name) {
                     DropdownMenuItem(
                         text = { Text(item.name) },
                         onClick = {
@@ -130,10 +132,10 @@ fun ActionMenu(
     DropdownMenu(
         openGroup != null,
         onDismissRequest = { openGroup = null },
-        offset = DpOffset(8.dp, (-56).dp),
+        offset = MENU_OFFSET,
     ) {
         openGroup?.actions?.fastForEach { item ->
-            key(item.hashCode()) {
+            key(item.name) {
                 DropdownMenuItem(
                     text = { Text(item.name) },
                     onClick = {
@@ -153,7 +155,7 @@ fun ActionMenu(
     }
 }
 
-private fun separateIntoIconAndOverflow(
+internal fun separateIntoIconAndOverflow(
     items: ImmutableList<Action>,
     numIcons: Int,
 ): Pair<List<Action>, List<Action>> {

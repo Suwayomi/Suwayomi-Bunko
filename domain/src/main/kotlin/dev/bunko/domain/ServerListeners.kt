@@ -6,115 +6,85 @@
 
 package dev.bunko.domain
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import dev.bunko.core.di.AppScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.buffer
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.withIndex
-import kotlinx.coroutines.launch
 import me.tatarka.inject.annotations.Inject
 
+@AppScope
 @Inject
 class ServerListeners {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val mangaUpdates = MutableSharedFlow<List<Long>>(extraBufferCapacity = Channel.UNLIMITED)
+    val mangaListener = mangaUpdates.asSharedFlow()
 
-    private fun <T> Flow<T>.startWith(value: T) = onStart { emit(value) }
+    private val categoryMangaUpdates = MutableSharedFlow<Long>(extraBufferCapacity = Channel.UNLIMITED)
 
-    private val _mangaListener = MutableSharedFlow<List<Long>>(
-        extraBufferCapacity = Channel.UNLIMITED,
-    )
-    val mangaListener = _mangaListener.asSharedFlow()
+    private val libraryUpdates = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val libraryUpdated = libraryUpdates.asSharedFlow()
 
-    private val categoryMangaListener = MutableSharedFlow<Long>(
-        extraBufferCapacity = Channel.UNLIMITED,
-    )
-
-    private val libraryListener = MutableSharedFlow<Unit>(
-        extraBufferCapacity = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
-    )
-    val libraryUpdated = libraryListener.asSharedFlow()
-
-    private val sourcesListener = MutableSharedFlow<Unit>(
-        extraBufferCapacity = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
-    )
+    private val sourcesUpdates = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     fun <T> combineMangaUpdates(
         flow: Flow<T>,
         cached: Flow<T>? = null,
-        predate: (suspend (List<Long>) -> Boolean)? = null,
-    ) = merge(
-        if (predate != null) _mangaListener.filter(predate) else _mangaListener,
-        libraryListener,
-    )
-        .startWith(Unit)
-        .withIndex()
-        .buffer(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-        .flatMapLatest { (index, _) -> if (index == 0 && cached != null) cached else flow }
-
-    fun updateManga(ids: List<Long>) {
-        val ids = ids.filter { id -> id >= 0 }
-        if (ids.isEmpty()) {
-            return
-        }
-        scope.launch {
-            _mangaListener.emit(ids)
-        }
-    }
-
-    fun updateManga(vararg ids: Long) {
-        val ids = ids.filter { id -> id >= 0 }
-        if (ids.isEmpty()) {
-            return
-        }
-        scope.launch {
-            _mangaListener.emit(ids)
-        }
-    }
+        predicate: (suspend (List<Long>) -> Boolean)? = null,
+    ): Flow<T> = refreshing(flow, cached, mangaUpdates.filtered(predicate), libraryUpdates)
 
     fun <T> combineCategoryManga(
         flow: Flow<T>,
         cached: Flow<T>? = null,
-        predate: (suspend (Long) -> Boolean)? = null,
+        predicate: (suspend (Long) -> Boolean)? = null,
         holdsManga: (suspend (List<Long>) -> Boolean)? = null,
-    ) = merge(
-        if (predate != null) categoryMangaListener.filter(predate) else categoryMangaListener,
-        if (holdsManga != null) _mangaListener.filter(holdsManga) else emptyFlow(),
-        libraryListener,
-    )
-        .startWith(Unit)
-        .withIndex()
-        .buffer(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-        .flatMapLatest { (index, _) -> if (index == 0 && cached != null) cached else flow }
+    ): Flow<T> =
+        refreshing(
+            flow,
+            cached,
+            categoryMangaUpdates.filtered(predicate),
+            *listOfNotNull(holdsManga?.let { mangaUpdates.filter(it) }).toTypedArray(),
+            libraryUpdates,
+        )
+
+    fun <T> combineSources(flow: Flow<T>): Flow<T> = refreshing(flow, null, sourcesUpdates)
+
+    fun updateManga(ids: Collection<Long>) {
+        val valid = ids.filter { it >= 0 }
+        if (valid.isNotEmpty()) mangaUpdates.tryEmit(valid)
+    }
+
+    fun updateManga(vararg ids: Long) = updateManga(ids.asList())
 
     fun updateCategoryManga(id: Long) {
-        scope.launch {
-            categoryMangaListener.emit(id)
-        }
+        categoryMangaUpdates.tryEmit(id)
     }
 
     fun updateLibrary() {
-        libraryListener.tryEmit(Unit)
+        libraryUpdates.tryEmit(Unit)
     }
-
-    fun <T> combineSources(flow: Flow<T>) =
-        sourcesListener
-            .startWith(Unit)
-            .buffer(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-            .flatMapLatest { flow }
 
     fun updateSources() {
-        sourcesListener.tryEmit(Unit)
+        sourcesUpdates.tryEmit(Unit)
     }
+
+    private fun <T> Flow<T>.filtered(predicate: (suspend (T) -> Boolean)?): Flow<T> = if (predicate == null) this else filter(predicate)
+
+    private fun <T> refreshing(
+        flow: Flow<T>,
+        cached: Flow<T>?,
+        vararg triggers: Flow<*>,
+    ): Flow<T> =
+        merge(*triggers.map { trigger -> trigger.map { } }.toTypedArray())
+            .onStart { emit(Unit) }
+            .withIndex()
+            .buffer(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+            .flatMapLatest { (index, _) -> if (index == 0 && cached != null) cached else flow }
 }

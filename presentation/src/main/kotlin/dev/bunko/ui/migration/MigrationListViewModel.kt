@@ -13,22 +13,22 @@ import dev.bunko.domain.manga.interactor.FindMigrationMatch
 import dev.bunko.domain.manga.interactor.GetManga
 import dev.bunko.domain.manga.interactor.MigrateManga
 import dev.bunko.domain.manga.interactor.MigrationMatch
-import dev.bunko.domain.manga.interactor.MigrationOptions
 import dev.bunko.domain.manga.model.Manga
 import dev.bunko.domain.source.interactor.GetSourceList
 import dev.bunko.domain.source.service.CatalogPreferences
 import dev.bunko.i18n.MR
+import dev.bunko.ui.base.toastFailure
 import dev.bunko.ui.base.userMessage
 import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -39,12 +39,15 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import me.tatarka.inject.annotations.Assisted
 import me.tatarka.inject.annotations.Inject
+import dev.icerock.moko.resources.StringResource
 
 @Immutable
 sealed interface MigrationMatchState {
     data object Searching : MigrationMatchState
 
-    data object NotFound : MigrationMatchState
+    data class NotFound(
+        val failure: StringResource? = null,
+    ) : MigrationMatchState
 
     data class Found(
         val manga: Manga,
@@ -114,8 +117,8 @@ class MigrationListViewModel(
     private val _progress = MutableStateFlow<MigrationProgress?>(null)
     val progress = _progress.asStateFlow()
 
-    private val _finished = MutableSharedFlow<Unit>()
-    val finished = _finished.asSharedFlow()
+    private val _finished = Channel<Unit>(Channel.BUFFERED)
+    val finished = _finished.receiveAsFlow()
 
     private val searches = mutableMapOf<Long, Job>()
     private val searchPermits = Semaphore(CONCURRENT_ENTRIES)
@@ -124,10 +127,10 @@ class MigrationListViewModel(
 
     init {
         scope.launch {
-            sourceNames = getSourceList.await().orEmpty().associate { it.id to it.displayName }
-            val library = getLibraryManga.await().orEmpty().associateBy { it.id }
+            sourceNames = getSourceList.await().getOrNull().orEmpty().associate { it.id to it.displayName }
+            val library = getLibraryManga.await().getOrNull().orEmpty().associateBy { it.id }
             val manga = params.mangaIds.distinct()
-                .mapNotNull { library[it] ?: getManga.await(it) }
+                .mapNotNull { library[it] ?: getManga.await(it).getOrNull() }
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
             entries.value = manga.map { MigrationEntry(it, sourceNames[it.sourceId], ChapterSummary.Loading, MigrationMatchState.Searching) }
                 .toImmutableList()
@@ -137,7 +140,7 @@ class MigrationListViewModel(
 
     private fun search(manga: Manga) = scope.launch {
         searchPermits.withPermit {
-            val chapters = ChapterSummary.of(getChapters.await(manga.id))
+            val chapters = ChapterSummary.of(getChapters.await(manga.id).getOrNull())
             update(manga.id) { it.copy(chapters = chapters) }
             val match = findMigrationMatch.await(
                 manga = manga,
@@ -145,7 +148,11 @@ class MigrationListViewModel(
                 keywords = catalogPreferences.migrationKeywords().get(),
                 byChapterNumber = catalogPreferences.migrationByChapterNumber().get(),
             )
-            update(manga.id) { it.copy(match = match?.toState() ?: MigrationMatchState.NotFound) }
+            val state = match.fold(
+                onSuccess = { it?.toState() ?: MigrationMatchState.NotFound() },
+                onFailure = { MigrationMatchState.NotFound(it.userMessage) },
+            )
+            update(manga.id) { it.copy(match = state) }
         }
     }
 
@@ -157,11 +164,11 @@ class MigrationListViewModel(
         val mangaId = manualSearch ?: return
         manualSearch = null
         scope.launch {
-            val manga = getManga.await(mangaId) ?: return@launch
+            val manga = getManga.await(mangaId).getOrNull() ?: return@launch
             if (!manga.inLibrary) {
                 remove(mangaId)
             } else {
-                val chapters = ChapterSummary.of(getChapters.await(mangaId))
+                val chapters = ChapterSummary.of(getChapters.await(mangaId).getOrNull())
                 update(mangaId) { it.copy(manga = manga, chapters = chapters) }
             }
         }
@@ -185,7 +192,7 @@ class MigrationListViewModel(
                     toast((if (replace) MR.strings.migrate_done else MR.strings.migrate_copied).toPlatformString(target.title))
                     remove(mangaId)
                 }
-                .onFailure { toast(MR.strings.migrate_failed_reason.toPlatformString(it.userMessage.toPlatformString())) }
+                .onFailure { toastFailure(it, MR.strings.migrate_failed_reason) }
             _progress.value = null
         }
     }
@@ -205,14 +212,14 @@ class MigrationListViewModel(
             val summary = if (replace) MR.strings.migrate_summary else MR.strings.migrate_copy_summary
             toast(summary.toPlatformString(pairs.size - failed, failed))
             _progress.value = null
-            _finished.emit(Unit)
+            _finished.send(Unit)
         }
     }
 
     private suspend fun remove(mangaId: Long) {
         searches.remove(mangaId)?.cancel()
         val left = entries.updateAndGet { list -> list?.filterNot { it.manga.id == mangaId }?.toImmutableList() }
-        if (left.isNullOrEmpty()) _finished.emit(Unit)
+        if (left.isNullOrEmpty()) _finished.send(Unit)
     }
 
     private fun update(
@@ -222,13 +229,7 @@ class MigrationListViewModel(
         entries.update { list -> list?.map { if (it.manga.id == mangaId) transform(it) else it }?.toImmutableList() }
     }
 
-    private fun options() = MigrationOptions(
-        chapters = catalogPreferences.migrateChapters().get(),
-        categories = catalogPreferences.migrateCategories().get(),
-        tracking = catalogPreferences.migrateTracking().get(),
-        entrySettings = catalogPreferences.migrateEntrySettings().get(),
-        deleteDownloads = catalogPreferences.migrateDeleteDownloads().get(),
-    )
+    private fun options() = catalogPreferences.migrationOptions()
 
     private fun MigrationMatch.toState() = MigrationMatchState.Found(
         manga = manga,
@@ -251,7 +252,7 @@ private fun MigrationEntry.isHidden(
     hideNotNewer: Boolean,
 ): Boolean = when (val match = match) {
     MigrationMatchState.Searching -> false
-    MigrationMatchState.NotFound -> hideUnmatched
+    is MigrationMatchState.NotFound -> hideUnmatched
     is MigrationMatchState.Found -> hideNotNewer && !match.chapters.isAheadOf(chapters)
 }
 

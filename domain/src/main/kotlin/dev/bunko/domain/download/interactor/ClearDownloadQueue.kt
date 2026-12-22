@@ -6,25 +6,16 @@
 
 package dev.bunko.domain.download.interactor
 
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.download.service.DownloadRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
 import me.tatarka.inject.annotations.Inject
 
 @Inject
 class ClearDownloadQueue(
     private val downloadRepository: DownloadRepository,
 ) {
-    suspend fun await(onError: suspend (Throwable) -> Unit = {}) =
-        asFlow()
-            .catch {
-                onError(it)
-                log.warn(it) { "Failed to clear download queue" }
-            }
-            .collect()
-
-    fun asFlow() = downloadRepository.clearDownloadQueue()
+    suspend fun await(): Result<Unit> = log.logged({ "Failed to clear download queue" }) { downloadRepository.clearDownloadQueue() }
 
     companion object {
         private val log = logging()

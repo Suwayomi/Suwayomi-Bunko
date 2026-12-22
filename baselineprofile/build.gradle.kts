@@ -8,6 +8,7 @@ android {
     namespace = "dev.bunko.baselineprofile"
     defaultConfig {
         minSdk = 28
+        targetSdk = Config.targetSdk
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["targetAppId"] = "dev.bunko.android.profiling"
     }

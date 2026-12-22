@@ -24,7 +24,13 @@ class AppColorsPreferenceState(
     val primaryStateFlow: PreferenceMutableStateFlow<Color>,
     val secondaryStateFlow: PreferenceMutableStateFlow<Color>,
     val tertiaryStateFlow: PreferenceMutableStateFlow<Color>,
-)
+) {
+    fun clear() {
+        primaryStateFlow.value = Color.Unspecified
+        secondaryStateFlow.value = Color.Unspecified
+        tertiaryStateFlow.value = Color.Unspecified
+    }
+}
 
 fun UiPreferences.getLightColors(): AppColorsPreference =
     AppColorsPreference(
@@ -32,6 +38,8 @@ fun UiPreferences.getLightColors(): AppColorsPreference =
         colorSecondaryLight().asColor(),
         colorTertiaryLight().asColor(),
     )
+
+fun UiPreferences.getAccentColors(): AppColorsPreference = getDarkColors()
 
 fun UiPreferences.getDarkColors(): AppColorsPreference =
     AppColorsPreference(

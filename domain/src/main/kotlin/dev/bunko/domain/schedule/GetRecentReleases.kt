@@ -7,8 +7,8 @@
 package dev.bunko.domain.schedule
 
 import dev.bunko.domain.library.service.LibraryRepository
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.first
+import dev.bunko.domain.base.logged
+import com.diamondedge.logging.logging
 import me.tatarka.inject.annotations.Inject
 import kotlin.time.Clock
 
@@ -17,16 +17,12 @@ class GetRecentReleases(
     private val libraryRepository: LibraryRepository,
 ) {
     suspend fun await(): Result<List<ReleaseHistory>> =
-        try {
-            val since = Clock.System.now().toEpochMilliseconds() - WINDOW.inWholeMilliseconds
-            Result.success(libraryRepository.getReleaseHistory(since).first())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
+        log.logged({ "Failed to get recent releases" }) {
+            libraryRepository.getReleaseHistory(Clock.System.now().toEpochMilliseconds() - WINDOW.inWholeMilliseconds)
         }
 
     companion object {
+        private val log = logging()
         val WINDOW = QUIET_AFTER
     }
 }

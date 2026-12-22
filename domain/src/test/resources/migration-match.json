@@ -1,0 +1,671 @@
+{
+  "about": "Shared by the desktop (domain/manga/interactor/find_migration_match.rs) and Android (FindMigrationMatch) tests. A title's key: literal = key(title), full = key(clean(title)), main = key(the clean title before its first subtitle mark) or full. clean: NFKC, drop bracketed segments (unless nothing is left), collapse spaces. key: NFKD, drop U+0300..U+036F, NFKC, lowercase, runs outside L, M, N become one space, trim. score = 0 if either literal key is empty, else max(sim(literal), bracket_weight * sim(full), subtitle_weight * sim(main)) as 32-bit floats, sim = 1 - levenshtein / longer length in code points (1 when equal); matches = score >= threshold. Characters are Unicode 13 or older (Java 17 and ICU4X may differ on newer ones). Regenerate: BUNKO_WRITE_FIXTURES=1 cargo test --lib find_migration_match",
+  "threshold": 0.8,
+  "bracket_weight": 0.95,
+  "subtitle_weight": 0.9,
+  "cases": [
+    {
+      "name": "latin diacritics",
+      "a": "Pokémon: Adventures!",
+      "b": "Pokemon Adventures",
+      "a_key": {
+        "literal": "pokemon adventures",
+        "full": "pokemon adventures",
+        "main": "pokemon"
+      },
+      "b_key": {
+        "literal": "pokemon adventures",
+        "full": "pokemon adventures",
+        "main": "pokemon adventures"
+      },
+      "score": 1.0,
+      "matches": true
+    },
+    {
+      "name": "cedilla and underscore",
+      "a": "ÇA_va",
+      "b": "ca va",
+      "a_key": {
+        "literal": "ca va",
+        "full": "ca va",
+        "main": "ca va"
+      },
+      "b_key": {
+        "literal": "ca va",
+        "full": "ca va",
+        "main": "ca va"
+      },
+      "score": 1.0,
+      "matches": true
+    },
+    {
+      "name": "punctuation and separators",
+      "a": "Re:Zero −− Starting Life",
+      "b": "Re:Zero - Starting Life",
+      "a_key": {
+        "literal": "re zero starting life",
+        "full": "re zero starting life",
+        "main": "re zero starting life"
+      },
+      "b_key": {
+        "literal": "re zero starting life",
+        "full": "re zero starting life",
+        "main": "re zero"
+      },
+      "score": 1.0,
+      "matches": true
+    },
+    {
+      "name": "symbol between words",
+      "a": "Spy×Family",
+      "b": "SPY x FAMILY",
+      "a_key": {
+        "literal": "spy family",
+        "full": "spy family",
+        "main": "spy family"
+      },
+      "b_key": {
+        "literal": "spy x family",
+        "full": "spy x family",
+        "main": "spy x family"
+      },
+      "score": 0.8333333,
+      "matches": true
+    },
+    {
+      "name": "emoji",
+      "a": "Love 💕 Story",
+      "b": "Love Story",
+      "a_key": {
+        "literal": "love story",
+        "full": "love story",
+        "main": "love story"
+      },
+      "b_key": {
+        "literal": "love story",
+        "full": "love story",
+        "main": "love story"
+      },
+      "score": 1.0,
+      "matches": true
+    },
+    {
+      "name": "fullwidth latin",
+      "a": "ＯＮＥ ＰＩＥＣＥ",
+      "b": "One Piece",
+      "a_key": {
+        "literal": "one piece",
+        "full": "one piece",
+        "main": "one piece"
+      },
+      "b_key": {
+        "literal": "one piece",
+        "full": "one piece",
+        "main": "one piece"
+      },
+      "score": 1.0,
+      "matches": true
+    },
+    {
+      "name": "fullwidth letter in japanese",
+      "a": "Ｅランク冒険者、実は世界最強",
+      "b": "Eランク冒険者、実は世界最強",
+      "a_key": {
+        "literal": "eランク冒険者 実は世界最強",
+        "full": "eランク冒険者 実は世界最強",
+        "main": "eランク冒険者 実は世界最強"
+      },
+      "b_key": {
+        "literal": "eランク冒険者 実は世界最強",
+        "full": "eランク冒険者 実は世界最強",
+        "main": "eランク冒険者 実は世界最強"
+      },
+      "score": 1.0,
+      "matches": true
+    },
+    {
+      "name": "halfwidth katakana",
+      "a": "ｶﾞﾝﾀﾞﾑ",
+      "b": "ガンダム",
+      "a_key": {
+        "literal": "ガンダム",
+        "full": "ガンダム",
+        "main": "ガンダム"
+      },
+      "b_key": {
+        "literal": "ガンダム",
+        "full": "ガンダム",
+        "main": "ガンダム"
+      },
+      "score": 1.0,
+      "matches": true
+    },
+    {
+      "name": "kana with dakuten",
+      "a": "ガンダム",
+      "b": "カンタム",
+      "a_key": {
+        "literal": "ガンダム",
+        "full": "ガンダム",
+        "main": "ガンダム"
+      },
+      "b_key": {
+        "literal": "カンタム",
+        "full": "カンタム",
+        "main": "カンタム"
+      },
+      "score": 0.5,
+      "matches": false
+    },
+    {
+      "name": "decomposed kana",
+      "a": "ガンダム",
+      "b": "ガンダム",
+      "a_key": {
+        "literal": "ガンダム",
+        "full": "ガンダム",
+        "main": "ガンダム"
+      },
+      "b_key": {
+        "literal": "ガンダム",
+        "full": "ガンダム",
+        "main": "ガンダム"
+      },
+      "score": 1.0,
+      "matches": true
+    },
+    {
+      "name": "hangul",
+      "a": "나 혼자만 레벨업",
+      "b": "나 혼자만 레벨 업",
+      "a_key": {
+        "literal": "나 혼자만 레벨업",
+        "full": "나 혼자만 레벨업",
+        "main": "나 혼자만 레벨업"
+      },
+      "b_key": {
+        "literal": "나 혼자만 레벨 업",
+        "full": "나 혼자만 레벨 업",
+        "main": "나 혼자만 레벨 업"
+      },
+      "score": 0.9,
+      "matches": true
+    },
+    {
+      "name": "devanagari",
+      "a": "हिन्दी कॉमिक",
+      "b": "हिंदी कॉमिक",
+      "a_key": {
+        "literal": "हिन्दी कॉमिक",
+        "full": "हिन्दी कॉमिक",
+        "main": "हिन्दी कॉमिक"
+      },
+      "b_key": {
+        "literal": "हिंदी कॉमिक",
+        "full": "हिंदी कॉमिक",
+        "main": "हिंदी कॉमिक"
+      },
+      "score": 0.8333333,
+      "matches": true
+    },
+    {
+      "name": "thai",
+      "a": "ดาบพิฆาตอสูร",
+      "b": "ดาบพิฆาต อสูร",
+      "a_key": {
+        "literal": "ดาบพิฆาตอสูร",
+        "full": "ดาบพิฆาตอสูร",
+        "main": "ดาบพิฆาตอสูร"
+      },
+      "b_key": {
+        "literal": "ดาบพิฆาต อสูร",
+        "full": "ดาบพิฆาต อสูร",
+        "main": "ดาบพิฆาต อสูร"
+      },
+      "score": 0.9230769,
+      "matches": true
+    },
+    {
+      "name": "greek final sigma",
+      "a": "ΟΔΥΣΣΕΥΣ",
+      "b": "Οδυσσευς",
+      "a_key": {
+        "literal": "οδυσσευς",
+        "full": "οδυσσευς",
+        "main": "οδυσσευς"
+      },
+      "b_key": {
+        "literal": "οδυσσευς",
+        "full": "οδυσσευς",
+        "main": "οδυσσευς"
+      },
+      "score": 1.0,
+      "matches": true
+    },
+    {
+      "name": "cjk extension b",
+      "a": "𠮷野家",
+      "b": "吉野家",
+      "a_key": {
+        "literal": "𠮷野家",
+        "full": "𠮷野家",
+        "main": "𠮷野家"
+      },
+      "b_key": {
+        "literal": "吉野家",
+        "full": "吉野家",
+        "main": "吉野家"
+      },
+      "score": 0.6666666,
+      "matches": false
+    },
+    {
+      "name": "group tag before the title",
+      "a": "[Some Scans] Solo Leveling",
+      "b": "Solo Leveling",
+      "a_key": {
+        "literal": "some scans solo leveling",
+        "full": "solo leveling",
+        "main": "solo leveling"
+      },
+      "b_key": {
+        "literal": "solo leveling",
+        "full": "solo leveling",
+        "main": "solo leveling"
+      },
+      "score": 0.95,
+      "matches": true
+    },
+    {
+      "name": "tags on both sides",
+      "a": "Solo Leveling [Colored]",
+      "b": "(Official) Solo Leveling",
+      "a_key": {
+        "literal": "solo leveling colored",
+        "full": "solo leveling",
+        "main": "solo leveling"
+      },
+      "b_key": {
+        "literal": "official solo leveling",
+        "full": "solo leveling",
+        "main": "solo leveling"
+      },
+      "score": 0.95,
+      "matches": true
+    },
+    {
+      "name": "group tag and a typo",
+      "a": "[Some Scans] The Beginning After the End",
+      "b": "The Begining After The End",
+      "a_key": {
+        "literal": "some scans the beginning after the end",
+        "full": "the beginning after the end",
+        "main": "the beginning after the end"
+      },
+      "b_key": {
+        "literal": "the begining after the end",
+        "full": "the begining after the end",
+        "main": "the begining after the end"
+      },
+      "score": 0.91481483,
+      "matches": true
+    },
+    {
+      "name": "nested brackets",
+      "a": "Title [Group (EN)] Extra",
+      "b": "Title Extra",
+      "a_key": {
+        "literal": "title group en extra",
+        "full": "title extra",
+        "main": "title extra"
+      },
+      "b_key": {
+        "literal": "title extra",
+        "full": "title extra",
+        "main": "title extra"
+      },
+      "score": 0.95,
+      "matches": true
+    },
+    {
+      "name": "unclosed bracket",
+      "a": "Title (Official",
+      "b": "Title Official",
+      "a_key": {
+        "literal": "title official",
+        "full": "title official",
+        "main": "title official"
+      },
+      "b_key": {
+        "literal": "title official",
+        "full": "title official",
+        "main": "title official"
+      },
+      "score": 1.0,
+      "matches": true
+    },
+    {
+      "name": "only brackets",
+      "a": "【推しの子】",
+      "b": "推しの子",
+      "a_key": {
+        "literal": "推しの子",
+        "full": "推しの子",
+        "main": "推しの子"
+      },
+      "b_key": {
+        "literal": "推しの子",
+        "full": "推しの子",
+        "main": "推しの子"
+      },
+      "score": 1.0,
+      "matches": true
+    },
+    {
+      "name": "fullwidth brackets",
+      "a": "［Group］ Blue Box",
+      "b": "Blue Box",
+      "a_key": {
+        "literal": "group blue box",
+        "full": "blue box",
+        "main": "blue box"
+      },
+      "b_key": {
+        "literal": "blue box",
+        "full": "blue box",
+        "main": "blue box"
+      },
+      "score": 0.95,
+      "matches": true
+    },
+    {
+      "name": "subtitle after a colon",
+      "a": "Kaguya-sama: Love Is War",
+      "b": "Kaguya-sama",
+      "a_key": {
+        "literal": "kaguya sama love is war",
+        "full": "kaguya sama love is war",
+        "main": "kaguya sama"
+      },
+      "b_key": {
+        "literal": "kaguya sama",
+        "full": "kaguya sama",
+        "main": "kaguya sama"
+      },
+      "score": 0.9,
+      "matches": true
+    },
+    {
+      "name": "subtitle after a dash",
+      "a": "Re:Zero - Starting Life in Another World",
+      "b": "Re:Zero",
+      "a_key": {
+        "literal": "re zero starting life in another world",
+        "full": "re zero starting life in another world",
+        "main": "re zero"
+      },
+      "b_key": {
+        "literal": "re zero",
+        "full": "re zero",
+        "main": "re zero"
+      },
+      "score": 0.9,
+      "matches": true
+    },
+    {
+      "name": "japanese wave-dash subtitle",
+      "a": "ダンジョン飯 〜ワールドガイド〜",
+      "b": "ダンジョン飯",
+      "a_key": {
+        "literal": "ダンジョン飯 ワールドガイド",
+        "full": "ダンジョン飯 ワールドガイド",
+        "main": "ダンジョン飯"
+      },
+      "b_key": {
+        "literal": "ダンジョン飯",
+        "full": "ダンジョン飯",
+        "main": "ダンジョン飯"
+      },
+      "score": 0.9,
+      "matches": true
+    },
+    {
+      "name": "colon without a space is no subtitle",
+      "a": "Re:Zero",
+      "b": "Re:Monster",
+      "a_key": {
+        "literal": "re zero",
+        "full": "re zero",
+        "main": "re zero"
+      },
+      "b_key": {
+        "literal": "re monster",
+        "full": "re monster",
+        "main": "re monster"
+      },
+      "score": 0.39999998,
+      "matches": false
+    },
+    {
+      "name": "exact title",
+      "a": "One Piece",
+      "b": "One Piece",
+      "a_key": {
+        "literal": "one piece",
+        "full": "one piece",
+        "main": "one piece"
+      },
+      "b_key": {
+        "literal": "one piece",
+        "full": "one piece",
+        "main": "one piece"
+      },
+      "score": 1.0,
+      "matches": true
+    },
+    {
+      "name": "bracketed format tag",
+      "a": "One Piece",
+      "b": "One Piece (Novel)",
+      "a_key": {
+        "literal": "one piece",
+        "full": "one piece",
+        "main": "one piece"
+      },
+      "b_key": {
+        "literal": "one piece novel",
+        "full": "one piece",
+        "main": "one piece"
+      },
+      "score": 0.95,
+      "matches": true
+    },
+    {
+      "name": "spin-off subtitle",
+      "a": "One Piece",
+      "b": "One Piece: Episode A",
+      "a_key": {
+        "literal": "one piece",
+        "full": "one piece",
+        "main": "one piece"
+      },
+      "b_key": {
+        "literal": "one piece episode a",
+        "full": "one piece episode a",
+        "main": "one piece"
+      },
+      "score": 0.9,
+      "matches": true
+    },
+    {
+      "name": "right at the threshold",
+      "a": "abcde",
+      "b": "abcdf",
+      "a_key": {
+        "literal": "abcde",
+        "full": "abcde",
+        "main": "abcde"
+      },
+      "b_key": {
+        "literal": "abcdf",
+        "full": "abcdf",
+        "main": "abcdf"
+      },
+      "score": 0.8,
+      "matches": true
+    },
+    {
+      "name": "just under the threshold",
+      "a": "abcd",
+      "b": "abce",
+      "a_key": {
+        "literal": "abcd",
+        "full": "abcd",
+        "main": "abcd"
+      },
+      "b_key": {
+        "literal": "abce",
+        "full": "abce",
+        "main": "abce"
+      },
+      "score": 0.75,
+      "matches": false
+    },
+    {
+      "name": "a longer title",
+      "a": "Berserk",
+      "b": "Berserk of Gluttony",
+      "a_key": {
+        "literal": "berserk",
+        "full": "berserk",
+        "main": "berserk"
+      },
+      "b_key": {
+        "literal": "berserk of gluttony",
+        "full": "berserk of gluttony",
+        "main": "berserk of gluttony"
+      },
+      "score": 0.36842108,
+      "matches": false
+    },
+    {
+      "name": "empty",
+      "a": "",
+      "b": "",
+      "a_key": {
+        "literal": "",
+        "full": "",
+        "main": ""
+      },
+      "b_key": {
+        "literal": "",
+        "full": "",
+        "main": ""
+      },
+      "score": 0.0,
+      "matches": false
+    },
+    {
+      "name": "empty against a title",
+      "a": "",
+      "b": "abc",
+      "a_key": {
+        "literal": "",
+        "full": "",
+        "main": ""
+      },
+      "b_key": {
+        "literal": "abc",
+        "full": "abc",
+        "main": "abc"
+      },
+      "score": 0.0,
+      "matches": false
+    },
+    {
+      "name": "punctuation only",
+      "a": "!!!",
+      "b": "?",
+      "a_key": {
+        "literal": "",
+        "full": "",
+        "main": ""
+      },
+      "b_key": {
+        "literal": "",
+        "full": "",
+        "main": ""
+      },
+      "score": 0.0,
+      "matches": false
+    }
+  ],
+  "queries": [
+    {
+      "title": "[Some Scans] Solo Leveling",
+      "keywords": "",
+      "queries": [
+        "Solo Leveling"
+      ]
+    },
+    {
+      "title": "Kaguya-sama: Love Is War",
+      "keywords": "",
+      "queries": [
+        "Kaguya-sama: Love Is War",
+        "Kaguya-sama"
+      ]
+    },
+    {
+      "title": "Kaguya-sama: Love Is War",
+      "keywords": "manga",
+      "queries": [
+        "Kaguya-sama: Love Is War manga",
+        "Kaguya-sama manga"
+      ]
+    },
+    {
+      "title": "【推しの子】",
+      "keywords": "",
+      "queries": [
+        "【推しの子】"
+      ]
+    },
+    {
+      "title": "ＯＮＥ ＰＩＥＣＥ (Official)",
+      "keywords": "",
+      "queries": [
+        "ONE PIECE"
+      ]
+    },
+    {
+      "title": "Pokémon  Adventures",
+      "keywords": "",
+      "queries": [
+        "Pokémon Adventures"
+      ]
+    },
+    {
+      "title": "ダンジョン飯 〜ワールドガイド〜",
+      "keywords": "",
+      "queries": [
+        "ダンジョン飯 〜ワールドガイド〜",
+        "ダンジョン飯"
+      ]
+    },
+    {
+      "title": "Re:Zero",
+      "keywords": "",
+      "queries": [
+        "Re:Zero"
+      ]
+    },
+    {
+      "title": "",
+      "keywords": "keyword",
+      "queries": [
+        "keyword"
+      ]
+    }
+  ]
+}

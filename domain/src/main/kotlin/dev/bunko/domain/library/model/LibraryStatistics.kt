@@ -6,9 +6,7 @@
 
 package dev.bunko.domain.library.model
 
-import androidx.compose.runtime.Immutable
 
-@Immutable
 data class LibraryStatistics(
     val inLibrary: Int,
     val completed: Int,

@@ -6,6 +6,8 @@
 
 package dev.bunko.ui.manga.components
 
+import androidx.compose.foundation.layout.PaddingValues
+import dev.bunko.uicore.theme.BunkoMetrics
 import android.graphics.Bitmap
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -48,9 +50,10 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,7 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -73,7 +76,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import dev.bunko.domain.manga.model.Manga
 import dev.bunko.domain.manga.model.MangaStatus
@@ -83,10 +85,13 @@ import dev.bunko.ui.migration.SourceMissingLabel
 import dev.bunko.uicore.components.mangaAspectRatio
 import dev.bunko.uicore.image.ImageLoaderImage
 import dev.bunko.uicore.resources.stringResource
+import dev.bunko.ui.base.res
 
-private const val SecondaryAlpha = 0.78f
+internal val MangaCoverWidth = 100.dp
+internal val MangaHeaderGap = 16.dp
 
-private const val DisabledAlpha = 0.38f
+internal fun mangaHeaderPadding(topInset: Dp) =
+    PaddingValues(start = BunkoMetrics.RowGutter, top = topInset + 8.dp, end = BunkoMetrics.RowGutter)
 
 @Composable
 fun MangaItem(
@@ -130,14 +135,12 @@ private fun MangaInfoBox(
         Box(
             Modifier
                 .matchParentSize()
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, background),
-                            startY = size.height / 2,
-                        ),
-                    )
+                .drawWithCache {
+                    val fade = Brush.verticalGradient(listOf(Color.Transparent, background), startY = size.height / 2)
+                    onDrawWithContent {
+                        drawContent()
+                        drawRect(fade)
+                    }
                 }
                 .background(tint)
                 .blur(7.dp)
@@ -150,17 +153,17 @@ private fun MangaInfoBox(
                 contentScale = ContentScale.Crop,
                 onLoading = null,
                 onFailure = null,
-                onBitmap = onCoverBitmap,
+                requestScale = BACKDROP_SCALE,
             )
         }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, top = topInset + 8.dp, end = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(mangaHeaderPadding(topInset)),
+            horizontalArrangement = Arrangement.spacedBy(MangaHeaderGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Cover(manga, Modifier.width(100.dp).libraryCoverFrame())
+            Cover(manga, Modifier.width(MangaCoverWidth).libraryCoverFrame(), onBitmap = onCoverBitmap)
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -175,6 +178,7 @@ private fun MangaInfoBox(
 private fun Cover(
     manga: Manga,
     modifier: Modifier = Modifier,
+    onBitmap: (Bitmap) -> Unit,
 ) {
     ImageLoaderImage(
         data = manga,
@@ -186,6 +190,7 @@ private fun Cover(
                 matchHeightConstraintsFirst = true,
             ),
         filterQuality = FilterQuality.Medium,
+        onBitmap = onBitmap,
     )
 }
 
@@ -217,7 +222,8 @@ private fun MangaContentInfo(manga: Manga) {
             modifier = Modifier.padding(end = 4.dp).size(16.dp),
         )
         Text(
-            text = listOfNotNull(stringResource(manga.status.res), manga.source?.displayName).joinToString(" • "),
+            text = listOfNotNull(stringResource(manga.status.res), manga.source?.displayName)
+                .joinToString(stringResource(MR.strings.list_separator)),
             style = MaterialTheme.typography.bodyMedium,
             color = meta,
             maxLines = 1,
@@ -272,7 +278,7 @@ private fun MangaActionRow(
     trackedCount: Int,
     onOpenTracking: () -> Unit,
 ) {
-    val defaultColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DisabledAlpha)
+    val defaultColor = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp)) {
         MangaActionButton(
             title = stringResource(if (inLibrary) MR.strings.in_library else MR.strings.add_to_library),
@@ -334,7 +340,7 @@ private fun RowScope.MangaActionButton(
             Text(
                 text = title,
                 color = color,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -406,11 +412,20 @@ private fun Synopsis(
 
 @Composable
 private fun Chip(text: String) {
-    SuggestionChip(
-        onClick = {},
-        label = { Text(text, maxLines = 1) },
+    Surface(
         modifier = Modifier.padding(vertical = 4.dp),
-    )
+        shape = MaterialTheme.shapes.small,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = Color.Transparent,
+    ) {
+        Text(
+            text,
+            maxLines = 1,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        )
+    }
 }
 
 @Composable
@@ -442,7 +457,7 @@ fun ChapterHeader(
                 Text(
                     text = stringResource(MR.strings.missing_chapters, missingCount),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error.copy(alpha = SecondaryAlpha),
+                    color = MaterialTheme.colorScheme.error,
                     maxLines = 1,
                 )
             }
@@ -454,7 +469,7 @@ fun ChapterHeader(
                 tint = if (customised) {
                     MaterialTheme.colorScheme.primary
                 } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = SecondaryAlpha)
+                    MaterialTheme.colorScheme.onSurfaceVariant
                 },
             )
         }
@@ -477,3 +492,5 @@ fun MissingChaptersRow(count: Int) {
         HorizontalDivider(Modifier.weight(1f))
     }
 }
+
+private const val BACKDROP_SCALE = 0.25f

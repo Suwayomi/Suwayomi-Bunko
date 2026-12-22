@@ -1,5 +1,6 @@
 package dev.bunko.ui.base.prefs
 
+import dev.bunko.uicore.theme.BunkoShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.HorizontalDivider
@@ -37,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -46,7 +45,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ExperimentalGraphicsApi
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.isSpecified
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.toColorInt
@@ -55,19 +53,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEachIndexed
 import dev.bunko.i18n.MR
 import dev.bunko.ui.base.dialog.AppDialog
 import dev.bunko.ui.base.dialog.DialogButton
 import dev.bunko.ui.base.dialog.DialogContentPadding
 import dev.bunko.ui.base.dialog.DialogState
 import dev.bunko.ui.util.compose.toHexString
-import dev.bunko.ui.util.compose.toLong
+import dev.bunko.uicore.theme.Contrast
+import dev.bunko.uicore.theme.color
+import dev.bunko.uicore.theme.lab
 import dev.bunko.uicore.components.keyboardHandler
 import dev.bunko.uicore.resources.stringResource
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import kotlin.math.round
 
 @Composable
 fun ColorPickerDialog(
@@ -170,7 +168,7 @@ private fun Swatch(
         if (isSelected) {
             Icon(
                 imageVector = Icons.Rounded.Check,
-                tint = if (color.luminance() > 0.5) Color.Black else Color.White,
+                tint = Color(Contrast.readable(color.toArgb())),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
             )
@@ -182,38 +180,17 @@ private const val SWATCHES_PER_ROW = 5
 private val SWATCH_SIZE = 44.dp
 
 private fun getColorShades(color: Color): ImmutableList<Color> {
-    val f = color.toLong()
-    return listOf(
-        shadeColor(f, 0.9),
-        shadeColor(f, 0.7),
-        shadeColor(f, 0.5),
-        shadeColor(f, 0.333),
-        shadeColor(f, 0.166),
-        shadeColor(f, -0.125),
-        shadeColor(f, -0.25),
-        shadeColor(f, -0.375),
-        shadeColor(f, -0.5),
-        shadeColor(f, -0.675),
-        shadeColor(f, -0.7),
-        shadeColor(f, -0.775),
-    ).toImmutableList()
+    val seed = color.lab()
+    val x0 = Contrast.axis(seed)
+    fun shade(
+        pole: Double,
+        fraction: Double,
+    ) = Contrast.place(seed, x0 + (pole - x0) * fraction).color()
+    return (LIGHTER.map { shade(1.0, it) } + DARKER.map { shade(-1.0, it) }).toImmutableList()
 }
 
-private fun shadeColor(
-    f: Long,
-    percent: Double,
-): Color {
-    val t = if (percent < 0) 0.0 else 255.0
-    val p = if (percent < 0) percent * -1 else percent
-    val r = f shr 16
-    val g = f shr 8 and 0x00FF
-    val b = f and 0x0000FF
-
-    val red = (round((t - r) * p) + r).toInt()
-    val green = (round((t - g) * p) + g).toInt()
-    val blue = (round((t - b) * p) + b).toInt()
-    return Color(red = red, green = green, blue = blue, alpha = 255)
-}
+private val LIGHTER = List(5) { (5 - it) * 0.18 }
+private val DARKER = List(7) { (it + 1) * 0.11 }
 
 @Composable
 fun ColorPalette(
@@ -246,7 +223,6 @@ fun ColorPalette(
 
     val cursorColor = MaterialTheme.colorScheme.onSurface
     val outline = MaterialTheme.colorScheme.outlineVariant
-    val cursorStroke = Stroke(4f)
 
     fun setSelectedColor(
         color: Color,
@@ -269,28 +245,23 @@ fun ColorPalette(
                 Modifier
                     .aspectRatio(1f)
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(BunkoShapes.Tile)
                     .onSizeChanged {
                         matrixSize = it
                         val hsv = selectedColor.toHsv()
                         matrixCursor = satValToCoordinates(hsv[1], hsv[2], it)
                         hueCursor = hueToCoordinate(hue, it)
                     }
-                    .drawWithContent {
-                        drawRect(brush = valueGradient)
-                        drawRect(brush = saturationGradient, blendMode = BlendMode.Multiply)
-                        drawCircle(
-                            Color.Black,
-                            radius = 8f,
-                            center = matrixCursor,
-                            style = cursorStroke,
-                        )
-                        drawCircle(
-                            Color.LightGray,
-                            radius = 12f,
-                            center = matrixCursor,
-                            style = cursorStroke,
-                        )
+                    .drawWithCache {
+                        val stroke = Stroke(CursorStroke.toPx())
+                        val inner = CursorInnerRadius.toPx()
+                        val outer = CursorOuterRadius.toPx()
+                        onDrawBehind {
+                            drawRect(brush = valueGradient)
+                            drawRect(brush = saturationGradient, blendMode = BlendMode.Multiply)
+                            drawCircle(Color.Black, radius = inner, center = matrixCursor, style = stroke)
+                            drawCircle(Color.LightGray, radius = outer, center = matrixCursor, style = stroke)
+                        }
                     }
                     .pointerInput(Unit) {
                         detectMove { offset ->
@@ -309,26 +280,17 @@ fun ColorPalette(
                     .fillMaxHeight()
                     .requiredWidth(40.dp)
                     .padding(start = 12.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(BunkoShapes.Cover)
                     .drawWithCache {
-                        var h = 360f
-                        val colors = MutableList(size.height.toInt()) {
-                            hueToColor(h).also {
-                                h -= 360f / size.height
-                            }
-                        }
-                        val cursorSize = Size(size.width, 10f)
-                        val cursorTopLeft = Offset(0f, hueCursor - (cursorSize.height / 2))
+                        val stroke = Stroke(CursorStroke.toPx())
+                        val cursorSize = Size(size.width, HueCursorHeight.toPx())
                         onDrawBehind {
-                            colors.fastForEachIndexed { i, color ->
-                                val pos = i.toFloat()
-                                drawLine(color, Offset(0f, pos), Offset(size.width, pos))
-                            }
+                            drawRect(HueBar)
                             drawRect(
                                 cursorColor,
-                                topLeft = cursorTopLeft,
+                                topLeft = Offset(0f, hueCursor - cursorSize.height / 2),
                                 size = cursorSize,
-                                style = cursorStroke,
+                                style = stroke,
                             )
                         }
                     }
@@ -415,6 +377,13 @@ fun hsvToColor(
 ): Color = Color.hsv(hue, saturation.coerceIn(0F, 1F), value.coerceIn(0F, 1F))
 
 private fun hueToColor(hue: Float): Color = hsvToColor(hue, 1f, 1f)
+
+private val HueBar = Brush.verticalGradient(listOf(360f, 300f, 240f, 180f, 120f, 60f, 0f).map(::hueToColor))
+
+private val CursorStroke = 1.5.dp
+private val CursorInnerRadius = 3.dp
+private val CursorOuterRadius = 4.5.dp
+private val HueCursorHeight = 4.dp
 
 private val presetColors = listOf(
     Color(0xFFF44336),

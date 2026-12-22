@@ -6,10 +6,10 @@
 
 package dev.bunko.ui.sources.settings
 
-import dev.bunko.ui.base.userMessage
 import dev.bunko.domain.source.interactor.GetSourceSettings
 import dev.bunko.domain.source.interactor.SetSourceSetting
 import dev.bunko.domain.source.model.sourcepreference.SourcePreference
+import dev.bunko.ui.base.toastFailure
 import dev.bunko.ui.sources.settings.model.SourceSettingsView
 import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
@@ -19,12 +19,12 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import me.tatarka.inject.annotations.Assisted
 import me.tatarka.inject.annotations.Inject
@@ -50,11 +50,7 @@ class SourceSettingsScreenViewModel(
                     setting.state.drop(1)
                         .filterNotNull()
                         .onEach {
-                            setSourceSetting.await(
-                                sourceId = params.sourceId,
-                                setting.props,
-                                onError = { toast(it.userMessage.toPlatformString()) },
-                            )
+                            setSourceSetting.await(params.sourceId, setting.changedProps()).onFailure { toastFailure(it) }
                             getSourceSettings()
                         }
                         .launchIn(this)
@@ -64,17 +60,12 @@ class SourceSettingsScreenViewModel(
     }
 
     private fun getSourceSettings() {
-        getSourceSettings.asFlow(params.sourceId)
-            .onEach {
-                _sourceSettings.value = it.toView()
-                _loading.value = false
-            }
-            .catch {
-                toast(it.userMessage.toPlatformString())
-                log.warn(it) { "Error setting source setting" }
-                _loading.value = false
-            }
-            .launchIn(scope)
+        scope.launch {
+            getSourceSettings.await(params.sourceId)
+                .onSuccess { _sourceSettings.value = it.toView() }
+                .onFailure { toastFailure(it) }
+            _loading.value = false
+        }
     }
 
     data class Params(

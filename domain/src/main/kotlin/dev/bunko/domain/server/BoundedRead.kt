@@ -10,11 +10,11 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
 import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.readRemaining
 import kotlinx.io.IOException
 import kotlinx.io.readByteArray
-
-const val MAX_PAGE_BYTES = 64L * 1024 * 1024
+import okio.BufferedSink
 
 class ResponseTooLargeException(limit: Long) : IOException("response exceeds $limit bytes")
 
@@ -29,3 +29,22 @@ suspend fun ByteReadChannel.readBytesCapped(limit: Long): ByteArray {
     if (bytes.size > limit) throw ResponseTooLargeException(limit)
     return bytes
 }
+
+suspend fun HttpResponse.copyCappedTo(
+    sink: BufferedSink,
+    limit: Long,
+) {
+    contentLength()?.let { if (it > limit) throw ResponseTooLargeException(limit) }
+    val channel = bodyAsChannel()
+    val buffer = ByteArray(COPY_CHUNK)
+    var total = 0L
+    while (true) {
+        val read = channel.readAvailable(buffer, 0, buffer.size)
+        if (read == -1) break
+        total += read
+        if (total > limit) throw ResponseTooLargeException(limit)
+        sink.write(buffer, 0, read)
+    }
+}
+
+private const val COPY_CHUNK = 64 * 1024

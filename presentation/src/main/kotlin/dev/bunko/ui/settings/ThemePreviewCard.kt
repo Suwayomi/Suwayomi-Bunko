@@ -6,6 +6,7 @@
 
 package dev.bunko.ui.settings
 
+import dev.bunko.uicore.theme.BunkoShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,36 +23,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.bunko.uicore.components.mangaAspectRatio
 
-@Immutable
-data class ThemePreviewColors(
-    val background: Color,
-    val onBackground: Color,
-    val primary: Color,
-    val secondary: Color,
-    val tertiary: Color,
-)
-
 @Composable
 fun ThemePreviewCard(
-    colors: ThemePreviewColors,
+    colors: ColorScheme,
     title: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -80,7 +69,7 @@ fun ThemePreviewCard(
                         .background(colors.primary, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.background, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -96,38 +85,36 @@ fun ThemePreviewCard(
 }
 
 @Composable
-private fun MiniScreen(colors: ThemePreviewColors) {
-    val muted = colors.onBackground.copy(alpha = 0.12f).compositeOver(colors.background)
-    val strong = colors.onBackground.copy(alpha = 0.7f).compositeOver(colors.background)
+private fun MiniScreen(colors: ColorScheme) {
     Column(Modifier.fillMaxSize()) {
         Box(
             Modifier.padding(start = 8.dp, top = 12.dp, end = 34.dp).fillMaxWidth().height(8.dp)
-                .background(strong, RoundedCornerShape(4.dp)),
+                .background(colors.onSurfaceVariant, BunkoShapes.Badge),
         )
         Row(
             Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             repeat(2) { index ->
-                Box(Modifier.weight(1f).aspectRatio(mangaAspectRatio).background(muted, RoundedCornerShape(6.dp))) {
+                Box(Modifier.weight(1f).aspectRatio(mangaAspectRatio).background(colors.surfaceContainerHighest, BunkoShapes.Small)) {
                     Box(
                         Modifier.padding(4.dp).size(width = 14.dp, height = 8.dp)
-                            .background(if (index == 0) colors.tertiary else colors.secondary, RoundedCornerShape(3.dp)),
+                            .background(if (index == 0) colors.tertiary else colors.secondary, BunkoShapes.Badge),
                     )
                 }
             }
         }
         Spacer(Modifier.weight(1f))
         Row(
-            Modifier.fillMaxWidth().background(muted).padding(horizontal = 10.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().background(colors.surfaceContainer).padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(width = 22.dp, height = 12.dp).background(colors.primary, CircleShape))
-            repeat(2) { Box(Modifier.size(10.dp).background(strong.copy(alpha = 0.5f), CircleShape)) }
+            repeat(2) { Box(Modifier.size(10.dp).background(colors.onSurfaceVariant, CircleShape)) }
         }
     }
 }
 
-private val CardShape = RoundedCornerShape(16.dp)
-private val InnerShape = RoundedCornerShape(12.dp)
+private val CardShape = BunkoShapes.Card
+private val InnerShape = BunkoShapes.Tile

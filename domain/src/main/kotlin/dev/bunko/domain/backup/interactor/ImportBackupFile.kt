@@ -9,16 +9,14 @@ package dev.bunko.domain.backup.interactor
 import dev.bunko.domain.backup.model.RestoreState
 import dev.bunko.domain.backup.model.RestoreStatus
 import dev.bunko.domain.backup.service.BackupRepository
+import dev.bunko.domain.base.logged
 import com.diamondedge.logging.logging
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.lastOrNull
-import kotlinx.coroutines.flow.transform
+import kotlinx.coroutines.flow.last
 import me.tatarka.inject.annotations.Inject
 import okio.Path
 import kotlin.time.Duration.Companion.seconds
@@ -27,19 +25,14 @@ import kotlin.time.Duration.Companion.seconds
 class ImportBackupFile(
     private val backupRepository: BackupRepository,
 ) {
-    suspend fun await(
-        file: Path,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(file)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to import backup ${file.name}" }
-        }
-        .lastOrNull()
+    suspend fun await(file: Path): Result<Pair<String, RestoreStatus>> =
+        log.logged({ "Failed to import backup ${file.name}" }) { asFlow(file).last() }
 
     fun asFlow(file: Path): Flow<Pair<String, RestoreStatus>> =
-        backupRepository.restoreBackup(file)
-            .transform { (id, started) -> emitAll(progressOf(id, started).map { id to it }) }
+        flow {
+            val (id, started) = backupRepository.restoreBackup(file)
+            emitAll(progressOf(id, started).map { id to it })
+        }
 
     private fun progressOf(
         id: String,
@@ -50,7 +43,7 @@ class ImportBackupFile(
             while (status != null && !status.state.isFinished) {
                 if (status.state.isKnownProgress) emit(status)
                 delay(POLL_INTERVAL)
-                status = backupRepository.restoreStatus(id).first()
+                status = backupRepository.restoreStatus(id)
             }
             emit(status ?: RestoreStatus(RestoreState.UNKNOWN, completed = 0, total = 0))
         }

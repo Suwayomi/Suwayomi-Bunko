@@ -7,47 +7,31 @@
 package dev.bunko.domain.updates.interactor
 
 import dev.bunko.domain.BuildConfig
-import dev.bunko.domain.server.HttpNoAuth
+import dev.bunko.domain.server.ExternalHttp
 import dev.bunko.domain.updates.model.GithubRelease
 import dev.bunko.domain.updates.service.UpdatePreferences
 import com.diamondedge.logging.logging
-import io.ktor.client.call.body
+import dev.bunko.domain.base.logged
 import io.ktor.client.request.get
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.singleOrNull
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
+import kotlinx.serialization.json.Json
 import me.tatarka.inject.annotations.Inject
 
 @Inject
 class UpdateChecker(
     private val updatePreferences: UpdatePreferences,
-    private val client: HttpNoAuth,
+    private val http: ExternalHttp,
+    private val json: Json,
 ) {
-    suspend fun await(
-        manualFetch: Boolean,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(manualFetch)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to check for updates" }
+    suspend fun await(manualFetch: Boolean): Result<Update?> =
+        log.logged({ "Failed to check for updates" }) {
+            if (!manualFetch && !updatePreferences.enabled().get()) return@logged null
+            val response = http.value.get("https://api.github.com/repos/$GITHUB_REPO/releases/latest")
+            check(response.status.isSuccess()) { "GitHub HTTP ${response.status.value}" }
+            val latestRelease = json.decodeFromString<GithubRelease>(response.bodyAsText())
+            if (isNewVersion(latestRelease.version)) Update.UpdateFound(latestRelease) else Update.NoUpdatesFound
         }
-        .singleOrNull()
-
-    fun asFlow(manualFetch: Boolean) =
-        flow {
-            if (!manualFetch && !updatePreferences.enabled().get()) return@flow
-            val latestRelease = client.value.get(
-                "https://api.github.com/repos/$GITHUB_REPO/releases/latest",
-            ).body<GithubRelease>()
-
-            if (isNewVersion(latestRelease.version)) {
-                emit(Update.UpdateFound(latestRelease))
-            } else {
-                emit(Update.NoUpdatesFound)
-            }
-        }.flowOn(Dispatchers.IO)
 
     sealed class Update {
         data class UpdateFound(

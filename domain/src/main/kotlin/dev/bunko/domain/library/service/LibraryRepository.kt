@@ -13,17 +13,17 @@ import dev.bunko.domain.library.model.UpdaterJobsInfo
 import kotlinx.coroutines.flow.Flow
 
 interface LibraryRepository {
-    fun addMangaToLibrary(mangaId: Long): Flow<Unit>
+    suspend fun addMangaToLibrary(mangaId: Long)
 
-    fun removeMangaFromLibrary(mangaIds: List<Long>): Flow<Unit>
+    suspend fun removeMangaFromLibrary(mangaIds: List<Long>)
 
-    fun getLibraryManga(): Flow<List<Manga>>
+    suspend fun getLibraryManga(): List<Manga>
 
-    fun getLibraryMangaWithTitle(title: String): Flow<List<Manga>>
+    suspend fun getLibraryMangaWithTitle(title: String): List<Manga>
 
     fun libraryUpdateSubscription(): Flow<UpdaterJobsInfo>
 
-    fun getReleaseHistory(since: Long): Flow<List<ReleaseHistory>>
+    suspend fun getReleaseHistory(since: Long): List<ReleaseHistory>
 
-    fun getStatistics(): Flow<LibraryStatistics>
+    suspend fun getStatistics(): LibraryStatistics
 }

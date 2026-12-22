@@ -1,108 +1,91 @@
 package dev.bunko.data.manga
 
 import dev.bunko.data.ApolloAppClient
-import dev.bunko.data.graphql.GetMangaLibraryQuery
+import dev.bunko.data.util.answered
+import dev.bunko.data.util.dataOrRejected
+import dev.bunko.data.util.fetch
+import dev.bunko.data.util.mutate
+import dev.bunko.data.util.sameNamed
 import dev.bunko.data.graphql.GetMangaQuery
 import dev.bunko.data.graphql.RefreshMangaMutation
 import dev.bunko.data.graphql.DeleteMangaMetaMutation
 import dev.bunko.data.graphql.SetMangaMetaMutation
 import dev.bunko.data.graphql.fragment.LibraryMangaFragment
+import dev.bunko.data.graphql.fragment.MangaItemFragment
 import dev.bunko.data.graphql.fragment.MangaFragment
 import dev.bunko.data.source.SourceRepositoryImpl.Companion.toSource
 import dev.bunko.data.util.toFlowWithCache
+import dev.bunko.domain.base.MetaKey
+import dev.bunko.domain.base.MetaValues
 import dev.bunko.domain.chapter.model.ChapterListOptions
 import dev.bunko.domain.manga.model.Manga
 import dev.bunko.domain.manga.model.MangaMeta
 import dev.bunko.domain.manga.model.MangaStatus
-import dev.bunko.domain.manga.model.UpdateStrategy
 import dev.bunko.domain.manga.service.MangaRepository
 import dev.bunko.domain.source.model.Source
-import com.apollographql.apollo.ApolloClient
 import com.diamondedge.logging.logging
+import dev.bunko.core.budget.MAX_PAGE_BYTES
+import dev.bunko.core.prefs.Preference
+import dev.bunko.domain.server.Http
+import dev.bunko.domain.server.model.serverResource
+import dev.bunko.domain.server.readBytesCapped
+import io.ktor.client.request.prepareGet
+import io.ktor.http.Url
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import dev.bunko.data.graphql.type.MangaStatus as GqlMangaStatus
-import dev.bunko.data.graphql.type.UpdateStrategy as GqlUpdateStrategy
 
 class MangaRepositoryImpl(
-    private val apolloAppClient: ApolloAppClient,
+    private val apollo: ApolloAppClient,
+    private val http: Http,
+    private val serverUrl: Preference<Url>,
 ) : MangaRepository {
-    val apolloClient: ApolloClient
-        get() = apolloAppClient.value
+    override suspend fun getCover(path: String): ByteArray =
+        http.value.prepareGet(serverResource(serverUrl.get().toString(), path)).execute { it.readBytesCapped(MAX_PAGE_BYTES) }
 
     override fun getManga(
         mangaId: Long,
         cacheFirst: Boolean,
     ): Flow<Manga> =
-        apolloClient.query(
-            GetMangaQuery(mangaId.toInt()),
-        )
+        apollo.value.query(GetMangaQuery(mangaId.toInt()))
             .toFlowWithCache(cacheFirst)
             .map {
-                val data = it.dataAssertNoErrors
-                data.manga.mangaFragment.toManga(data.manga.source?.sourceFragment?.toSource())
-            }
-
-    override fun refreshManga(mangaId: Long): Flow<Manga> =
-        apolloClient.mutation(
-            RefreshMangaMutation(mangaId.toInt()),
-        )
-            .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                val manga = data.fetchManga!!.manga
+                val manga = it.dataOrRejected.manga
                 manga.mangaFragment.toManga(manga.source?.sourceFragment?.toSource())
             }
 
-    override fun getMangaLibrary(mangaId: Long): Flow<Manga> =
-        apolloClient.query(
-            GetMangaLibraryQuery(mangaId.toInt()),
-        )
-            .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                data.manga.libraryMangaFragment.toManga()
-            }
+    override suspend fun refreshManga(mangaId: Long): Manga {
+        val manga = apollo.mutate(RefreshMangaMutation(mangaId.toInt())).fetchManga.answered("refresh the title").manga
+        return manga.mangaFragment.toManga(manga.source?.sourceFragment?.toSource())
+    }
 
-    override fun updateMangaMeta(
+    override suspend fun updateMangaMeta(
         mangaId: Long,
-        key: String,
+        key: MetaKey,
         value: String,
-    ): Flow<Unit> =
-        apolloClient.mutation(
-            SetMangaMetaMutation(mangaId.toInt(), key, value),
-        )
-            .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                data.setMangaMeta!!.clientMutationId
-            }
+    ) {
+        apollo.mutate(SetMangaMetaMutation(mangaId.toInt(), key.key, value)).setMangaMeta.answered("save the title's options")
+    }
 
-    override fun deleteMangaMeta(
+    override suspend fun deleteMangaMeta(
         mangaId: Long,
-        key: String,
-    ): Flow<Unit> =
-        apolloClient.mutation(
-            DeleteMangaMetaMutation(mangaId.toInt(), key),
-        )
-            .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                data.deleteMangaMeta!!.clientMutationId
-            }
+        key: MetaKey,
+    ) {
+        apollo.mutate(DeleteMangaMetaMutation(mangaId.toInt(), key.key)).deleteMangaMeta.answered("reset the title's options")
+    }
 
     companion object {
         private val log = logging()
 
         private val metaJson = Json { ignoreUnknownKeys = true }
 
-        private fun <T> List<T>.toMangaMeta(entry: (T) -> Pair<String, String>): MangaMeta {
-            val values = associate(entry)
+        private fun MangaFragment.toMangaMeta(): MangaMeta {
+            val values = MetaValues.of(meta) { it.key to it.value }
             return MangaMeta(
-                bunkoReaderMode = values[MangaMeta.READER_MODE_KEY].orEmpty(),
-                chapterOptions = values[ChapterListOptions.META_KEY]?.let(::decodeChapterOptions),
-                orientation = values[MangaMeta.ORIENTATION_KEY],
+                bunkoReaderMode = values[MetaKey.ReaderMode].orEmpty(),
+                chapterOptions = values[MetaKey.ChapterOptions]?.let(::decodeChapterOptions),
+                orientation = values[MetaKey.Orientation],
             )
         }
 
@@ -112,88 +95,60 @@ class MangaRepositoryImpl(
                 .onFailure { log.warn(it) { "Ignoring unreadable chapter options" } }
                 .getOrNull()
 
-        private fun GqlMangaStatus.toMangaStatus(): MangaStatus =
-            when (this) {
-                GqlMangaStatus.ONGOING -> MangaStatus.ONGOING
-                GqlMangaStatus.COMPLETED -> MangaStatus.COMPLETED
-                GqlMangaStatus.LICENSED -> MangaStatus.LICENSED
-                GqlMangaStatus.PUBLISHING_FINISHED -> MangaStatus.PUBLISHING_FINISHED
-                GqlMangaStatus.CANCELLED -> MangaStatus.CANCELLED
-                GqlMangaStatus.ON_HIATUS -> MangaStatus.ON_HIATUS
-                GqlMangaStatus.UNKNOWN, GqlMangaStatus.UNKNOWN__ -> MangaStatus.UNKNOWN
-            }
+        private fun GqlMangaStatus.toMangaStatus(): MangaStatus = sameNamed<MangaStatus>() ?: MangaStatus.UNKNOWN
 
-        private fun GqlUpdateStrategy.toUpdateStrategy(): UpdateStrategy =
-            when (this) {
-                GqlUpdateStrategy.ALWAYS_UPDATE -> UpdateStrategy.ALWAYS_UPDATE
-                GqlUpdateStrategy.ONLY_FETCH_ONCE -> UpdateStrategy.ONLY_FETCH_ONCE
-                GqlUpdateStrategy.UNKNOWN__ -> UpdateStrategy.ALWAYS_UPDATE
-            }
+        internal fun MangaItemFragment.toManga(
+            source: Source? = null,
+            latestUploadAt: Long? = null,
+        ): Manga = manga(this, details = null, library = null, source, latestUploadAt)
 
-        internal fun MangaFragment.toManga(source: Source? = null): Manga =
-            Manga(
-                id = id.toLong(),
-                sourceId = sourceId,
-                url = url,
-                title = title,
-                thumbnailUrl = thumbnailUrl,
-                thumbnailUrlLastFetched = thumbnailUrlLastFetched ?: 0,
-                initialized = initialized,
-                artist = artist,
-                author = author,
-                description = description,
-                genre = genre,
-                status = status.toMangaStatus(),
-                inLibrary = inLibrary,
-                source = source,
-                updateStrategy = updateStrategy.toUpdateStrategy(),
-                freshData = false,
-                meta = meta.toMangaMeta { it.key to it.value },
-                realUrl = realUrl,
-                lastFetchedAt = lastFetchedAt,
-                chaptersLastFetchedAt = chaptersLastFetchedAt,
-                inLibraryAt = inLibraryAt,
-                unreadCount = null,
-                downloadCount = null,
-                chapterCount = null,
-                lastChapterReadTime = null,
-                age = age,
-                chaptersAge = null,
-            )
+        internal fun MangaFragment.toManga(
+            source: Source? = null,
+            latestUploadAt: Long? = null,
+        ): Manga = manga(mangaItemFragment, details = this, library = null, source, latestUploadAt)
 
         internal fun LibraryMangaFragment.toManga(): Manga =
-            Manga(
-                id = id.toLong(),
-                sourceId = sourceId,
-                url = url,
-                title = title,
-                thumbnailUrl = thumbnailUrl,
-                thumbnailUrlLastFetched = thumbnailUrlLastFetched ?: 0,
-                initialized = initialized,
-                artist = artist,
-                author = author,
-                description = description,
-                genre = genre,
-                status = status.toMangaStatus(),
-                inLibrary = inLibrary,
+            manga(
+                mangaFragment.mangaItemFragment,
+                details = mangaFragment,
+                library = this,
                 source = source?.sourceFragment?.toSource(),
-                updateStrategy = updateStrategy.toUpdateStrategy(),
-                freshData = false,
-                meta = meta.toMangaMeta { it.key to it.value },
-                realUrl = realUrl,
-                lastFetchedAt = lastFetchedAt,
-                chaptersLastFetchedAt = chaptersLastFetchedAt,
-                inLibraryAt = inLibraryAt,
-                unreadCount = unreadCount,
-                downloadCount = downloadCount,
-                chapterCount = chapters.totalCount,
-                lastChapterReadTime = lastReadChapter?.lastReadAt ?: 0,
-                age = age,
-                chaptersAge = null,
-                bookmarkCount = bookmarkCount,
                 latestUploadAt = latestUploadedChapter?.uploadDate,
-                latestFetchAt = latestFetchedChapter?.fetchedAt,
-                lastReadAt = maxOf(latestReadChapter?.lastReadAt ?: 0, lastReadChapter?.lastReadAt ?: 0).takeIf { it > 0 },
+            )
+
+        private fun manga(
+            item: MangaItemFragment,
+            details: MangaFragment?,
+            library: LibraryMangaFragment?,
+            source: Source?,
+            latestUploadAt: Long?,
+        ): Manga =
+            Manga(
+                id = item.id.toLong(),
+                sourceId = item.sourceId,
+                url = item.url,
+                title = item.title,
+                thumbnailUrl = item.thumbnailUrl,
+                thumbnailUrlLastFetched = item.thumbnailUrlLastFetched ?: 0,
+                initialized = item.initialized,
+                inLibrary = item.inLibrary,
+                status = item.status.toMangaStatus(),
+                chaptersLastFetchedAt = item.chaptersLastFetchedAt,
+                source = source,
+                artist = details?.artist,
+                author = details?.author,
+                description = details?.description,
+                genre = details?.genre.orEmpty(),
+                realUrl = details?.realUrl,
+                meta = details?.toMangaMeta() ?: MangaMeta(),
+                inLibraryAt = library?.inLibraryAt ?: 0,
+                unreadCount = library?.unreadCount,
+                downloadCount = library?.downloadCount,
+                chapterCount = library?.chapters?.totalCount,
+                bookmarkCount = library?.bookmarkCount,
+                latestUploadAt = latestUploadAt,
+                latestFetchAt = library?.latestFetchedChapter?.fetchedAt,
+                lastReadAt = library?.let { maxOf(it.latestReadChapter?.lastReadAt ?: 0, it.lastReadChapter?.lastReadAt ?: 0) }?.takeIf { it > 0 },
             )
     }
 }

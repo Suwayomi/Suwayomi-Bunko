@@ -1,0 +1,88 @@
+query GetMangas($ids: [Int!]!) {
+  mangas(filter: {id: {in: $ids}}) {
+    nodes {
+      ...MangaFragment
+      source {
+        ...SourceFragment
+      }
+    }
+  }
+}
+
+query GetMangasChapters($ids: [Int!]!) {
+  chapters(
+    filter: {mangaId: {in: $ids}}
+    orderBy: SOURCE_ORDER,
+    orderByType: DESC,
+  ) {
+    nodes {
+      ...ChapterFragment
+    }
+  }
+}
+
+query GetMangasCategories($ids: [Int!]!) {
+  mangas(filter: {id: {in: $ids}}) {
+    nodes {
+      id
+      categories {
+        nodes {
+          ...CategoryFragment
+        }
+      }
+    }
+  }
+}
+
+mutation UpdateMangasCategories($ids: [Int!]!, $add: [Int!]!, $remove: [Int!]!) {
+  updateMangasCategories(
+    input: {ids: $ids, patch: {addToCategories: $add, removeFromCategories: $remove}}
+  ) {
+    clientMutationId
+  }
+}
+
+mutation ReorderCategories($id: Int!, $position: Int!) {
+  updateCategoryOrder(input: {id: $id, position: $position}) {
+    categories {
+      ...CategoryFragment
+    }
+  }
+}
+
+query GetLibraryMangaFromSource($sourceId: LongString!) {
+  mangas(condition: {inLibrary: true, sourceId: $sourceId}) {
+    nodes {
+      ...MangaFragment
+      latestUploadedChapter {
+        uploadDate
+      }
+    }
+  }
+}
+
+mutation UpdateChapterTracked($id: Int!, $patch: UpdateChapterPatchInput!) {
+  updateChapter(input: {id: $id, patch: $patch}) {
+    chapter {
+      mangaId
+      manga {
+        trackRecords {
+          totalCount
+        }
+      }
+    }
+  }
+}
+
+mutation UpdateChaptersTracked($id: [Int!]!, $patch: UpdateChapterPatchInput!) {
+  updateChapters(input: {ids: $id, patch: $patch}) {
+    chapters {
+      mangaId
+      manga {
+        trackRecords {
+          totalCount
+        }
+      }
+    }
+  }
+}

@@ -8,6 +8,7 @@ package dev.bunko.ui.manga.tracking
 
 import androidx.compose.runtime.Immutable
 import dev.bunko.domain.track.interactor.Tracking
+import dev.bunko.domain.track.interactor.TrackerSessionExpired
 import dev.bunko.domain.track.model.TrackRecord
 import dev.bunko.domain.track.model.TrackSearch
 import dev.bunko.domain.track.model.TrackUpdate
@@ -97,11 +98,12 @@ class MangaTracking(
         )
         setRecord(record.trackerId, optimistic)
         scope.launch {
-            tracking.update(record.id, update)
+            tracking.update(record.id, record.trackerId, update)
                 .onSuccess { setRecord(record.trackerId, it ?: optimistic) }
                 .onFailure {
                     setRecord(record.trackerId, record)
                     onError(it)
+                    if (it is TrackerSessionExpired) load()
                 }
         }
     }
@@ -129,7 +131,10 @@ class MangaTracking(
         searchJob = scope.launch {
             val results = tracking.search(current.tracker.id, query).fold(
                 onSuccess = { SearchResults.Loaded(it.toImmutableList()) },
-                onFailure = { SearchResults.Failed(it.userMessage) },
+                onFailure = {
+                    if (it is TrackerSessionExpired) load()
+                    SearchResults.Failed(it.userMessage)
+                },
             )
             _search.update { it?.copy(results = results) }
         }
@@ -146,7 +151,10 @@ class MangaTracking(
         scope.launch {
             tracking.bind(mangaId, tracker.id, result.remoteId)
                 .onSuccess { setRecord(tracker.id, it) }
-                .onFailure(onError)
+                .onFailure {
+                    onError(it)
+                    if (it is TrackerSessionExpired) load()
+                }
         }
     }
 

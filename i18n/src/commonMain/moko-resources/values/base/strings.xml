@@ -57,6 +57,7 @@
     <string name="action_select_all">Select all</string>
     <string name="action_select_inverse">Select inverse</string>
     <string name="action_update_library">Update library</string>
+    <string name="action_stop_update">Stop update</string>
     <string name="action_open_random_manga">Open random entry</string>
     <string name="action_restart_library">Restart library service</string>
 
@@ -164,6 +165,8 @@
 
     <!-- Manga Menu -->
     <string name="page_progress">Page %1$d</string>
+    <!-- between the items of a short list on one line: "Ongoing • MangaDex" -->
+    <string name="list_separator">\u0020•\u0020</string>
     <string name="no_chapters_found">No chapters found</string>
     <string name="failed_manga_fetch">Failed to load manga</string>
     <string name="edit_categories">Categories</string>
@@ -242,12 +245,12 @@
     <string name="settings_section_display">Display</string>
     <string name="settings_section_organization">Organization</string>
     <string name="settings_section_updates">Updates</string>
-    <string name="settings_section_storage">Storage</string>
+    <string name="settings_section_device_storage">Storage on this device</string>
     <string name="settings_section_server_storage">Server storage</string>
     <string name="server_clear_pages">Clear server page cache</string>
-    <string name="server_clear_pages_sub">Frees cached chapter pages on the server</string>
+    <string name="server_clear_pages_sub">Temporary copies of pages on the server. Chapters downloaded on the server stay</string>
     <string name="server_clear_thumbnails">Clear server thumbnail cache</string>
-    <string name="server_clear_thumbnails_sub">Frees cached covers on the server</string>
+    <string name="server_clear_thumbnails_sub">Temporary copies of covers on the server</string>
     <string name="server_cache_cleared">Server cache cleared</string>
     <string name="location_offline">Offline</string>
     <string name="location_offline_desc">Chapters saved on this device for offline reading</string>
@@ -354,10 +357,10 @@
     <string name="offline_remove">Remove from device</string>
     <string name="offline_on_device">Saved on this device</string>
     <string name="offline_empty">No chapters saved on this device yet</string>
-    <string name="offline_clear_all">Delete offline chapters</string>
+    <string name="offline_clear_all">Delete chapters saved to this device</string>
     <string name="remove_title_from_library_confirm">Remove %1$s from your library?</string>
     <string name="action_remove">Remove</string>
-    <string name="offline_clear_all_confirm">Remove every chapter saved on this device?</string>
+    <string name="offline_clear_all_confirm">Delete every chapter you saved to this device for offline reading? The cache and the chapters downloaded on the server stay.</string>
     <string name="settings_section_default_mode">Default mode</string>
     <string name="settings_section_mode_options">Mode options</string>
     <string name="settings_general_desc">Start screen, language and date format</string>
@@ -367,9 +370,10 @@
     <string name="settings_backup_desc">Create and restore server backups</string>
     <string name="settings_advanced_desc">Update checker and cache</string>
     <string name="settings_tracking_discord">Tracking &amp; Discord RPC</string>
-    <string name="settings_downloads_storage">Downloads &amp; storage</string>
     <string name="more_offline_chapters">Offline chapters</string>
     <string name="settings_backup_restore">Backup &amp; restore</string>
+    <string name="settings_sync">Sync</string>
+    <string name="settings_sync_desc">Sync your server with other apps through SyncYomi</string>
     <string name="more_categories_desc">Create, rename and reorder categories</string>
     <string name="reader_mode_rtl">Right to Left (Paged)</string>
     <string name="reader_mode_ltr">Left to Right (Paged)</string>
@@ -431,7 +435,38 @@
     <string name="settings_library_screen">Library Settings</string>
     <string name="settings_reader_screen">Reader Settings</string>
     <string name="settings_server_screen">Server Settings</string>
+    <string name="settings_sync_screen">Sync Settings</string>
     <string name="settings_tracking_screen">Tracking Settings</string>
+
+    <!-- Sync Settings -->
+    <string name="sync_enabled">SyncYomi</string>
+    <string name="sync_enabled_sub">Your server syncs its library with a SyncYomi server</string>
+    <string name="sync_host">SyncYomi address</string>
+    <string name="sync_api_key">API key</string>
+    <string name="sync_api_key_set">Set</string>
+    <string name="sync_not_set">Not set</string>
+    <string name="sync_interval">Automatic sync</string>
+    <string name="sync_interval_manual">Off</string>
+    <string name="sync_interval_minutes">Every %1$d min</string>
+    <string name="sync_interval_hours">Every %1$d h</string>
+    <string name="sync_section_data">What to sync</string>
+    <string name="sync_data_manga">Library entries</string>
+    <string name="sync_data_chapters">Chapters</string>
+    <string name="sync_data_categories">Categories</string>
+    <string name="sync_data_history">History</string>
+    <string name="sync_data_tracking">Tracking</string>
+    <string name="sync_section_status">Status</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_needs_setup">Turn on SyncYomi and set its address and API key first</string>
+    <string name="sync_disabled">SyncYomi is turned off on the server</string>
+    <string name="sync_status_none">No sync since the server started</string>
+    <string name="sync_status_success">Last synced %1$s</string>
+    <string name="sync_status_error">Last sync failed: %1$s</string>
+    <string name="sync_status_preparing">Preparing…</string>
+    <string name="sync_status_downloading">Downloading…</string>
+    <string name="sync_status_merging">Merging…</string>
+    <string name="sync_status_uploading">Uploading…</string>
+    <string name="sync_status_restoring">Applying changes…</string>
 
     <!-- Appearance Settings -->
     <string name="theme">Theme</string>
@@ -458,6 +493,7 @@
     <string name="color_secondary">Secondary</string>
     <string name="color_secondary_sub">Accents select parts of the UI</string>
     <string name="color_tertiary">Tertiary</string>
+    <string name="color_tertiary_sub">Contrasting marks: offline and overdue titles</string>
 
     <!-- Backup Settings -->
     <string name="backup_restore">Restore Backup</string>
@@ -569,6 +605,9 @@
     <string name="extension_repos_sub">Configure your extension repos to allow extensions to be found</string>
     <string name="global_update_interval">Global update interval</string>
     <string name="global_update_interval_sub">Update interval in hours, 0 to disable, values under 6 hours will be ignored</string>
+    <string name="setting_range_whole">A whole number from %1$d to %2$d</string>
+    <string name="setting_range_at_least">A whole number, %1$d or more</string>
+    <string name="setting_range_update_interval">0, or %1$s or more</string>
     <string name="update_manga_info">Update manga info</string>
     <string name="update_manga_info_sub">Update manga info alongside manga chapters in the library update</string>
     <string name="exclude_completed">Exclude completed</string>
@@ -600,7 +639,12 @@
     <string name="update_checker">Check for updates</string>
     <string name="clear_image_cache">Clear image cache</string>
     <string name="clear_chapter_cache">Clear chapter cache</string>
-    <string name="clear_cache_sub">Used: %1$s</string>
+    <string name="clear_image_cache_sub">Temporary copies of covers, loaded again when needed. Used: %1$s</string>
+    <string name="clear_chapter_cache_sub">Temporary copies of pages you opened. Chapters saved to this device stay. Used: %1$s</string>
+    <string name="offline_clear_all_sub">Chapters you saved for offline reading, not the cache or the server\'s downloads. Used: %1$s</string>
+    <string name="image_cache_limit">Image cache limit</string>
+    <string name="chapter_cache_limit">Chapter cache limit</string>
+    <string name="cache_limit_sub">%1$s. The least recently used images are dropped first</string>
 
     <!-- Android notifications -->
     <string name="group_downloader">Downloader</string>
@@ -682,6 +726,7 @@
     <string name="tracker_logged_in">Logged in. Tap to log out</string>
     <string name="tracker_logged_out">Not logged in. Tap to log in</string>
     <string name="tracker_token_expired">Session expired. Tap to log in again</string>
+    <string name="tracker_session_rejected">The tracker\'s login had expired, so it was logged out. Log in again in Settings → Tracking</string>
     <string name="tracker_login">Log in</string>
     <string name="tracker_login_title">Log in to %1$s</string>
     <string name="tracker_logout">Log out</string>
@@ -696,6 +741,8 @@
     <string name="settings_section_navigation">Navigation</string>
     <string name="settings_section_badges">Badges</string>
     <string name="reader_keep_screen_on">Keep screen on</string>
+    <string name="reader_show_page_number">Show page number</string>
+    <string name="reader_show_page_number_sub">Current and total pages at the bottom of the reader</string>
     <string name="reader_volume_keys_inverted">Invert volume keys</string>
     <string name="reader_tap_invert">Invert tap zones</string>
     <string name="tap_invert_none">None</string>
@@ -770,4 +817,10 @@
     <string name="migrate_compare_fewer">The target has fewer chapters</string>
     <string name="migrate_compare_behind">The target is behind the current entry</string>
     <string name="migrate_preview">View entry</string>
+    <string name="reverted_settings_title">Some settings were reset</string>
+    <string name="reverted_settings_text">This update stores these settings in a new way and couldn\'t keep your choice, so they are back to their defaults:</string>
+    <string name="reverted_settings_login">Sign in to your server again: the saved sign-in couldn\'t be kept.</string>
+    <string name="chapter_list_defaults">Default chapter list options</string>
+    <string name="reader_modes">Reader modes</string>
+    <string name="location_migration">Migration</string>
 </resources>

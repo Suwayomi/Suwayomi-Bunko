@@ -11,18 +11,16 @@ import dev.bunko.domain.manga.interactor.GetManga
 import dev.bunko.domain.manga.model.Manga
 import dev.bunko.domain.source.model.MangaPage
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.runningFold
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import me.tatarka.inject.annotations.Assisted
@@ -35,30 +33,30 @@ fun interface GetMangaPage {
 @Inject
 class SourcePager(
     private val getManga: GetManga,
-    private val serverListeners: ServerListeners,
+    serverListeners: ServerListeners,
+    @Assisted parent: CoroutineScope,
     @Assisted private val fetcher: GetMangaPage,
-) : CoroutineScope by CoroutineScope(Dispatchers.Default + SupervisorJob()) {
+) : CoroutineScope by CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job])) {
     private val sourceMutex = Mutex()
 
     private val sourceManga = MutableStateFlow<List<Manga>>(emptyList())
+    val mangas = sourceManga.asStateFlow()
 
-    private val mangaIds = sourceManga.map { mangas -> mangas.map { it.id } }
-        .stateIn(this, SharingStarted.Eagerly, emptyList())
+    init {
+        serverListeners.mangaListener
+            .onEach(::refresh)
+            .launchIn(this)
+    }
 
-    private val changedManga =
-        serverListeners.mangaListener.runningFold(emptyMap<Long, Manga>()) { manga, updatedMangaIds ->
-            coroutineScope {
-                manga + updatedMangaIds.filter { it in mangaIds.value }.map {
-                    async {
-                        getManga.await(it)
-                    }
-                }.awaitAll().filterNotNull().associateBy { it.id }
-            }
-        }.stateIn(this, SharingStarted.Eagerly, emptyMap())
-
-    val mangas = combine(sourceManga, changedManga) { sourceManga, changedManga ->
-        sourceManga.map { changedManga[it.id] ?: it }
-    }.stateIn(this, SharingStarted.Eagerly, emptyList())
+    private suspend fun refresh(changed: List<Long>) {
+        val shown = sourceManga.value.mapTo(HashSet()) { it.id }
+        val ids = changed.filter { it in shown }.distinct()
+        if (ids.isEmpty()) return
+        val fresh = coroutineScope { ids.map { async { getManga.await(it).getOrNull() } }.awaitAll() }
+            .filterNotNull()
+            .associateBy { it.id }
+        sourceManga.update { list -> list.map { fresh[it.id] ?: it } }
+    }
 
     private val _pageNum = MutableStateFlow(0)
     val pageNum = _pageNum.asStateFlow()
@@ -82,8 +80,10 @@ class SourcePager(
                     val page = fetcher.get(_pageNum.value)
                     if (page != null) {
                         val fresh = page.mangaList.associateBy { it.id }
-                        val known = sourceManga.value.mapTo(HashSet()) { it.id }
-                        sourceManga.value = sourceManga.value.map { fresh[it.id] ?: it } + fresh.values.filter { it.id !in known }
+                        sourceManga.update { list ->
+                            val known = list.mapTo(HashSet()) { it.id }
+                            list.map { fresh[it.id] ?: it } + fresh.values.filter { it.id !in known }
+                        }
                         _hasNextPage.value = page.hasNextPage
                     } else {
                         _pageNum.value--

@@ -2,6 +2,27 @@
 
 all notable changes to bunko, newest first.
 
+## 1.2.2
+
+updates in place over 1.2.1; your settings carry over. needs android 8.0 or newer.
+
+### new
+
+- **bunko for desktop.** your library on linux and windows, with the same progress and per-entry options.
+- **sync.** more → sync sets up your server's syncyomi sync and starts one (#15).
+- **page number.** the reader can show the current and total pages. turn it on in settings → reader (#14).
+- **cache limits.** settings → advanced sets how much space covers and chapter pages may take. cached chapters also open when their source is down (#12).
+- **stop a library update.** the library menu can end one when a source never answers.
+
+### fixed
+
+- **simple login.** signing in works again, also on suwayomi 2.4.2372 and newer.
+- **backups and extension files.** restoring a backup and installing an `.apk` or `.jar` work again.
+- **webtoon reader.** it no longer freezes after a few long chapters (#13).
+- **reader position.** the reader reopens on the right page after android closes it, and no longer marks the chapter as read.
+- **battery.** no connection stays open in the background unless the server is downloading or updating.
+- **error screens.** messages are centered above the bottom bar (#10, thanks to @radwire for #11).
+
 ## 1.2.1
 
 updates in place over 1.2.0.

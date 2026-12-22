@@ -6,10 +6,8 @@
 
 package dev.bunko.domain.source.model
 
-import androidx.compose.runtime.Stable
 import dev.bunko.domain.manga.model.Manga
 
-@Stable
 data class MangaPage(
     val mangaList: List<Manga>,
     val hasNextPage: Boolean,

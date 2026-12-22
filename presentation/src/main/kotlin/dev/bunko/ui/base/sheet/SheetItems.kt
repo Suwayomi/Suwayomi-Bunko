@@ -6,6 +6,8 @@
 
 package dev.bunko.ui.base.sheet
 
+import dev.bunko.uicore.theme.DISABLED_ALPHA
+import dev.bunko.uicore.theme.BunkoMetrics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,8 +34,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import dev.bunko.domain.library.model.FilterState
 
-private const val DisabledAlpha = 0.38f
-
 @Composable
 fun SheetItem(
     label: String,
@@ -44,12 +44,12 @@ fun SheetItem(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = onClick != null, onClick = { onClick?.invoke() })
-            .alpha(if (onClick == null) DisabledAlpha else 1f)
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .alpha(if (onClick == null) DISABLED_ALPHA else 1f)
+            .padding(horizontal = BunkoMetrics.SheetGutter, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        horizontalArrangement = Arrangement.spacedBy(BunkoMetrics.SheetIconGap),
     ) {
-        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { leading() }
+        Box(Modifier.size(BunkoMetrics.RowIcon), contentAlignment = Alignment.Center) { leading() }
         Text(text = label, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -63,7 +63,7 @@ fun SheetHeading(
         text = text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+        modifier = modifier.padding(horizontal = BunkoMetrics.SheetGutter, vertical = 12.dp),
     )
 }
 

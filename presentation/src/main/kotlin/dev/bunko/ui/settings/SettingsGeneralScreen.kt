@@ -6,51 +6,37 @@
 
 package dev.bunko.ui.settings
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Scaffold
+import dev.bunko.ui.base.screen.BaseScreen
+import dev.bunko.ui.base.ListScreen
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.intl.Locale
-import dev.bunko.core.lang.getDisplayName
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import java.util.Locale
 import dev.bunko.core.lang.withIOContext
 import dev.bunko.core.util.DateHandler
 import dev.bunko.domain.ui.model.StartScreen
 import dev.bunko.domain.ui.service.UiPreferences
 import dev.bunko.i18n.MR
-import dev.bunko.ui.base.navigation.Toolbar
 import dev.bunko.ui.base.prefs.ChoicePreference
 import dev.bunko.ui.base.prefs.SwitchPreference
-import dev.bunko.ui.main.components.bottomNav
 import dev.bunko.ui.viewModel
-import dev.bunko.uicore.components.VerticalScrollbar
-import dev.bunko.uicore.components.rememberScrollbarAdapter
 import dev.bunko.uicore.prefs.PreferenceMutableStateFlow
-import dev.bunko.uicore.resources.readTextAsync
+import dev.bunko.uicore.resources.rememberLabels
 import dev.bunko.uicore.resources.stringResource
+import dev.icerock.moko.resources.StringResource
 import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.ScreenKey
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -58,20 +44,18 @@ import kotlinx.serialization.json.jsonPrimitive
 import me.tatarka.inject.annotations.Inject
 import kotlin.time.Clock
 
-class SettingsGeneralScreen : Screen {
-    override val key: ScreenKey = uniqueScreenKey
-
+class SettingsGeneralScreen : BaseScreen() {
     @Composable
     override fun Content() {
         val vm = viewModel { settingsGeneralViewModel() }
         SettingsGeneralScreenContent(
             startScreen = vm.startScreen,
-            startScreenChoices = vm.getStartScreenChoices(),
+            startScreenChoices = rememberLabels(vm.startScreenChoices),
             confirmExit = vm.confirmExit,
             language = vm.language,
-            languageChoices = vm.getLanguageChoices(),
+            languageChoices = rememberLanguageLabels(vm.languages.collectAsStateWithLifecycle().value),
             dateFormat = vm.dateFormat,
-            dateFormatChoices = vm.getDateChoices(),
+            dateFormatChoices = rememberDateLabels(vm.dateFormats, vm::dateSample),
         )
     }
 }
@@ -80,7 +64,7 @@ class SettingsGeneralScreen : Screen {
 class SettingsGeneralViewModel(
     private val dateHandler: DateHandler,
     uiPreferences: UiPreferences,
-    contextWrapper: ContextWrapper,
+    private val contextWrapper: ContextWrapper,
 ) : ViewModel(contextWrapper) {
     val startScreen = uiPreferences.startScreen().asStateFlow()
     val confirmExit = uiPreferences.confirmExit().asStateFlow()
@@ -88,54 +72,52 @@ class SettingsGeneralViewModel(
     val dateFormat = uiPreferences.dateFormat().asStateFlow()
 
     private val now = Clock.System.now()
-    private val currentLocale = Locale.current
 
-    @Composable
-    fun getStartScreenChoices(): ImmutableMap<StartScreen, String> =
+    val startScreenChoices: ImmutableMap<StartScreen, StringResource> =
         persistentMapOf(
-            StartScreen.Library to stringResource(MR.strings.location_library),
-            StartScreen.History to stringResource(MR.strings.location_history),
-            StartScreen.Schedule to stringResource(MR.strings.location_schedule),
-            StartScreen.Sources to stringResource(MR.strings.location_sources),
-            StartScreen.Extensions to stringResource(MR.strings.location_extensions),
+            StartScreen.Library to MR.strings.location_library,
+            StartScreen.History to MR.strings.location_history,
+            StartScreen.Schedule to MR.strings.location_schedule,
+            StartScreen.Sources to MR.strings.location_sources,
+            StartScreen.Extensions to MR.strings.location_extensions,
         )
 
-    @Composable
-    fun getLanguageChoices(): ImmutableMap<String, String> {
-        val langJsonState = MR.files.languages_json.readTextAsync()
-        val langs by produceState(emptyMap(), langJsonState.value) {
-            val langJson = langJsonState.value
-            if (langJson != null) {
-                withIOContext {
-                    value = Json.decodeFromString<JsonObject>(langJson)["langs"]
-                        ?.jsonArray
-                        .orEmpty()
-                        .map { it.jsonPrimitive.content }
-                        .associateWith { Locale(it).getDisplayName(currentLocale) }
-                }
-            }
+    val languages: StateFlow<ImmutableList<String>> = flow {
+        val langs = withIOContext {
+            Json.decodeFromString<JsonObject>(MR.files.languages_json.readText(contextWrapper))["langs"]
+                ?.jsonArray
+                .orEmpty()
+                .map { it.jsonPrimitive.content }
         }
-        return mapOf(
-            "" to stringResource(
-                MR.strings.language_system_default,
-                currentLocale.getDisplayName(currentLocale),
-            ),
-        )
-            .plus(langs)
+        emit(langs.toImmutableList())
+    }.stateIn(scope, SharingStarted.Lazily, persistentListOf())
+
+    val dateFormats: ImmutableList<String> = dateHandler.formatOptions.toImmutableList()
+
+    fun dateSample(format: String): String = dateHandler.getDateFormat(format).invoke(now)
+}
+
+@Composable
+private fun rememberLanguageLabels(languages: ImmutableList<String>): ImmutableMap<String, String> {
+    val configuration = LocalConfiguration.current
+    val current = remember(configuration) { Locale.getDefault() }
+    val systemDefault = stringResource(MR.strings.language_system_default, current.getDisplayName(current))
+    return remember(languages, current, systemDefault) {
+        (listOf("" to systemDefault) + languages.map { it to Locale.forLanguageTag(it).getDisplayName(current) })
+            .toMap()
             .toImmutableMap()
     }
+}
 
-    @Composable
-    fun getDateChoices(): ImmutableMap<String, String> =
-        dateHandler.formatOptions
-            .associateWith {
-                it.ifEmpty { stringResource(MR.strings.date_system_default) } +
-                    " (${getFormattedDate(it)})"
-            }
-            .toImmutableMap()
-
-    @Composable
-    private fun getFormattedDate(prefValue: String): String = dateHandler.getDateFormat(prefValue).invoke(now)
+@Composable
+private fun rememberDateLabels(
+    formats: ImmutableList<String>,
+    sample: (String) -> String,
+): ImmutableMap<String, String> {
+    val systemDefault = stringResource(MR.strings.date_system_default)
+    return remember(formats, systemDefault) {
+        formats.associateWith { "${it.ifEmpty { systemDefault }} (${sample(it)})" }.toImmutableMap()
+    }
 }
 
 @Composable
@@ -148,73 +130,38 @@ fun SettingsGeneralScreenContent(
     dateFormat: PreferenceMutableStateFlow<String>,
     dateFormatChoices: ImmutableMap<String, String>,
 ) {
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        modifier = Modifier.windowInsetsPadding(
-            WindowInsets.statusBars.add(
-                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
-            ),
-        ),
-        topBar = {
-            Toolbar(stringResource(MR.strings.settings_general_screen))
-        },
-    ) {
-        Box(Modifier.padding(it)) {
-            val state = rememberLazyListState()
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                state = state,
-                contentPadding = WindowInsets.bottomNav.add(
-                    WindowInsets.navigationBars.only(
-                        WindowInsetsSides.Bottom,
-                    ),
-                ).asPaddingValues(),
-            ) {
-                item {
-                    PreferenceSectionHeader(stringResource(MR.strings.settings_section_behavior))
-                }
-                item {
-                    ChoicePreference(
-                        preference = startScreen,
-                        title = stringResource(MR.strings.start_screen),
-                        choices = startScreenChoices,
-                    )
-                }
-                item {
-                    SwitchPreference(
-                        preference = confirmExit,
-                        title = stringResource(MR.strings.confirm_exit),
-                    )
-                }
-                item {
-                    PreferenceSectionHeader(stringResource(MR.strings.settings_section_localization))
-                }
-                item {
-                    ChoicePreference(
-                        preference = language,
-                        title = stringResource(MR.strings.language),
-                        choices = languageChoices,
-                    )
-                }
-                item {
-                    ChoicePreference(
-                        preference = dateFormat,
-                        title = stringResource(MR.strings.date_format),
-                        choices = dateFormatChoices,
-                    )
-                }
-            }
-            VerticalScrollbar(
-                rememberScrollbarAdapter(state),
-                Modifier.align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .windowInsetsPadding(
-                        WindowInsets.bottomNav.add(
-                            WindowInsets.navigationBars.only(
-                                WindowInsetsSides.Bottom,
-                            ),
-                        ),
-                    ),
+    ListScreen(stringResource(MR.strings.settings_general_screen)) {
+        item {
+            PreferenceSectionHeader(stringResource(MR.strings.settings_section_behavior))
+        }
+        item {
+            ChoicePreference(
+                preference = startScreen,
+                title = stringResource(MR.strings.start_screen),
+                choices = startScreenChoices,
+            )
+        }
+        item {
+            SwitchPreference(
+                preference = confirmExit,
+                title = stringResource(MR.strings.confirm_exit),
+            )
+        }
+        item {
+            PreferenceSectionHeader(stringResource(MR.strings.settings_section_localization))
+        }
+        item {
+            ChoicePreference(
+                preference = language,
+                title = stringResource(MR.strings.language),
+                choices = languageChoices,
+            )
+        }
+        item {
+            ChoicePreference(
+                preference = dateFormat,
+                title = stringResource(MR.strings.date_format),
+                choices = dateFormatChoices,
             )
         }
     }

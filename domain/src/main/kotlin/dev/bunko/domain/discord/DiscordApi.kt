@@ -8,7 +8,7 @@ package dev.bunko.domain.discord
 
 import dev.bunko.domain.discord.model.DiscordUser
 import dev.bunko.domain.discord.model.ExternalAsset
-import io.ktor.client.HttpClient
+import dev.bunko.domain.server.ExternalHttp
 import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.header
@@ -34,12 +34,12 @@ sealed interface TokenCheck {
 }
 
 internal class DiscordApi(
-    private val client: HttpClient,
+    private val http: ExternalHttp,
     private val json: Json,
 ) {
     suspend fun checkToken(token: String): TokenCheck =
         try {
-            val response = client.get("$API/users/@me") { header(HttpHeaders.Authorization, token) }
+            val response = http.value.get("$API/users/@me") { header(HttpHeaders.Authorization, token) }
             when {
                 response.status == HttpStatusCode.Unauthorized -> TokenCheck.Invalid
                 !response.status.isSuccess() -> TokenCheck.Failed(IllegalStateException("HTTP ${response.status.value}"))
@@ -55,14 +55,14 @@ internal class DiscordApi(
         }
 
     suspend fun setStatus(token: String, status: String): HttpStatusCode =
-        client.patch("$API/users/@me/settings") {
+        http.value.patch("$API/users/@me/settings") {
             header(HttpHeaders.Authorization, token)
             contentType(ContentType.Application.Json)
             setBody(buildJsonObject { put("status", JsonPrimitive(status)) }.toString())
         }.status
 
     suspend fun externalAsset(applicationId: String, token: String, imageUrl: String): String? {
-        val response = client.post("$API/applications/$applicationId/external-assets") {
+        val response = http.value.post("$API/applications/$applicationId/external-assets") {
             header(HttpHeaders.Authorization, token)
             contentType(ContentType.Application.Json)
             setBody(buildJsonObject { put("urls", JsonArray(listOf(JsonPrimitive(imageUrl)))) }.toString())

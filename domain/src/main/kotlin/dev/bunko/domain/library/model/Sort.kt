@@ -6,32 +6,25 @@
 
 package dev.bunko.domain.library.model
 
-import androidx.compose.runtime.Stable
-import dev.bunko.i18n.MR
-import dev.icerock.moko.resources.StringResource
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 
 @Serializable
-@Stable
-enum class Sort(
-    @Transient val res: StringResource,
-) {
-    ALPHABETICAL(MR.strings.sort_alphabetical),
+enum class Sort {
+    ALPHABETICAL,
 
-    UNREAD(MR.strings.sort_unread),
+    UNREAD,
 
-    DATE_ADDED(MR.strings.sort_date_added),
+    DATE_ADDED,
 
-    LAST_READ(MR.strings.sort_last_read),
+    LAST_READ,
 
-    LATEST_CHAPTER(MR.strings.sort_latest_chapter),
+    LATEST_CHAPTER,
 
-    LATEST_FETCHED(MR.strings.sort_latest_fetched),
+    LATEST_FETCHED,
 
-    LAST_UPDATE_CHECK(MR.strings.sort_last_update_check),
+    LAST_UPDATE_CHECK,
 
-    TOTAL_CHAPTERS(MR.strings.sort_total_chapters),
+    TOTAL_CHAPTERS,
 
-    DOWNLOADED(MR.strings.sort_downloaded),
+    DOWNLOADED,
 }

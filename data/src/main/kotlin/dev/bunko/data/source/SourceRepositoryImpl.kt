@@ -1,13 +1,17 @@
 package dev.bunko.data.source
 
 import dev.bunko.data.ApolloAppClient
+import dev.bunko.data.graphql.fragment.MangaItemFragment
+import dev.bunko.data.util.answered
+import dev.bunko.data.util.fetch
+import dev.bunko.data.util.mutate
+import dev.bunko.data.util.sameNamed
 import dev.bunko.data.graphql.FetchLatestMangaMutation
 import dev.bunko.data.graphql.FetchPopularMangaMutation
 import dev.bunko.data.graphql.FetchSearchMangaMutation
 import dev.bunko.data.graphql.GetSourceFiltersQuery
 import dev.bunko.data.graphql.GetSourceListQuery
 import dev.bunko.data.graphql.GetSourcePreferencesQuery
-import dev.bunko.data.graphql.GetSourceQuery
 import dev.bunko.data.graphql.SetSourceSettingMutation
 import dev.bunko.data.graphql.fragment.SourceFragment
 import dev.bunko.data.graphql.type.FilterChangeInput
@@ -27,76 +31,32 @@ import dev.bunko.domain.source.model.sourcepreference.MultiSelectListSourcePrefe
 import dev.bunko.domain.source.model.sourcepreference.SourcePreference
 import dev.bunko.domain.source.model.sourcepreference.SwitchSourcePreference
 import dev.bunko.domain.source.service.SourceRepository
-import com.apollographql.apollo.ApolloClient
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 
 class SourceRepositoryImpl(
-    private val apolloAppClient: ApolloAppClient,
+    private val apollo: ApolloAppClient,
 ) : SourceRepository {
-    val apolloClient: ApolloClient
-        get() = apolloAppClient.value
+    override suspend fun getSourceList(): List<Source> =
+        apollo.fetch(GetSourceListQuery()).sources.nodes.map { it.sourceFragment.toSource() }
 
-    override fun getSourceList(): Flow<List<Source>> =
-        apolloClient.query(
-            GetSourceListQuery(),
-        )
-            .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                data.sources.nodes.map { it.sourceFragment.toSource() }
-            }
 
-    override fun getSourceInfo(sourceId: Long): Flow<Source> =
-        apolloClient.query(
-            GetSourceQuery(sourceId),
-        )
-            .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                data.source.sourceFragment.toSource()
-            }
-
-    override fun getPopularManga(
+    override suspend fun getPopularManga(
         sourceId: Long,
         pageNum: Int,
-    ): Flow<MangaPage> =
-        apolloClient.mutation(
-            FetchPopularMangaMutation(sourceId, pageNum),
-        )
-            .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                MangaPage(
-                    data.fetchSourceManga!!.mangas.map { it.mangaFragment.toManga() },
-                    data.fetchSourceManga.hasNextPage,
-                )
-            }
+    ): MangaPage {
+        val page = apollo.mutate(FetchPopularMangaMutation(sourceId, pageNum)).fetchSourceManga.answered(LIST_TITLES)
+        return mangaPage(page.mangas.map { it.mangaItemFragment }, page.hasNextPage)
+    }
 
-    override fun getLatestManga(
+    override suspend fun getLatestManga(
         sourceId: Long,
         pageNum: Int,
-    ): Flow<MangaPage> =
-        apolloClient.mutation(
-            FetchLatestMangaMutation(sourceId, pageNum),
-        )
-            .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                MangaPage(
-                    data.fetchSourceManga!!.mangas.map { it.mangaFragment.toManga() },
-                    data.fetchSourceManga.hasNextPage,
-                )
-            }
+    ): MangaPage {
+        val page = apollo.mutate(FetchLatestMangaMutation(sourceId, pageNum)).fetchSourceManga.answered(LIST_TITLES)
+        return mangaPage(page.mangas.map { it.mangaItemFragment }, page.hasNextPage)
+    }
 
-    override fun getFilterList(sourceId: Long): Flow<List<SourceFilter>> =
-        apolloClient.query(
-            GetSourceFiltersQuery(sourceId),
-        )
-            .toFlow()
-            .map { response ->
-                response.dataAssertNoErrors.source.filters.mapIndexed { index, filter -> filter.toSourceFilter(index) }
-            }
+    override suspend fun getFilterList(sourceId: Long): List<SourceFilter> =
+        apollo.fetch(GetSourceFiltersQuery(sourceId)).source.filters.mapIndexed { index, filter -> filter.toSourceFilter(index) }
 
     private fun GetSourceFiltersQuery.Filter.toSourceFilter(index: Int): SourceFilter =
         onCheckBoxFilter?.let { SourceFilter.Checkbox(index, it.name, it.checkBoxFilterDefault) }
@@ -135,13 +95,7 @@ class SourceRepositoryImpl(
             ?: onSeparatorFilter?.let { SourceFilter.Separator(index, it.name) }
             ?: SourceFilter.Header(index, "")
 
-    private fun TriState.toTriStateValue(): TriStateValue =
-        when (this) {
-            TriState.IGNORE -> TriStateValue.IGNORE
-            TriState.INCLUDE -> TriStateValue.INCLUDE
-            TriState.EXCLUDE -> TriStateValue.EXCLUDE
-            TriState.UNKNOWN__ -> TriStateValue.IGNORE
-        }
+    private fun TriState.toTriStateValue(): TriStateValue = sameNamed<TriStateValue>() ?: TriStateValue.IGNORE
 
     fun SourceFilter.toFilterChange(): List<FilterChangeInput>? {
         return when (this) {
@@ -182,11 +136,7 @@ class SourceRepositoryImpl(
                 listOf(
                     FilterChangeInput(
                         position = position,
-                        triState = when (value) {
-                            TriStateValue.IGNORE -> TriState.IGNORE
-                            TriStateValue.INCLUDE -> TriState.INCLUDE
-                            TriStateValue.EXCLUDE -> TriState.EXCLUDE
-                        }.toOptional(),
+                        triState = value.sameNamed<TriState>().toOptional(),
                     ),
                 )
             } else {
@@ -205,124 +155,100 @@ class SourceRepositoryImpl(
         }
     }
 
-    override fun getSearchResults(
+    override suspend fun getSearchResults(
         sourceId: Long,
         pageNum: Int,
         searchTerm: String?,
         filters: List<SourceFilter>?,
-    ): Flow<MangaPage> =
-        apolloClient.mutation(
-            FetchSearchMangaMutation(
-                sourceId,
-                pageNum,
-                searchTerm.toOptional(),
-                filters?.mapNotNull {
-                    it.toFilterChange()
-                }?.flatten().toOptional(),
-            ),
-        )
-            .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                MangaPage(
-                    data.fetchSourceManga!!.mangas.map { it.mangaFragment.toManga() },
-                    data.fetchSourceManga.hasNextPage,
-                )
-            }
+    ): MangaPage {
+        val changes = filters?.mapNotNull { it.toFilterChange() }?.flatten()
+        val page = apollo.mutate(FetchSearchMangaMutation(sourceId, pageNum, searchTerm.toOptional(), changes.toOptional()))
+            .fetchSourceManga.answered(LIST_TITLES)
+        return mangaPage(page.mangas.map { it.mangaItemFragment }, page.hasNextPage)
+    }
 
-    override fun getSourceSettings(sourceId: Long): Flow<List<SourcePreference>> =
-        apolloClient.query(
-            GetSourcePreferencesQuery(sourceId),
-        )
-            .toFlow()
-            .map {
-                val data = it.dataAssertNoErrors
-                data.source.preferences.mapIndexedNotNull { index, preference ->
-                    when (preference.__typename) {
-                        "CheckBoxPreference" -> preference.onCheckBoxPreference!!.let {
-                            CheckBoxSourcePreference(
-                                position = index,
-                                key = it.key,
-                                title = it.checkBoxTitle,
-                                summary = it.summary,
-                                visible = it.visible,
-                                enabled = it.enabled,
-                                currentValue = it.checkBoxCheckBoxCurrentValue,
-                                default = it.checkBoxDefault,
-                            )
-                        }
+    private fun mangaPage(
+        mangas: List<MangaItemFragment>,
+        hasNextPage: Boolean,
+    ) = MangaPage(mangas.map { it.toManga() }, hasNextPage)
 
-                        "EditTextPreference" -> preference.onEditTextPreference!!.let {
-                            EditTextSourcePreference(
-                                position = index,
-                                key = it.key,
-                                title = it.editTextPreferenceTitle,
-                                summary = it.summary,
-                                visible = it.visible,
-                                enabled = it.enabled,
-                                currentValue = it.editTextPreferenceCurrentValue,
-                                default = it.editTextPreferenceDefault,
-                                dialogTitle = it.dialogTitle,
-                                dialogMessage = it.dialogMessage,
-                                text = it.text,
-                            )
-                        }
+    override suspend fun getSourceSettings(sourceId: Long): List<SourcePreference> =
+        apollo.fetch(GetSourcePreferencesQuery(sourceId)).source.preferences.mapIndexedNotNull { index, preference ->
+            preference.toSourcePreference(index)
+        }
 
-                        "SwitchPreference" -> preference.onSwitchPreference!!.let {
-                            SwitchSourcePreference(
-                                position = index,
-                                key = it.key,
-                                title = it.switchPreferenceTitle,
-                                summary = it.summary,
-                                visible = it.visible,
-                                enabled = it.enabled,
-                                currentValue = it.switchPreferenceCurrentValue,
-                                default = it.switchPreferenceDefault,
-                            )
-                        }
+    private fun GetSourcePreferencesQuery.Preference.toSourcePreference(index: Int): SourcePreference? =
+        onCheckBoxPreference?.let {
+            CheckBoxSourcePreference(
+                position = index,
+                key = it.key,
+                title = it.checkBoxTitle,
+                summary = it.summary,
+                visible = it.visible,
+                enabled = it.enabled,
+                currentValue = it.checkBoxCheckBoxCurrentValue,
+                default = it.checkBoxDefault,
+            )
+        } ?: onEditTextPreference?.let {
+            EditTextSourcePreference(
+                position = index,
+                key = it.key,
+                title = it.editTextPreferenceTitle,
+                summary = it.summary,
+                visible = it.visible,
+                enabled = it.enabled,
+                currentValue = it.editTextPreferenceCurrentValue,
+                default = it.editTextPreferenceDefault,
+                dialogTitle = it.dialogTitle,
+                dialogMessage = it.dialogMessage,
+                text = it.text,
+            )
+        } ?: onSwitchPreference?.let {
+            SwitchSourcePreference(
+                position = index,
+                key = it.key,
+                title = it.switchPreferenceTitle,
+                summary = it.summary,
+                visible = it.visible,
+                enabled = it.enabled,
+                currentValue = it.switchPreferenceCurrentValue,
+                default = it.switchPreferenceDefault,
+            )
+        } ?: onMultiSelectListPreference?.let {
+            MultiSelectListSourcePreference(
+                position = index,
+                key = it.key,
+                title = it.multiSelectListPreferenceTitle,
+                summary = it.summary,
+                visible = it.visible,
+                enabled = it.enabled,
+                currentValue = it.multiSelectListPreferenceCurrentValue,
+                default = it.multiSelectListPreferenceDefault,
+                dialogTitle = it.dialogTitle,
+                dialogMessage = it.dialogMessage,
+                entries = it.entries,
+                entryValues = it.entryValues,
+            )
+        } ?: onListPreference?.let {
+            ListSourcePreference(
+                position = index,
+                key = it.key,
+                title = it.listPreferenceTitle,
+                summary = it.summary,
+                visible = it.visible,
+                enabled = it.enabled,
+                currentValue = it.listPreferenceCurrentValue,
+                default = it.listPreferenceDefault,
+                entries = it.entries,
+                entryValues = it.entryValues,
+            )
+        }
 
-                        "MultiSelectListPreference" -> preference.onMultiSelectListPreference!!.let {
-                            MultiSelectListSourcePreference(
-                                position = index,
-                                key = it.key,
-                                title = it.multiSelectListPreferenceTitle,
-                                summary = it.summary,
-                                visible = it.visible,
-                                enabled = it.enabled,
-                                currentValue = it.multiSelectListPreferenceCurrentValue,
-                                default = it.multiSelectListPreferenceDefault,
-                                dialogTitle = it.dialogTitle,
-                                dialogMessage = it.dialogMessage,
-                                entries = it.entries,
-                                entryValues = it.entryValues,
-                            )
-                        }
-
-                        "ListPreference" -> preference.onListPreference!!.let {
-                            ListSourcePreference(
-                                position = index,
-                                key = it.key,
-                                title = it.listPreferenceTitle,
-                                summary = it.summary,
-                                visible = it.visible,
-                                enabled = it.enabled,
-                                currentValue = it.listPreferenceCurrentValue,
-                                default = it.listPreferenceDefault,
-                                entries = it.entries,
-                                entryValues = it.entryValues,
-                            )
-                        }
-
-                        else -> null
-                    }
-                }
-            }
-
-    override fun setSourceSetting(
+    override suspend fun setSourceSetting(
         sourceId: Long,
         sourcePreference: SourcePreference,
-    ): Flow<Unit> =
-        apolloClient.mutation(
+    ) {
+        apollo.mutate(
             SetSourceSettingMutation(
                 sourceId,
                 SourcePreferenceChangeInput(
@@ -334,13 +260,12 @@ class SourceRepositoryImpl(
                     listState = (sourcePreference as? ListSourcePreference)?.currentValue.toOptional(),
                 ),
             ),
-        )
-            .toFlow()
-            .map {
-                it.dataAssertNoErrors.updateSourcePreference!!.clientMutationId
-            }
+        ).updateSourcePreference.answered("save the source setting")
+    }
 
     companion object {
+        private const val LIST_TITLES = "list the source's titles"
+
         internal fun SourceFragment.toSource(): Source =
             Source(
                 id,

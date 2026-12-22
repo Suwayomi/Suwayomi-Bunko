@@ -6,28 +6,18 @@
 
 package dev.bunko.domain.extension.interactor
 
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.extension.model.Extension
 import dev.bunko.domain.extension.service.ExtensionRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
 import me.tatarka.inject.annotations.Inject
 
 @Inject
 class UninstallExtension(
     private val extensionRepository: ExtensionRepository,
 ) {
-    suspend fun await(
-        extension: Extension,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(extension)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to uninstall extension ${extension.apkName}" }
-        }
-        .collect()
-
-    fun asFlow(extension: Extension) = extensionRepository.uninstallExtension(extension.pkgName)
+    suspend fun await(extension: Extension): Result<Unit> =
+        log.logged({ "Failed to uninstall extension ${extension.pkgName}" }) { extensionRepository.uninstallExtension(extension.pkgName) }
 
     companion object {
         private val log = logging()

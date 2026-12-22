@@ -14,21 +14,32 @@ import dev.bunko.android.util.notificationBuilder
 import dev.bunko.core.lang.chop
 import dev.bunko.domain.download.model.DownloadQueueItem
 import dev.bunko.domain.download.model.DownloadState
-import dev.bunko.domain.download.service.DownloadService
 import dev.bunko.i18n.MR
 import dev.icerock.moko.resources.desc.desc
 import dev.icerock.moko.resources.format
-import java.util.regex.Pattern
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.sample
+import kotlin.time.Duration.Companion.milliseconds
+import dev.bunko.android.AppComponent
 
 class AndroidDownloadService : ForegroundWhileActiveService() {
     override val notificationId = Notifications.ID_DOWNLOADER_DOWNLOADING
 
-    override val isActive = DownloadService.isDownloading
+    private val downloads by lazy { AppComponent.getInstance(applicationContext).downloadService }
 
-    override fun currentNotification() = progressNotification(DownloadService.downloadQueue.value)
+    override val isActive by lazy { downloads.isDownloading }
 
+    override fun currentNotification() = progressNotification(downloads.downloadQueue.value.toProgress())
+
+    @OptIn(FlowPreview::class)
     override suspend fun postProgress() {
-        DownloadService.downloadQueue.collect { notify(progressNotification(it)) }
+        downloads.downloadQueue
+            .map { it.toProgress() }
+            .distinctUntilChanged()
+            .sample(PROGRESS_INTERVAL)
+            .collect { notify(progressNotification(it)) }
     }
 
     private val progressBuilder by lazy {
@@ -39,25 +50,20 @@ class AndroidDownloadService : ForegroundWhileActiveService() {
         }
     }
 
-    private fun progressNotification(queue: List<DownloadQueueItem>) =
+    private fun progressNotification(progress: DownloadProgress?) =
         with(progressBuilder) {
-            val item = queue.lastOrNull { it.state == DownloadState.DOWNLOADING }
-            if (item == null) {
+            if (progress == null) {
                 setContentTitle(MR.strings.downloader_running.desc().toString(this@AndroidDownloadService))
                 setContentText(null)
                 setProgress(0, 0, true)
             } else {
-                val max = item.chapter.pageCount
-                val title = item.manga.title.chop(15)
-                val chapter = item.chapter.name.replaceFirst(
-                    "${Pattern.quote(title)}[\\s]*[-]*[\\s]*".toRegex(RegexOption.IGNORE_CASE),
-                    "",
-                )
-                setContentTitle("$title - $chapter".chop(30))
-                if (max > 0) {
-                    val current = (max * item.progress).toInt().coerceIn(0, max)
-                    setContentText(MR.strings.chapter_downloading_progress.format(current, max).toString(this@AndroidDownloadService))
-                    setProgress(max, current, false)
+                setContentTitle(progress.title)
+                if (progress.max > 0) {
+                    setContentText(
+                        MR.strings.chapter_downloading_progress.format(progress.current, progress.max)
+                            .toString(this@AndroidDownloadService),
+                    )
+                    setProgress(progress.max, progress.current, false)
                 } else {
                     setContentText(null)
                     setProgress(0, 0, true)
@@ -67,6 +73,31 @@ class AndroidDownloadService : ForegroundWhileActiveService() {
         }
 
     companion object {
+        private val PROGRESS_INTERVAL = 500.milliseconds
+
         fun start(context: Context) = ForegroundWhileActiveService.start(context, AndroidDownloadService::class.java)
     }
 }
+
+internal data class DownloadProgress(
+    val title: String,
+    val current: Int,
+    val max: Int,
+)
+
+internal fun List<DownloadQueueItem>.toProgress(): DownloadProgress? {
+    val item = lastOrNull { it.state == DownloadState.DOWNLOADING } ?: return null
+    val max = item.chapter.pageCount.coerceAtLeast(0)
+    val manga = item.manga.title
+    val chapter = item.chapter.name.let { name ->
+        if (name.startsWith(manga, ignoreCase = true)) name.drop(manga.length).trimStart(' ', '-') else name
+    }
+    return DownloadProgress(
+        title = "${manga.chop(TITLE_MANGA_CHARS)} - $chapter".chop(TITLE_CHARS),
+        current = (max * item.progress).toInt().coerceIn(0, max),
+        max = max,
+    )
+}
+
+private const val TITLE_MANGA_CHARS = 15
+private const val TITLE_CHARS = 30

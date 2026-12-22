@@ -6,6 +6,7 @@
 
 package dev.bunko.domain.manga.service
 
+import dev.bunko.domain.base.MetaKey
 import dev.bunko.domain.manga.model.Manga
 import kotlinx.coroutines.flow.Flow
 
@@ -15,18 +16,18 @@ interface MangaRepository {
         cacheFirst: Boolean = false,
     ): Flow<Manga>
 
-    fun refreshManga(mangaId: Long): Flow<Manga>
+    suspend fun refreshManga(mangaId: Long): Manga
 
-    fun getMangaLibrary(mangaId: Long): Flow<Manga>
-
-    fun updateMangaMeta(
+    suspend fun updateMangaMeta(
         mangaId: Long,
-        key: String,
+        key: MetaKey,
         value: String,
-    ): Flow<Unit>
+    )
 
-    fun deleteMangaMeta(
+    suspend fun deleteMangaMeta(
         mangaId: Long,
-        key: String,
-    ): Flow<Unit>
+        key: MetaKey,
+    )
+
+    suspend fun getCover(path: String): ByteArray
 }

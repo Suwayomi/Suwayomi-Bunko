@@ -7,20 +7,19 @@
 package dev.bunko.domain.extension.service
 
 import dev.bunko.domain.extension.model.Extension
-import kotlinx.coroutines.flow.Flow
 import okio.Source
 
 interface ExtensionRepository {
-    fun getExtensionList(): Flow<List<Extension>>
+    suspend fun getExtensionList(): List<Extension>
 
-    fun installExtension(
+    suspend fun installExtension(
         source: Source,
         fileName: String,
-    ): Flow<Unit>
+    )
 
-    fun installExtension(pkgName: String): Flow<Unit>
+    suspend fun installExtension(pkgName: String)
 
-    fun updateExtension(pkgName: String): Flow<Unit>
+    suspend fun updateExtension(pkgName: String)
 
-    fun uninstallExtension(pkgName: String): Flow<Unit>
+    suspend fun uninstallExtension(pkgName: String)
 }

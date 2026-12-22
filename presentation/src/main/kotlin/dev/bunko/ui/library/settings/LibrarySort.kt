@@ -9,21 +9,22 @@ package dev.bunko.ui.library.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.util.fastForEach
 import dev.bunko.domain.library.model.Sort
 import dev.bunko.ui.base.sheet.SortItem
 import dev.bunko.uicore.resources.stringResource
+import dev.bunko.ui.base.res
 
 @Composable
 fun getLibrarySort(vm: LibrarySettingsViewModel): @Composable () -> Unit =
     remember(vm) {
         @Composable {
             LibrarySort(
-                mode = vm.sortMode.collectAsState().value,
-                ascending = vm.sortAscending.collectAsState().value,
+                mode = vm.sortMode.collectAsStateWithLifecycle().value,
+                ascending = vm.sortAscending.collectAsStateWithLifecycle().value,
                 setMode = {
                     vm.sortMode.value = it
                     vm.sortAscending.value = true

@@ -6,7 +6,7 @@
 
 package dev.bunko.domain.extension.service
 
-import androidx.compose.ui.text.intl.Locale
+import java.util.Locale
 import dev.bunko.core.prefs.Preference
 import dev.bunko.core.prefs.PreferenceStore
 
@@ -16,6 +16,6 @@ class ExtensionPreferences(
     fun languages(): Preference<Set<String>> =
         preferenceStore.getStringSet(
             "enabled_langs",
-            setOfNotNull("all", "en", Locale.current.language),
+            setOfNotNull("all", "en", Locale.getDefault().language),
         )
 }

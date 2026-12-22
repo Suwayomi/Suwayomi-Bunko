@@ -6,6 +6,7 @@
 
 package dev.bunko.ui.sources.globalsearch.components
 
+import dev.bunko.ui.base.screenEdges
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,19 +15,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -45,17 +41,16 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,20 +60,20 @@ import dev.bunko.i18n.MR
 import dev.bunko.ui.base.navigation.Toolbar
 import dev.bunko.ui.library.components.libraryCoverFrame
 import dev.bunko.ui.library.components.libraryMangaClickable
-import dev.bunko.ui.main.components.bottomNav
+import dev.bunko.uicore.components.bottomBars
 import dev.bunko.ui.sources.browse.components.InLibraryCoverAlpha
 import dev.bunko.ui.sources.browse.components.SourceMangaBadges
 import dev.bunko.ui.sources.components.SourceFilterChip
 import dev.bunko.ui.sources.globalsearch.GlobalSearchViewModel.Search
 import dev.bunko.uicore.components.EmptyScreen
 import dev.bunko.uicore.components.LoadStateCrossfade
-import dev.bunko.uicore.components.SkeletonPulseBlock
-import dev.bunko.uicore.components.rememberSkeletonPulse
-import dev.bunko.uicore.components.rememberStaticSkeletonColor
+import dev.bunko.uicore.components.SkeletonBlock
+import dev.bunko.uicore.components.SkeletonHost
 import dev.bunko.uicore.components.mangaAspectRatio
 import dev.bunko.uicore.image.ImageLoaderImage
 import dev.bunko.uicore.resources.stringResource
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 
 private val CoverCardWidth = 112.dp
 
@@ -86,7 +81,7 @@ private val CoverCardWidth = 112.dp
 fun GlobalSearchScreenContent(
     sources: ImmutableList<Source>,
     isLoading: Boolean,
-    results: SnapshotStateMap<Long, Search>,
+    results: ImmutableMap<Long, Search>,
     query: String,
     pinnedOnly: Boolean,
     setPinnedOnly: (Boolean) -> Unit,
@@ -100,9 +95,7 @@ fun GlobalSearchScreenContent(
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         modifier = Modifier.windowInsetsPadding(
-            WindowInsets.statusBars.add(
-                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
-            ),
+            WindowInsets.screenEdges,
         ),
         topBar = {
             Toolbar(
@@ -114,23 +107,21 @@ fun GlobalSearchScreenContent(
             )
         },
     ) { padding ->
-        val ordered by remember(sources) {
-            derivedStateOf {
-                sources.filter { results[it.id] is Search.Success } +
-                    sources.filter { results[it.id] == null } +
-                    sources.filter { results[it.id] is Search.Failure }
-            }
+        val ordered = remember(sources, results) {
+            sources.filter { results[it.id] is Search.Success } +
+                sources.filter { results[it.id] == null } +
+                sources.filter { results[it.id] is Search.Failure || results[it.id] == Search.Empty }
         }
-        val searching by remember(sources) {
-            derivedStateOf { sources.any { results[it.id] == null || results[it.id] == Search.Searching } }
-        }
-        val pulse = if (searching) rememberSkeletonPulse() else rememberStaticSkeletonColor()
         val listState = rememberLazyListState()
         val atTop by remember {
             derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
         }
-        remember(ordered) {
-            if (atTop) listState.requestScrollToItem(0)
+        val shownOrder = remember { ShownOrder() }
+        SideEffect {
+            if (shownOrder.sources != ordered) {
+                shownOrder.sources = ordered
+                if (atTop) listState.requestScrollToItem(0)
+            }
         }
         Column(Modifier.fillMaxSize().padding(padding)) {
             GlobalSearchFilterChips(pinnedOnly, setPinnedOnly)
@@ -143,9 +134,7 @@ fun GlobalSearchScreenContent(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     state = listState,
-                    contentPadding = WindowInsets.bottomNav.add(
-                        WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
-                    ).asPaddingValues(),
+                    contentPadding = WindowInsets.bottomBars.asPaddingValues(),
                 ) {
                     items(ordered, key = { it.id }, contentType = { "source" }) {
                         GlobalSearchItem(
@@ -154,7 +143,6 @@ fun GlobalSearchScreenContent(
                             onSourceClick = onSourceClick,
                             onMangaClick = onMangaClick,
                             onMangaLongClick = onMangaLongClick,
-                            pulse = pulse,
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -195,7 +183,6 @@ fun GlobalSearchItem(
     onSourceClick: (Source) -> Unit,
     onMangaClick: (Manga) -> Unit,
     onMangaLongClick: (Manga) -> Unit,
-    pulse: State<Color>,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.padding(bottom = 8.dp)) {
@@ -236,7 +223,7 @@ fun GlobalSearchItem(
         }
 
         LoadStateCrossfade(search) { current ->
-            GlobalSearchResults(current, pulse, onMangaClick, onMangaLongClick)
+            GlobalSearchResults(current, onMangaClick, onMangaLongClick)
         }
     }
 }
@@ -244,7 +231,6 @@ fun GlobalSearchItem(
 @Composable
 private fun GlobalSearchResults(
     search: Search,
-    pulse: State<Color>,
     onMangaClick: (Manga) -> Unit,
     onMangaLongClick: (Manga) -> Unit,
 ) {
@@ -254,22 +240,18 @@ private fun GlobalSearchResults(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                if (search.message == MR.strings.no_results_found) Icons.Rounded.SearchOff else Icons.Rounded.ErrorOutline,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-            Text(
-                stringResource(search.message),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            SearchNote(Icons.Rounded.ErrorOutline, stringResource(search.message))
         }
 
-        Search.Searching -> GlobalSearchSkeleton(pulse)
+        Search.Empty -> Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SearchNote(Icons.Rounded.SearchOff, stringResource(MR.strings.no_results_found))
+        }
+
+        Search.Searching -> GlobalSearchSkeleton()
 
         is Search.Success -> LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -287,20 +269,22 @@ private fun GlobalSearchResults(
 }
 
 @Composable
-private fun GlobalSearchSkeleton(pulse: State<Color>) {
-    Row(
-        Modifier.padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        repeat(4) {
-            Column(Modifier.width(CoverCardWidth)) {
-                SkeletonPulseBlock(pulse, Modifier.fillMaxWidth().aspectRatio(mangaAspectRatio), MaterialTheme.shapes.small)
-                Column(
-                    Modifier.padding(horizontal = 2.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    SkeletonPulseBlock(pulse, Modifier.fillMaxWidth(0.9f).height(12.dp))
-                    SkeletonPulseBlock(pulse, Modifier.fillMaxWidth(0.55f).height(12.dp))
+private fun GlobalSearchSkeleton() {
+    SkeletonHost(fadeOut = false) {
+        Row(
+            Modifier.padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            repeat(4) {
+                Column(Modifier.width(CoverCardWidth)) {
+                    SkeletonBlock(Modifier.fillMaxWidth().aspectRatio(mangaAspectRatio), MaterialTheme.shapes.small)
+                    Column(
+                        Modifier.padding(horizontal = 2.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        SkeletonBlock(Modifier.fillMaxWidth(0.9f).height(12.dp))
+                        SkeletonBlock(Modifier.fillMaxWidth(0.55f).height(12.dp))
+                    }
                 }
             }
         }
@@ -342,4 +326,28 @@ private fun GlobalSearchMangaItem(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+private class ShownOrder(
+    var sources: List<Source>? = null,
+)
+
+@Composable
+private fun SearchNote(
+    icon: ImageVector,
+    text: String,
+) {
+    Icon(
+        icon,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(20.dp),
+    )
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
 }

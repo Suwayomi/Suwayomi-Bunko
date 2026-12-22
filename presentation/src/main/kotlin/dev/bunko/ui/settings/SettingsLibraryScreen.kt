@@ -6,45 +6,34 @@
 
 package dev.bunko.ui.settings
 
-import dev.bunko.ui.base.userMessage
+import dev.bunko.uicore.resources.rememberLabels
+import dev.icerock.moko.resources.StringResource
+import dev.bunko.ui.base.ListScreen
+import dev.bunko.ui.base.toastFailure
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.bunko.domain.category.interactor.GetCategories
+import dev.bunko.domain.category.interactor.withoutDefault
 import dev.bunko.domain.category.model.Category
 import dev.bunko.domain.download.service.DownloadPreferences
+import dev.bunko.domain.library.service.LibraryPreferences.Companion.GRID_COLUMNS
+import dev.bunko.domain.library.service.LibraryPreferences.Companion.GRID_SIZE
 import dev.bunko.domain.library.model.DisplayMode
 import dev.bunko.domain.library.service.LibraryPreferences
 import dev.bunko.i18n.MR
-import dev.bunko.ui.base.navigation.Toolbar
 import dev.bunko.ui.base.prefs.ChoicePreference
 import dev.bunko.ui.base.prefs.MultiSelectDialog
 import dev.bunko.ui.base.prefs.PreferenceRow
@@ -52,17 +41,11 @@ import dev.bunko.ui.base.prefs.SwitchPreference
 import dev.bunko.ui.categories.CategoriesScreen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import dev.bunko.ui.main.components.bottomNav
 import dev.bunko.ui.viewModel
-import dev.bunko.uicore.components.VerticalScrollbar
-import dev.bunko.uicore.components.rememberScrollbarAdapter
 import dev.bunko.uicore.prefs.PreferenceMutableStateFlow
 import dev.bunko.uicore.resources.stringResource
 import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.core.screen.ScreenKey
-import cafe.adriel.voyager.core.screen.uniqueScreenKey
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
@@ -81,36 +64,43 @@ import dev.bunko.ui.base.dialog.DialogState
 import dev.bunko.ui.base.dialog.rememberDialogState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
+import dev.bunko.ui.base.res
+import dev.bunko.ui.base.screen.BaseScreen
 
-class SettingsLibraryScreen : Screen {
-    override val key: ScreenKey = uniqueScreenKey
-
+class SettingsLibraryScreen : BaseScreen() {
     @Composable
     override fun Content() {
         val vm = viewModel { settingsLibraryViewModel() }
         val navigator = LocalNavigator.currentOrThrow
         SettingsLibraryScreenContent(
-            showAllCategory = vm.showAllCategory,
-            displayMode = vm.displayMode,
-            displayModeChoices = vm.getDisplayModeChoices(),
-            gridColumns = vm.gridColumns,
-            gridColumnsLandscape = vm.gridColumnsLandscape,
-            gridSize = vm.gridSize,
-            unreadBadge = vm.unreadBadge,
-            downloadBadge = vm.downloadBadge,
-            languageBadge = vm.languageBadge,
-            localBadge = vm.localBadge,
-            showContinueReading = vm.showContinueReading,
-            categoriesSize = vm.categories.collectAsState().value,
+            display = vm.display,
+            autoDelete = vm.autoDelete,
+            categoryCount = vm.categories.collectAsStateWithLifecycle().value,
+            allCategories = vm.allCategories.collectAsStateWithLifecycle().value,
             openCategoriesScreen = { navigator.push(CategoriesScreen()) },
-            deleteAfterReading = vm.deleteAfterReading,
-            deleteAfterMarkedRead = vm.deleteAfterMarkedRead,
-            deleteBookmarked = vm.deleteBookmarked,
-            deleteExcludedCategories = vm.deleteExcludedCategories,
-            allCategories = vm.allCategories.collectAsState().value,
         )
     }
 }
+
+data class LibraryDisplayPreferences(
+    val displayMode: PreferenceMutableStateFlow<DisplayMode>,
+    val displayModeChoices: ImmutableMap<DisplayMode, StringResource>,
+    val gridColumns: PreferenceMutableStateFlow<Int>,
+    val gridColumnsLandscape: PreferenceMutableStateFlow<Int>,
+    val gridSize: PreferenceMutableStateFlow<Int>,
+    val unreadBadge: PreferenceMutableStateFlow<Boolean>,
+    val downloadBadge: PreferenceMutableStateFlow<Boolean>,
+    val languageBadge: PreferenceMutableStateFlow<Boolean>,
+    val localBadge: PreferenceMutableStateFlow<Boolean>,
+    val showContinueReading: PreferenceMutableStateFlow<Boolean>,
+)
+
+data class AutoDeletePreferences(
+    val afterReading: PreferenceMutableStateFlow<Int>,
+    val afterMarkedRead: PreferenceMutableStateFlow<Boolean>,
+    val bookmarked: PreferenceMutableStateFlow<Boolean>,
+    val excludedCategories: PreferenceMutableStateFlow<Set<String>>,
+)
 
 @Inject
 class SettingsLibraryViewModel(
@@ -119,191 +109,141 @@ class SettingsLibraryViewModel(
     getCategories: GetCategories,
     contextWrapper: ContextWrapper,
 ) : ViewModel(contextWrapper) {
-    val displayMode = libraryPreferences.displayMode().asStateFlow()
-    val gridColumns = libraryPreferences.gridColumns().asStateFlow()
-    val gridColumnsLandscape = libraryPreferences.gridColumnsLandscape().asStateFlow()
-    val unreadBadge = libraryPreferences.unreadBadge().asStateFlow()
-    val downloadBadge = libraryPreferences.downloadBadge().asStateFlow()
-    val languageBadge = libraryPreferences.languageBadge().asStateFlow()
-    val localBadge = libraryPreferences.localBadge().asStateFlow()
-    val showContinueReading = libraryPreferences.showContinueReading().asStateFlow()
-    val gridSize = libraryPreferences.gridSize().asStateFlow()
+    val display = LibraryDisplayPreferences(
+        displayMode = libraryPreferences.displayMode().asStateFlow(),
+        displayModeChoices = DisplayMode.entries.associateWith { it.res }.toImmutableMap(),
+        gridColumns = libraryPreferences.gridColumns().asStateFlow(),
+        gridColumnsLandscape = libraryPreferences.gridColumnsLandscape().asStateFlow(),
+        gridSize = libraryPreferences.gridSize().asStateFlow(),
+        unreadBadge = libraryPreferences.unreadBadge().asStateFlow(),
+        downloadBadge = libraryPreferences.downloadBadge().asStateFlow(),
+        languageBadge = libraryPreferences.languageBadge().asStateFlow(),
+        localBadge = libraryPreferences.localBadge().asStateFlow(),
+        showContinueReading = libraryPreferences.showContinueReading().asStateFlow(),
+    )
 
-    val showAllCategory = libraryPreferences.showAllCategory().asStateFlow()
     val allCategories = getCategories.asFlow()
         .map { it.toImmutableList() }
-        .catch { toast(it.userMessage.toPlatformString()) }
-        .stateIn(scope, SharingStarted.Eagerly, persistentListOf())
+        .catch { toastFailure(it) }
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), persistentListOf())
     val categories = allCategories
-        .map { list -> list.count { !it.name.equals("default", true) } }
-        .stateIn(scope, SharingStarted.Eagerly, 0)
+        .map { it.withoutDefault().size }
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), 0)
 
-    val deleteAfterReading = downloadPreferences.deleteAfterReading().asStateFlow()
-    val deleteAfterMarkedRead = downloadPreferences.deleteAfterMarkedRead().asStateFlow()
-    val deleteBookmarked = downloadPreferences.deleteBookmarked().asStateFlow()
-    val deleteExcludedCategories = downloadPreferences.deleteExcludedCategories().asStateFlow()
-
-    @Composable
-    fun getDisplayModeChoices() =
-        DisplayMode.entries
-            .associateWith { stringResource(it.res) }
-            .toImmutableMap()
+    val autoDelete = AutoDeletePreferences(
+        afterReading = downloadPreferences.deleteAfterReading().asStateFlow(),
+        afterMarkedRead = downloadPreferences.deleteAfterMarkedRead().asStateFlow(),
+        bookmarked = downloadPreferences.deleteBookmarked().asStateFlow(),
+        excludedCategories = downloadPreferences.deleteExcludedCategories().asStateFlow(),
+    )
 }
 
 @Composable
 fun SettingsLibraryScreenContent(
-    displayMode: PreferenceMutableStateFlow<DisplayMode>,
-    displayModeChoices: ImmutableMap<DisplayMode, String>,
-    gridColumns: PreferenceMutableStateFlow<Int>,
-    gridColumnsLandscape: PreferenceMutableStateFlow<Int>,
-    gridSize: PreferenceMutableStateFlow<Int>,
-    unreadBadge: PreferenceMutableStateFlow<Boolean>,
-    downloadBadge: PreferenceMutableStateFlow<Boolean>,
-    languageBadge: PreferenceMutableStateFlow<Boolean>,
-    localBadge: PreferenceMutableStateFlow<Boolean>,
-    showContinueReading: PreferenceMutableStateFlow<Boolean>,
-    showAllCategory: PreferenceMutableStateFlow<Boolean>,
-    categoriesSize: Int,
-    openCategoriesScreen: () -> Unit,
-    deleteAfterReading: PreferenceMutableStateFlow<Int>,
-    deleteAfterMarkedRead: PreferenceMutableStateFlow<Boolean>,
-    deleteBookmarked: PreferenceMutableStateFlow<Boolean>,
-    deleteExcludedCategories: PreferenceMutableStateFlow<Set<String>>,
+    display: LibraryDisplayPreferences,
+    autoDelete: AutoDeletePreferences,
+    categoryCount: Int,
     allCategories: ImmutableList<Category>,
+    openCategoriesScreen: () -> Unit,
 ) {
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        modifier = Modifier.windowInsetsPadding(
-            WindowInsets.statusBars.add(
-                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
-            ),
-        ),
-        topBar = {
-            Toolbar(stringResource(MR.strings.settings_library_screen))
-        },
-    ) {
-        Box(Modifier.padding(it)) {
-            val state = rememberLazyListState()
-            val deleteAfterReadingSlot by deleteAfterReading.collectAsState()
-            val deleteOnMarkedRead by deleteAfterMarkedRead.collectAsState()
-            val autoDeleteEnabled = deleteAfterReadingSlot > 0 || deleteOnMarkedRead
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                state = state,
-                contentPadding = WindowInsets.bottomNav.add(
-                    WindowInsets.navigationBars.only(
-                        WindowInsetsSides.Bottom,
-                    ),
-                ).asPaddingValues(),
-            ) {
-                item {
-                    PreferenceSectionHeader(stringResource(MR.strings.settings_section_display))
-                }
-                item {
-                    ChoicePreference(
-                        preference = displayMode,
-                        choices = displayModeChoices,
-                        title = stringResource(MR.strings.display_mode),
-                    )
-                }
-                item {
-                    val displayModePref by displayMode.collectAsState()
-                    GridPreference(
-                        columnPreference = gridColumns,
-                        sizePreference = gridSize,
-                        title = stringResource(MR.strings.items_per_row_portrait),
-                        enabled = displayModePref != DisplayMode.List,
-                    )
-                }
-                item {
-                    val displayModePref by displayMode.collectAsState()
-                    GridPreference(
-                        columnPreference = gridColumnsLandscape,
-                        sizePreference = gridSize,
-                        title = stringResource(MR.strings.items_per_row_landscape),
-                        enabled = displayModePref != DisplayMode.List,
-                    )
-                }
-                item {
-                    PreferenceSectionHeader(stringResource(MR.strings.settings_section_badges))
-                }
-                item {
-                    SwitchPreference(unreadBadge, stringResource(MR.strings.display_badge_unread))
-                }
-                item {
-                    SwitchPreference(downloadBadge, stringResource(MR.strings.display_badge_downloaded))
-                }
-                item {
-                    SwitchPreference(languageBadge, stringResource(MR.strings.display_badge_language))
-                }
-                item {
-                    SwitchPreference(localBadge, stringResource(MR.strings.display_badge_local))
-                }
-                item {
-                    PreferenceSectionHeader(stringResource(MR.strings.other))
-                }
-                item {
-                    SwitchPreference(showContinueReading, stringResource(MR.strings.display_continue_reading))
-                }
-                item {
-                    PreferenceSectionHeader(stringResource(MR.strings.settings_section_organization))
-                }
-                item {
-                    PreferenceRow(
-                        stringResource(MR.strings.location_categories),
-                        onClick = { openCategoriesScreen() },
-                        subtitle = categoriesSize.toString(),
-                    )
-                }
-                item {
-                    PreferenceSectionHeader(stringResource(MR.strings.settings_section_downloads))
-                }
-                item {
-                    val choices = deleteAfterReadingChoices()
-                    ChoicePreference(
-                        preference = deleteAfterReading,
-                        choices = choices,
-                        title = stringResource(MR.strings.delete_after_reading),
-                        subtitle = stringResource(
-                            MR.strings.delete_after_reading_sub,
-                            choices[deleteAfterReadingSlot] ?: choices.getValue(0),
-                        ),
-                    )
-                }
-                item {
-                    SwitchPreference(
-                        preference = deleteAfterMarkedRead,
-                        title = stringResource(MR.strings.delete_after_marked_read),
-                        subtitle = stringResource(MR.strings.delete_after_marked_read_sub),
-                    )
-                }
-                item {
-                    SwitchPreference(
-                        preference = deleteBookmarked,
-                        title = stringResource(MR.strings.delete_bookmarked),
-                        subtitle = stringResource(MR.strings.delete_bookmarked_sub),
-                        enabled = autoDeleteEnabled,
-                    )
-                }
-                item {
-                    ExcludedCategoriesPreference(
-                        preference = deleteExcludedCategories,
-                        categories = allCategories,
-                        enabled = autoDeleteEnabled,
-                    )
-                }
-            }
-            VerticalScrollbar(
-                rememberScrollbarAdapter(state),
-                Modifier.align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .windowInsetsPadding(
-                        WindowInsets.bottomNav.add(
-                            WindowInsets.navigationBars.only(
-                                WindowInsetsSides.Bottom,
-                            ),
-                        ),
-                    ),
+    val deleteAfterReadingSlot by autoDelete.afterReading.collectAsStateWithLifecycle()
+    val deleteOnMarkedRead by autoDelete.afterMarkedRead.collectAsStateWithLifecycle()
+    val autoDeleteEnabled = deleteAfterReadingSlot > 0 || deleteOnMarkedRead
+    ListScreen(stringResource(MR.strings.settings_library_screen)) {
+        item {
+            PreferenceSectionHeader(stringResource(MR.strings.settings_section_display))
+        }
+        item {
+            ChoicePreference(
+                preference = display.displayMode,
+                choices = rememberLabels(display.displayModeChoices),
+                title = stringResource(MR.strings.display_mode),
+            )
+        }
+        item {
+            val displayModePref by display.displayMode.collectAsStateWithLifecycle()
+            GridPreference(
+                columnPreference = display.gridColumns,
+                sizePreference = display.gridSize,
+                title = stringResource(MR.strings.items_per_row_portrait),
+                enabled = displayModePref != DisplayMode.List,
+            )
+        }
+        item {
+            val displayModePref by display.displayMode.collectAsStateWithLifecycle()
+            GridPreference(
+                columnPreference = display.gridColumnsLandscape,
+                sizePreference = display.gridSize,
+                title = stringResource(MR.strings.items_per_row_landscape),
+                enabled = displayModePref != DisplayMode.List,
+            )
+        }
+        item {
+            PreferenceSectionHeader(stringResource(MR.strings.settings_section_badges))
+        }
+        item {
+            SwitchPreference(display.unreadBadge, stringResource(MR.strings.display_badge_unread))
+        }
+        item {
+            SwitchPreference(display.downloadBadge, stringResource(MR.strings.display_badge_downloaded))
+        }
+        item {
+            SwitchPreference(display.languageBadge, stringResource(MR.strings.display_badge_language))
+        }
+        item {
+            SwitchPreference(display.localBadge, stringResource(MR.strings.display_badge_local))
+        }
+        item {
+            PreferenceSectionHeader(stringResource(MR.strings.other))
+        }
+        item {
+            SwitchPreference(display.showContinueReading, stringResource(MR.strings.display_continue_reading))
+        }
+        item {
+            PreferenceSectionHeader(stringResource(MR.strings.settings_section_organization))
+        }
+        item {
+            PreferenceRow(
+                stringResource(MR.strings.location_categories),
+                onClick = { openCategoriesScreen() },
+                subtitle = categoryCount.toString(),
+            )
+        }
+        item {
+            PreferenceSectionHeader(stringResource(MR.strings.settings_section_downloads))
+        }
+        item {
+            val choices = deleteAfterReadingChoices()
+            ChoicePreference(
+                preference = autoDelete.afterReading,
+                choices = choices,
+                title = stringResource(MR.strings.delete_after_reading),
+                subtitle = stringResource(
+                    MR.strings.delete_after_reading_sub,
+                    choices[deleteAfterReadingSlot] ?: choices.getValue(0),
+                ),
+            )
+        }
+        item {
+            SwitchPreference(
+                preference = autoDelete.afterMarkedRead,
+                title = stringResource(MR.strings.delete_after_marked_read),
+                subtitle = stringResource(MR.strings.delete_after_marked_read_sub),
+            )
+        }
+        item {
+            SwitchPreference(
+                preference = autoDelete.bookmarked,
+                title = stringResource(MR.strings.delete_bookmarked),
+                subtitle = stringResource(MR.strings.delete_bookmarked_sub),
+                enabled = autoDeleteEnabled,
+            )
+        }
+        item {
+            ExcludedCategoriesPreference(
+                preference = autoDelete.excludedCategories,
+                categories = allCategories,
+                enabled = autoDeleteEnabled,
             )
         }
     }
@@ -316,8 +256,8 @@ private fun GridPreference(
     title: String,
     enabled: Boolean,
 ) {
-    val columnPrefValue by columnPreference.collectAsState()
-    val sizePrefValue by sizePreference.collectAsState()
+    val columnPrefValue by columnPreference.collectAsStateWithLifecycle()
+    val sizePrefValue by sizePreference.collectAsStateWithLifecycle()
     val dialogState = rememberDialogState()
     PreferenceRow(
         title = title,
@@ -352,19 +292,19 @@ private fun GridPrefDialog(
     onSelected: (columns: Int, size: Int) -> Unit,
     title: String,
 ) {
-    var columns by remember(initialColumns) { mutableFloatStateOf(initialColumns.toFloat()) }
-    var size by remember(initialSize) { mutableFloatStateOf(initialSize.toFloat()) }
+    var columns by remember(initialColumns, state.isShowing) { mutableFloatStateOf(initialColumns.toFloat()) }
+    var size by remember(initialSize, state.isShowing) { mutableFloatStateOf(initialSize.toFloat()) }
     AppDialog(
         state = state,
         title = title,
         confirm = DialogButton(stringResource(MR.strings.action_ok)) {
-            onSelected(columns.roundToInt(), roundedSize(size))
+            onSelected(GRID_COLUMNS.nearest(columns), GRID_SIZE.nearest(size))
         },
         dismissText = stringResource(MR.strings.action_cancel),
         onDismiss = onCloseRequest,
     ) {
         Column(DialogContentPadding) {
-            val columnsInt = columns.roundToInt()
+            val columnsInt = GRID_COLUMNS.nearest(columns)
             val adaptive = columnsInt < 1
             SliderLabel(
                 stringResource(MR.strings.grid_columns),
@@ -374,19 +314,19 @@ private fun GridPrefDialog(
                 value = columns,
                 onValueChange = { columns = it },
                 modifier = Modifier.fillMaxWidth(),
-                valueRange = 0F..10F,
-                steps = 10 - 2,
+                valueRange = GRID_COLUMNS.sliderRange(),
+                steps = GRID_COLUMNS.sliderSteps(),
             )
             AnimatedVisibility(adaptive) {
                 Column {
                     Spacer(Modifier.height(16.dp))
-                    SliderLabel(stringResource(MR.strings.grid_size), roundedSize(size).toString())
+                    SliderLabel(stringResource(MR.strings.grid_size), GRID_SIZE.nearest(size).toString())
                     Slider(
                         value = size,
                         onValueChange = { size = it },
                         modifier = Modifier.fillMaxWidth(),
-                        valueRange = 90F..300F,
-                        steps = 21 - 2,
+                        valueRange = GRID_SIZE.sliderRange(),
+                        steps = GRID_SIZE.sliderSteps(),
                     )
                 }
             }
@@ -415,7 +355,7 @@ private fun ExcludedCategoriesPreference(
     categories: ImmutableList<Category>,
     enabled: Boolean,
 ) {
-    val excluded by preference.collectAsState()
+    val excluded by preference.collectAsStateWithLifecycle()
     val dialogState = rememberDialogState()
     val names = remember(excluded, categories) {
         categories.filter { it.id.toString() in excluded }.joinToString { it.name }
@@ -437,7 +377,12 @@ private fun ExcludedCategoriesPreference(
     )
 }
 
-internal fun roundedSize(size: Float): Int = (size / 10f).roundToInt() * 10
+internal fun IntProgression.sliderRange(): ClosedFloatingPointRange<Float> = first.toFloat()..last.toFloat()
+
+internal fun IntProgression.sliderSteps(): Int = (last - first) / step - 1
+
+internal fun IntProgression.nearest(value: Float): Int =
+    (first + ((value - first) / step).roundToInt() * step).coerceIn(first, last)
 
 @Composable
 private fun SliderLabel(

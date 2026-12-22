@@ -6,6 +6,7 @@
 
 package dev.bunko.ui.library.components
 
+import dev.bunko.uicore.theme.BunkoShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,9 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -26,7 +25,7 @@ import dev.bunko.uicore.components.SkeletonList
 import dev.bunko.uicore.components.SkeletonTextLine
 import dev.bunko.uicore.components.mangaAspectRatio
 
-private val SkeletonCoverShape = RoundedCornerShape(8.dp)
+private val SkeletonCoverShape = BunkoShapes.Cover
 private const val SkeletonGridItems = 30
 
 @Composable
@@ -43,7 +42,7 @@ fun LibrarySkeleton(
     val withTitle = displayMode == DisplayMode.ComfortableGrid
     SkeletonHost(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            columns = if (gridColumns < 1) GridCells.Adaptive(gridSize.dp) else GridCells.Fixed(gridColumns),
+            columns = libraryGridCells(gridColumns, gridSize),
             modifier = Modifier.fillMaxSize(),
             userScrollEnabled = false,
             contentPadding = contentPadding,

@@ -6,28 +6,19 @@
 
 package dev.bunko.domain.settings.interactor
 
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.settings.model.SetSettingsInput
+import dev.bunko.domain.settings.model.Settings
 import dev.bunko.domain.settings.service.SettingsRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.singleOrNull
 import me.tatarka.inject.annotations.Inject
 
 @Inject
 class SetSettings(
     private val settingsRepository: SettingsRepository,
 ) {
-    suspend fun await(
-        input: SetSettingsInput,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(input)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to set server settings" }
-        }
-        .singleOrNull()
-
-    fun asFlow(input: SetSettingsInput) = settingsRepository.setSettings(input)
+    suspend fun await(input: SetSettingsInput): Result<Settings> =
+        log.logged({ "Failed to set server settings" }) { settingsRepository.setSettings(input) }
 
     companion object {
         private val log = logging()

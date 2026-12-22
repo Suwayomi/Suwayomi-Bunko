@@ -7,13 +7,10 @@
 package dev.bunko.uicore.components
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import dev.bunko.i18n.MR
@@ -23,25 +20,17 @@ import dev.bunko.uicore.resources.stringResource
 fun LoadingScreen(
     isLoading: Boolean = true,
     modifier: Modifier = Modifier.fillMaxSize(),
-    progress: Float = 0.0F,
     errorMessage: String? = null,
+    errorDetail: String? = null,
     retryMessage: String = stringResource(MR.strings.action_retry),
     retry: (() -> Unit)? = null,
 ) {
     Crossfade(isLoading, modifier) {
         Box(Modifier.fillMaxSize()) {
             if (it) {
-                if (progress != 0.0F && !progress.isNaN()) {
-                    val animatedProgress by animateFloatAsState(
-                        targetValue = progress,
-                        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
-                    )
-                    CircularProgressIndicator(progress = { animatedProgress }, modifier = Modifier.align(Alignment.Center))
-                } else {
-                    CircularProgressIndicator(Modifier.align(Alignment.Center))
-                }
+                CircularProgressIndicator(Modifier.align(Alignment.Center))
             } else {
-                ErrorScreen(errorMessage, modifier, retryMessage, retry)
+                ErrorScreen(errorMessage, errorDetail = errorDetail, retryMessage = retryMessage, retry = retry)
             }
         }
     }

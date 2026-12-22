@@ -1,52 +1,52 @@
 package dev.bunko.domain.chapter.service
 
+import dev.bunko.domain.base.MetaKey
 import dev.bunko.domain.chapter.model.Chapter
 import dev.bunko.domain.chapter.model.ReadHistoryPage
 import dev.bunko.domain.updates.model.MangaAndChapter
 import io.ktor.client.request.HttpRequestBuilder
-import kotlinx.coroutines.flow.Flow
 
 interface ChapterRepository {
-    fun getChapters(mangaId: Long): Flow<List<Chapter>>
+    suspend fun getChapters(mangaId: Long): List<Chapter>
 
-    fun getLastRead(): Flow<MangaAndChapter?>
+    suspend fun getLastRead(): MangaAndChapter?
 
-    fun getReadHistory(
+    suspend fun getReadHistory(
         since: Long,
         first: Int,
         offset: Int,
-    ): Flow<ReadHistoryPage>
+    ): ReadHistoryPage
 
-    fun updateChapter(
+    suspend fun updateChapter(
         chapterId: Long,
         bookmarked: Boolean? = null,
         read: Boolean? = null,
         lastPageRead: Int? = null,
-    ): Flow<Unit>
+    ): Set<Long>
 
-    fun updateChapters(
+    suspend fun updateChapters(
         chapterIds: List<Long>,
         bookmarked: Boolean? = null,
         read: Boolean? = null,
         lastPageRead: Int? = null,
-    ): Flow<Unit>
+    ): Set<Long>
 
-    fun deleteDownloadedChapter(chapterId: Long): Flow<Unit>
+    suspend fun deleteDownloadedChapter(chapterId: Long)
 
-    fun deleteDownloadedChapters(chapterIds: List<Long>): Flow<Unit>
+    suspend fun deleteDownloadedChapters(chapterIds: List<Long>)
 
-    fun updateChapterMeta(
+    suspend fun updateChapterMeta(
         chapterId: Long,
-        key: String,
+        key: MetaKey,
         value: String,
-    ): Flow<Unit>
+    )
 
-    fun fetchChapters(mangaId: Long): Flow<List<Chapter>>
+    suspend fun fetchChapters(mangaId: Long): List<Chapter>
 
-    fun getPages(chapterId: Long): Flow<List<String>>
+    suspend fun getPages(chapterId: Long): List<String>
 
-    fun getPage(
+    suspend fun getPage(
         url: String,
         block: HttpRequestBuilder.() -> Unit,
-    ): Flow<ByteArray>
+    ): ByteArray
 }

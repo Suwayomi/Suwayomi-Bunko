@@ -1,3 +1,4 @@
+import com.android.build.api.dsl.CommonExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
@@ -14,7 +15,7 @@ plugins {
 
 allprojects {
     group = "dev.bunko"
-    version = "1.2.1"
+    version = Config.versionName
 
     dependencies {
         modules {
@@ -32,8 +33,10 @@ tasks.withType<com.github.benmanes.gradle.versions.updates.DependencyUpdatesTask
 }
 
 subprojects {
-    afterEvaluate {
-        extensions.findByType<KotlinProjectExtension>()?.jvmToolchain(Config.androidJvmTarget.target.toInt())
+    plugins.withType<org.jetbrains.kotlin.gradle.plugin.KotlinBasePlugin> {
+        plugins.withType<JavaBasePlugin> {
+            extensions.getByType<KotlinProjectExtension>().jvmToolchain(Config.androidJvmTarget.target.toInt())
+        }
     }
     tasks.withType<KotlinJvmCompile> {
         compilerOptions {
@@ -50,26 +53,27 @@ subprojects {
             }
         }
     }
-    plugins.withType<com.android.build.gradle.BasePlugin> {
-        configure<com.android.build.gradle.BaseExtension> {
-            compileSdkVersion(36)
+    plugins.withType<com.android.build.gradle.api.AndroidBasePlugin> {
+        (extensions.getByName("android") as CommonExtension<*, *, *, *, *, *>).apply {
+            compileSdk = Config.compileSdk
             defaultConfig {
-                minSdk = 21
-                targetSdk = 36
+                minSdk = Config.minSdk
             }
             compileOptions {
-                isCoreLibraryDesugaringEnabled = true
                 sourceCompatibility(Config.androidJvmTarget.target)
                 targetCompatibility(Config.androidJvmTarget.target)
-            }
-            dependencies {
-                add("coreLibraryDesugaring", libs.desugarJdkLibs)
             }
             buildFeatures.apply {
                 aidl = false
                 renderScript = false
                 shaders = false
             }
+        }
+    }
+
+    plugins.withType<org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradleSubplugin> {
+        configure<org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginExtension> {
+            stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose-stability.conf"))
         }
     }
 

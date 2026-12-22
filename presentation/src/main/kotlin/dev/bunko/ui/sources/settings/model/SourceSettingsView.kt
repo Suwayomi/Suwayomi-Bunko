@@ -19,130 +19,68 @@ import dev.bunko.ui.sources.settings.model.SourceSettingsView.MultiSelect
 import dev.bunko.ui.sources.settings.model.SourceSettingsView.Switch
 import dev.bunko.ui.util.lang.stringFormat
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.minus
-import kotlinx.collections.immutable.plus
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-sealed class SourceSettingsView<T : SourcePreference, R : Any?> {
+sealed class SourceSettingsView<T : SourcePreference, R : Any?>(
+    initial: R,
+) {
     abstract val index: Int
-    abstract val title: String?
-    abstract val subtitle: String?
-    abstract val state: StateFlow<R>
-
-    abstract fun updateState(value: R)
-
     abstract val props: T
+
+    val title: String? get() = props.title
+    val subtitle: String? get() = props.summary
+
+    private val _state = MutableStateFlow(initial)
+    val state: StateFlow<R> = _state.asStateFlow()
+
+    fun updateState(value: R) {
+        _state.value = value
+    }
+
+    abstract fun changedProps(): T
 
     open val summary: String?
         get() = subtitle?.let { withFormat(it, state.value) }
 
-    @ConsistentCopyVisibility
-
     data class CheckBox internal constructor(
         override val index: Int,
-        override val title: String?,
-        override val subtitle: String?,
         override val props: CheckBoxSourcePreference,
-    ) : SourceSettingsView<CheckBoxSourcePreference, Boolean>() {
-        private val _state = MutableStateFlow(
-            props.currentValue ?: props.default,
-        )
-        override val state: StateFlow<Boolean> = _state.asStateFlow()
-
-        override fun updateState(value: Boolean) {
-            _state.value = value
-        }
-
-        internal constructor(index: Int, preference: CheckBoxSourcePreference) : this(
-            index,
-            preference.title,
-            preference.summary,
-            preference,
-        )
+    ) : SourceSettingsView<CheckBoxSourcePreference, Boolean>(props.currentValue ?: props.default) {
+        override fun changedProps() = props.copy(currentValue = state.value)
     }
-
-    @ConsistentCopyVisibility
 
     data class Switch internal constructor(
         override val index: Int,
-        override val title: String?,
-        override val subtitle: String?,
         override val props: SwitchSourcePreference,
-    ) : SourceSettingsView<SwitchSourcePreference, Boolean>() {
-        private val _state = MutableStateFlow(
-            props.currentValue ?: props.default,
-        )
-        override val state: StateFlow<Boolean> = _state.asStateFlow()
-
-        override fun updateState(value: Boolean) {
-            _state.value = value
-        }
-
-        internal constructor(index: Int, preference: SwitchSourcePreference) : this(
-            index,
-            preference.title,
-            preference.summary,
-            preference,
-        )
+    ) : SourceSettingsView<SwitchSourcePreference, Boolean>(props.currentValue ?: props.default) {
+        override fun changedProps() = props.copy(currentValue = state.value)
     }
-
-    @ConsistentCopyVisibility
 
     data class List internal constructor(
         override val index: Int,
-        override val title: String?,
-        override val subtitle: String?,
         override val props: ListSourcePreference,
-    ) : SourceSettingsView<ListSourcePreference, String>() {
-        private val _state = MutableStateFlow(
-            props.currentValue ?: props.default ?: "0",
-        )
-        override val state: StateFlow<String> = _state.asStateFlow()
-
-        override fun updateState(value: String) {
-            _state.value = value
-        }
-        internal constructor(index: Int, preference: ListSourcePreference) : this(
-            index,
-            preference.title,
-            preference.summary,
-            preference,
-        )
+    ) : SourceSettingsView<ListSourcePreference, String>(props.currentValue ?: props.default ?: "0") {
+        override fun changedProps() = props.copy(currentValue = state.value)
 
         override val summary: String?
-            get() = subtitle?.let { withFormat(it, props.entries[props.entryValues.indexOf(state.value)]) }
+            get() = subtitle?.let { withFormat(it, entryLabel(props.entries, props.entryValues, state.value)) }
 
         fun getOptions() =
             props.entryValues.mapIndexed { index, s ->
                 s to props.entries[index]
             }.toImmutableList()
     }
-
-    @ConsistentCopyVisibility
 
     data class MultiSelect internal constructor(
         override val index: Int,
-        override val title: String?,
-        override val subtitle: String?,
         override val props: MultiSelectListSourcePreference,
-    ) : SourceSettingsView<MultiSelectListSourcePreference, ImmutableList<String>?>() {
-        private val _state = MutableStateFlow(
-            props.currentValue?.toImmutableList() ?: props.default?.toImmutableList(),
-        )
-        override val state: StateFlow<ImmutableList<String>?> = _state.asStateFlow()
-
-        override fun updateState(value: ImmutableList<String>?) {
-            _state.value = value
-        }
-        internal constructor(index: Int, preference: MultiSelectListSourcePreference) : this(
-            index,
-            preference.title,
-            preference.summary,
-            preference,
-        )
+    ) : SourceSettingsView<MultiSelectListSourcePreference, ImmutableList<String>?>(
+            (props.currentValue ?: props.default)?.toImmutableList(),
+        ) {
+        override fun changedProps() = props.copy(currentValue = state.value)
 
         fun getOptions() =
             props.entryValues.mapIndexed { index, s ->
@@ -150,32 +88,22 @@ sealed class SourceSettingsView<T : SourcePreference, R : Any?> {
             }.toImmutableList()
     }
 
-    @ConsistentCopyVisibility
-
     data class EditText internal constructor(
         override val index: Int,
-        override val title: String?,
-        override val subtitle: String?,
-        val dialogTitle: String?,
-        val dialogMessage: String?,
         override val props: EditTextSourcePreference,
-    ) : SourceSettingsView<EditTextSourcePreference, String>() {
-        private val _state = MutableStateFlow(props.currentValue ?: props.default.orEmpty())
-        override val state: StateFlow<String> = _state.asStateFlow()
+    ) : SourceSettingsView<EditTextSourcePreference, String>(props.currentValue ?: props.default.orEmpty()) {
+        val dialogTitle: String? get() = props.dialogTitle
+        val dialogMessage: String? get() = props.dialogMessage
 
-        override fun updateState(value: String) {
-            _state.value = value
-        }
-        internal constructor(index: Int, preference: EditTextSourcePreference) : this(
-            index,
-            preference.title,
-            preference.summary,
-            preference.dialogTitle,
-            preference.dialogMessage,
-            preference,
-        )
+        override fun changedProps() = props.copy(currentValue = state.value)
     }
 }
+
+internal fun entryLabel(
+    entries: kotlin.collections.List<String>,
+    entryValues: kotlin.collections.List<String>,
+    value: String,
+): String = entries.getOrNull(entryValues.indexOf(value)) ?: value
 
 private fun withFormat(
     text: String,

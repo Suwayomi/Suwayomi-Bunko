@@ -41,5 +41,7 @@ class IntStringPreference(
 
     override fun changes(): Flow<String> = int.changes().map { it.toString() }
 
-    override fun stateIn(scope: CoroutineScope): StateFlow<String> = changes().stateIn(scope, SharingStarted.Eagerly, get())
+    override fun values(): Flow<String> = int.values().map { it.toString() }
+
+    override fun stateIn(scope: CoroutineScope): StateFlow<String> = values().stateIn(scope, SharingStarted.Eagerly, get())
 }

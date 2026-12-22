@@ -6,21 +6,14 @@
 
 package dev.bunko.domain.reader.model
 
-import androidx.compose.runtime.Stable
-import dev.bunko.i18n.MR
-import dev.icerock.moko.resources.StringResource
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 
 @Serializable
-@Stable
-enum class ImageScale(
-    @Transient val res: StringResource,
-) {
-    FitScreen(MR.strings.scale_fit_screen),
-    Stretch(MR.strings.scale_stretch),
-    FitWidth(MR.strings.scale_fit_width),
-    FitHeight(MR.strings.scale_fit_height),
-    OriginalSize(MR.strings.scale_original),
-    SmartFit(MR.strings.scale_smart),
+enum class ImageScale {
+    FitScreen,
+    Stretch,
+    FitWidth,
+    FitHeight,
+    OriginalSize,
+    SmartFit,
 }

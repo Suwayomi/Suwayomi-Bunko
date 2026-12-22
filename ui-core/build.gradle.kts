@@ -13,7 +13,7 @@ kotlin {
             "kotlin.RequiresOptIn",
             "kotlin.time.ExperimentalTime",
             "androidx.compose.foundation.ExperimentalFoundationApi",
-            "androidx.compose.material.ExperimentalMaterialApi",
+            "androidx.compose.material3.ExperimentalMaterial3Api",
             "androidx.compose.ui.ExperimentalComposeUiApi",
         )
     }
@@ -32,12 +32,13 @@ dependencies {
     api(compose.runtime)
     api(compose.foundation)
     api(compose.ui)
-    api(compose.material)
     api(compose.material3)
     api(compose.materialIconsExtended)
     api(compose("org.jetbrains.compose.ui:ui-util"))
     api(libs.androidx.core)
     api(libs.androidx.appCompat)
+    testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.serialization.json.core)
 }
 
 android {

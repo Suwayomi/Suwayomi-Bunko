@@ -6,6 +6,7 @@
 
 package dev.bunko.ui.library.components
 
+import dev.bunko.uicore.theme.BunkoShapes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
@@ -58,7 +58,7 @@ fun ResumeCard(
     Surface(
         onClick = { onResume(entry.chapter.id, entry.manga.id) },
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = BunkoShapes.Banner,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shadowElevation = 6.dp,
@@ -73,7 +73,7 @@ fun ResumeCard(
                 modifier = Modifier
                     .height(48.dp)
                     .width(48.dp * mangaAspectRatio)
-                    .clip(RoundedCornerShape(8.dp)),
+                    .clip(BunkoShapes.Cover),
                 contentScale = ContentScale.Crop,
                 filterQuality = FilterQuality.Medium,
                 onLoading = null,

@@ -6,9 +6,7 @@
 
 package dev.bunko.domain.settings.model
 
-import androidx.compose.runtime.Stable
 
-@Stable
 class Settings(
     val authMode: AuthMode,
     val authPassword: String,

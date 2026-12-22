@@ -33,6 +33,7 @@ class FileChooser(
 private val ExtraMimes = mapOf(
     "apk" to listOf("application/vnd.android.package-archive"),
     "jar" to listOf("application/java-archive", "application/x-java-archive"),
+    "tachibk" to listOf("application/octet-stream"),
 )
 
 @Composable

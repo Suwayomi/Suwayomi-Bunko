@@ -7,14 +7,11 @@
 package dev.bunko.domain.chapter.interactor
 
 import dev.bunko.domain.ServerListeners
+import dev.bunko.domain.base.logged
 import dev.bunko.domain.chapter.model.Chapter
 import dev.bunko.domain.chapter.service.ChapterRepository
 import com.diamondedge.logging.logging
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.onEach
 import me.tatarka.inject.annotations.Inject
-import kotlin.jvm.JvmName
 
 @Inject
 class DeleteChapterDownload(
@@ -24,64 +21,34 @@ class DeleteChapterDownload(
     suspend fun await(
         chapterId: Long,
         mangaId: Long?,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(chapterId, mangaId)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to delete chapter download for $chapterId" }
+    ): Result<Unit> =
+        log.logged({ "Failed to delete chapter download for $chapterId" }) {
+            chapterRepository.deleteDownloadedChapter(chapterId)
+            serverListeners.updateManga(mangaId ?: -1)
         }
-        .collect()
 
     @JvmName("awaitChapter")
-    suspend fun await(
-        chapter: Chapter,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(chapter)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to delete chapter download for ${chapter.index} of ${chapter.mangaId}" }
+    suspend fun await(chapter: Chapter): Result<Unit> =
+        log.logged({ "Failed to delete chapter download for ${chapter.index} of ${chapter.mangaId}" }) {
+            chapterRepository.deleteDownloadedChapter(chapter.id)
+            serverListeners.updateManga(chapter.mangaId)
         }
-        .collect()
 
     suspend fun await(
         chapterIds: List<Long>,
         mangaIds: List<Long>?,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(chapterIds, mangaIds)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to delete chapter download for $chapterIds" }
+    ): Result<Unit> =
+        log.logged({ "Failed to delete chapter download for $chapterIds" }) {
+            chapterRepository.deleteDownloadedChapters(chapterIds)
+            serverListeners.updateManga(mangaIds.orEmpty())
         }
-        .collect()
 
     @JvmName("awaitChapters")
-    suspend fun await(
-        chapters: List<Chapter>,
-        onError: suspend (Throwable) -> Unit = {},
-    ) = asFlow(chapters)
-        .catch {
-            onError(it)
-            log.warn(it) { "Failed to delete chapter download for ${chapters.joinToString { it.id.toString() }}" }
+    suspend fun await(chapters: List<Chapter>): Result<Unit> =
+        log.logged({ "Failed to delete chapter download for ${chapters.joinToString { it.id.toString() }}" }) {
+            chapterRepository.deleteDownloadedChapters(chapters.map { it.id })
+            serverListeners.updateManga(chapters.map { it.mangaId })
         }
-        .collect()
-
-    fun asFlow(chapterId: Long, mangaId: Long?) =
-        chapterRepository.deleteDownloadedChapter(chapterId)
-            .onEach { serverListeners.updateManga(mangaId ?: -1) }
-
-    @JvmName("asFlowChapter")
-    fun asFlow(chapter: Chapter) =
-        chapterRepository.deleteDownloadedChapter(chapter.id)
-            .onEach { serverListeners.updateManga(chapter.mangaId) }
-
-    fun asFlow(chapterIds: List<Long>, mangaIds: List<Long>?) =
-        chapterRepository.deleteDownloadedChapters(chapterIds)
-            .onEach { serverListeners.updateManga(mangaIds.orEmpty()) }
-
-    @JvmName("asFlowChapters")
-    fun asFlow(chapter: List<Chapter>) =
-        chapterRepository.deleteDownloadedChapters(chapter.map { it.id })
-            .onEach { serverListeners.updateManga(chapter.map { it.mangaId }) }
 
     companion object {
         private val log = logging()

@@ -6,6 +6,7 @@
 
 package dev.bunko.ui.reader
 
+import dev.bunko.domain.base.MetaKey
 import dev.bunko.core.lang.launchDefault
 import dev.bunko.core.lang.throwIfCancellation
 import dev.bunko.i18n.MR
@@ -31,11 +32,9 @@ import dev.bunko.domain.reader.model.ImageScale
 import dev.bunko.domain.reader.model.ReaderBackground
 import dev.bunko.domain.reader.service.ReaderPreferences
 import dev.bunko.domain.ui.service.UiPreferences
-import dev.bunko.domain.server.Http
-import dev.bunko.ui.base.ChapterCache
-import dev.bunko.ui.base.offline.OfflineChapters
+import dev.bunko.ui.reader.loader.ChapterPageCache
+import dev.bunko.domain.offline.OfflineChapters
 import dev.bunko.ui.base.image.BitmapDecoderFactory
-import dev.bunko.ui.base.model.StableHolder
 import dev.bunko.ui.reader.loader.PagesState
 import dev.bunko.ui.reader.model.MoveTo
 import dev.bunko.ui.reader.model.Navigation
@@ -60,8 +59,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -72,8 +69,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.flow.stateIn
+import dev.bunko.core.lang.stateFrom
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -97,29 +94,29 @@ class ReaderMenuViewModel(
     private val progressSync: ReaderProgressSync,
     private val imageStore: PageImageStore,
     private val queueChapterDownload: QueueChapterDownload,
-    private val chapterCache: ChapterCache,
+    private val pageCache: ChapterPageCache,
     private val offlineChapters: OfflineChapters,
-    private val http: Http,
     private val discordPresence: DiscordPresence,
     private val autoDeleteDownloads: AutoDeleteDownloads,
     uiPreferences: UiPreferences,
     contextWrapper: ContextWrapper,
     @Assisted private val params: Params,
-) : ViewModel(contextWrapper) {
+) : ViewModel(contextWrapper),
+    ReaderActions {
     override val scope = MainScope()
     private val manga = MutableStateFlow<Manga?>(null)
     private val mangaLoaded = CompletableDeferred<Unit>()
-    val mangaTitle = manga.map { it?.title.orEmpty() }.stateIn(scope, SharingStarted.Eagerly, "")
+    private val mangaTitle = manga.map { it?.title.orEmpty() }.stateIn(scope, SharingStarted.Eagerly, "")
     val sourceMissing = manga.map { it != null && it.source == null }.stateIn(scope, SharingStarted.Eagerly, false)
     private val viewerChapters = MutableStateFlow(ViewerChapters(null, null, null))
-    val previousChapter = viewerChapters.map { it.prevChapter }.stateIn(scope, SharingStarted.Eagerly, null)
-    val chapter = viewerChapters.map { it.currChapter }.stateIn(scope, SharingStarted.Eagerly, null)
-    val nextChapter = viewerChapters.map { it.nextChapter }.stateIn(scope, SharingStarted.Eagerly, null)
+    private val previousChapter = viewerChapters.map { it.prevChapter }.stateIn(scope, SharingStarted.Eagerly, null)
+    private val chapter = viewerChapters.map { it.currChapter }.stateIn(scope, SharingStarted.Eagerly, null)
+    private val nextChapter = viewerChapters.map { it.nextChapter }.stateIn(scope, SharingStarted.Eagerly, null)
 
     private val _state = MutableStateFlow<ReaderChapter.State>(ReaderChapter.State.Wait)
     val state = _state.asStateFlow()
 
-    val pages = viewerChapters.flatMapLatest { chapters ->
+    private val pages = viewerChapters.flatMapLatest { chapters ->
         combine(
             chapters.prevChapter.loadedPages(),
             chapters.currChapter.loadedPages(),
@@ -135,6 +132,7 @@ class ReaderMenuViewModel(
         }
     }.stateIn(scope, SharingStarted.Eagerly, persistentListOf())
 
+    private var restorePage: Int? = params.startPage
     private val _currentPage = MutableStateFlow<ReaderItem?>(null)
     val currentPage = _currentPage.asStateFlow()
 
@@ -148,21 +146,21 @@ class ReaderMenuViewModel(
     val readerSession = _readerSession.asStateFlow()
 
     private val _readerSettingsMenuOpen = MutableStateFlow(false)
-    val readerSettingsMenuOpen = _readerSettingsMenuOpen.asStateFlow()
+    private val readerSettingsMenuOpen = _readerSettingsMenuOpen.asStateFlow()
 
     private val _pageEmitter = MutableSharedFlow<PageMove>()
-    val pageEmitter = StableHolder(_pageEmitter.asSharedFlow())
+    val pageMoves = _pageEmitter.asSharedFlow()
 
-    val readerModes = readerPreferences.modes()
+    private val readerModes = readerPreferences.modes()
         .getAsFlow()
         .map { it.toImmutableList() }
         .stateIn(scope, SharingStarted.Eagerly, persistentListOf())
-    val readerMode = combine(readerPreferences.mode().getAsFlow(), manga) { mode, manga ->
+    val readerMode = combine(readerPreferences.mode().getAsFlow(), manga, readerModes) { mode, manga, modes ->
         val mangaMode = manga?.meta?.bunkoReaderMode?.decodeURLQueryComponent()
         if (
             mangaMode != null &&
             mangaMode != MangaMeta.DEFAULT_READER_MODE &&
-            mangaMode in readerModes.value
+            mangaMode in modes
         ) {
             mangaMode
         } else {
@@ -170,74 +168,126 @@ class ReaderMenuViewModel(
         }
     }.stateIn(scope, SharingStarted.Eagerly, readerPreferences.mode().get())
 
-    val readerModeSettings = ReaderModeWatch(readerPreferences, scope, readerMode)
+    private val readerModeSettings = ReaderModeWatch(readerPreferences, scope, readerMode)
 
     /** The mode picked for this series, or the default marker when it follows the global mode. */
-    val seriesReaderMode = combine(manga, readerModes) { manga, modes ->
+    private val seriesReaderMode = combine(manga, readerModes) { manga, modes ->
         manga?.meta?.bunkoReaderMode?.decodeURLQueryComponent()?.takeIf { it in modes } ?: MangaMeta.DEFAULT_READER_MODE
     }.stateIn(scope, SharingStarted.Eagerly, MangaMeta.DEFAULT_READER_MODE)
 
-    val seriesOrientation = manga.map { manga ->
+    private val seriesOrientation = manga.map { manga ->
         manga?.meta?.orientation?.let { stored -> OrientationLock.entries.find { it.name == stored } }
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    fun setSeriesOrientation(lock: OrientationLock) {
+    override fun setSeriesOrientation(lock: OrientationLock) {
         toast(MR.strings.reader_orientation_changed.toPlatformString(lock.label.toPlatformString()))
         scope.launchDefault {
             // a free rotation is the default, so nothing needs storing for it
-            setMangaMetaValue.await(
-                params.mangaId,
-                MangaMeta.ORIENTATION_KEY,
-                lock.name.takeUnless { lock == OrientationLock.Unlocked },
-                onError = { toast(it.toReaderFailure().message.toPlatformString()) },
-            )
+            setMangaMetaValue.await(params.mangaId, MetaKey.Orientation, lock.name.takeUnless { lock == OrientationLock.Unlocked })
+                .onFailure { toast(it.toReaderFailure().message.toPlatformString()) }
             initManga(params.mangaId)
         }
     }
 
-    val volumeKeys = readerPreferences.volumeKeys().stateIn(scope)
-    val volumeKeysInverted = readerPreferences.volumeKeysInverted().stateIn(scope)
-    val tappingInvertMode = readerPreferences.tappingInvertMode().stateIn(scope)
+    private val volumeKeys = readerPreferences.volumeKeys().stateIn(scope)
+    private val volumeKeysInverted = readerPreferences.volumeKeysInverted().stateIn(scope)
+    private val tappingInvertMode = readerPreferences.tappingInvertMode().stateIn(scope)
 
-    fun setVolumeKeys(enabled: Boolean) {
+    override fun setVolumeKeys(enabled: Boolean) {
         readerPreferences.volumeKeys().set(enabled)
     }
 
-    val dimmer = readerPreferences.dimmer().stateIn(scope)
+    private val showPageNumber = readerPreferences.showPageNumber().stateIn(scope)
 
-    fun setDimmer(alpha: Float) {
+    override fun setShowPageNumber(enabled: Boolean) {
+        readerPreferences.showPageNumber().set(enabled)
+    }
+
+    private val dimmer = readerPreferences.dimmer().stateIn(scope)
+
+    override fun setDimmer(alpha: Float) {
         readerPreferences.dimmer().set(alpha.coerceIn(0f, MAX_DIMMER))
     }
 
-    val background = readerPreferences.background().stateIn(scope)
+    private val background = readerPreferences.background().stateIn(scope)
 
-    fun setBackground(background: ReaderBackground) {
+    override fun setBackground(background: ReaderBackground) {
         readerPreferences.background().set(background)
     }
 
-    val autoScrollSpeed = readerPreferences.autoScrollSpeed().stateIn(scope)
+    private val autoScrollSpeed = readerPreferences.autoScrollSpeed().stateIn(scope)
 
-    fun setAutoScrollSpeed(dpPerSecond: Int) {
+    override fun setAutoScrollSpeed(dpPerSecond: Int) {
         readerPreferences.autoScrollSpeed().set(dpPerSecond.coerceIn(AUTO_SCROLL_SPEEDS.first, AUTO_SCROLL_SPEEDS.last))
     }
 
     private val _autoScroll = MutableStateFlow(false)
-    val autoScroll = _autoScroll.asStateFlow()
+    private val autoScroll = _autoScroll.asStateFlow()
 
-    fun setAutoScroll(enabled: Boolean) {
+    override fun setAutoScroll(enabled: Boolean) {
         _autoScroll.value = enabled
     }
 
-    val incognito = uiPreferences.incognito().stateIn(scope)
+    private val incognito = uiPreferences.incognito().stateIn(scope)
 
-    fun setImageScale(scale: ImageScale) {
+    override fun setImageScale(scale: ImageScale) {
         readerPreferences.getMode(readerMode.value).imageScale().set(scale)
+    }
+
+    val chapters = scope.stateFrom(previousChapter, chapter, nextChapter, pages) {
+        ReaderChapters(previousChapter.value, chapter.value, nextChapter.value, pages.value)
+    }
+
+    val viewer = with(readerModeSettings) {
+        scope.stateFrom(continuous, direction, padding, imageScale, fitSize, maxSize, navigationMode, tappingInvertMode) {
+            ViewerSettings(
+                continuous = continuous.value,
+                direction = direction.value,
+                padding = padding.value,
+                imageScale = imageScale.value,
+                fitSize = fitSize.value,
+                maxSize = maxSize.value,
+                navigationMode = navigationMode.value,
+                tappingInvertMode = tappingInvertMode.value,
+            )
+        }
+    }
+
+    val hud = scope.stateFrom(
+        mangaTitle,
+        readerModes,
+        seriesReaderMode,
+        seriesOrientation,
+        readerSettingsMenuOpen,
+        volumeKeys,
+        volumeKeysInverted,
+        dimmer,
+        autoScroll,
+        autoScrollSpeed,
+        background,
+        showPageNumber,
+        incognito,
+    ) {
+        ReaderHudState(
+            mangaTitle = mangaTitle.value,
+            readerModes = readerModes.value,
+            seriesReaderMode = seriesReaderMode.value,
+            seriesOrientation = seriesOrientation.value,
+            menuOpen = readerSettingsMenuOpen.value,
+            volumeKeys = volumeKeys.value,
+            volumeKeysInverted = volumeKeysInverted.value,
+            dimmer = dimmer.value,
+            autoScroll = autoScroll.value,
+            autoScrollSpeed = autoScrollSpeed.value,
+            background = background.value,
+            showPageNumber = showPageNumber.value,
+            incognito = incognito.value,
+        )
     }
 
     private val loader = ChapterLoader(
         readerPreferences = readerPreferences,
-        http = http,
-        chapterCache = chapterCache,
+        pageCache = pageCache,
         offlineStore = offlineChapters.store,
         bitmapDecoderFactory = BitmapDecoderFactory(contextWrapper),
         getChapterPages = getChapterPages,
@@ -277,7 +327,7 @@ class ReaderMenuViewModel(
     init {
         val readerPages = _currentPage.filterIsInstance<ReaderPage>()
         scope.launchDefault {
-            readerPages.collectLatest { page ->
+            _currentPage.mapNotNull { it?.pageToLoad() }.distinctUntilChanged().collectLatest { page ->
                 page.chapter.pageLoader?.loadPage(page)
                 if (page.chapter == viewerChapters.value.currChapter) onCurrentChapterPage(page)
             }
@@ -318,7 +368,7 @@ class ReaderMenuViewModel(
             true
         }
 
-    fun navigate(navigationRegion: Navigation): Boolean {
+    override fun navigate(navigationRegion: Navigation): Boolean {
         scope.launch {
             val moveTo = when (navigationRegion) {
                 Navigation.MENU -> {
@@ -357,14 +407,14 @@ class ReaderMenuViewModel(
         return true
     }
 
-    fun navigate(page: Int) {
+    override fun navigate(page: Int) {
         log.info { "Navigate to $page" }
         scope.launch {
             _pageEmitter.emit(PageMove.Page(pages.value.getOrNull(page) ?: return@launch))
         }
     }
 
-    fun progress(page: ReaderItem) {
+    override fun progress(page: ReaderItem) {
         menuTarget?.let { target ->
             if ((page as? ReaderPage)?.chapter?.chapter?.id != target) return
             menuTarget = null
@@ -373,18 +423,18 @@ class ReaderMenuViewModel(
         _currentPage.value = page
     }
 
-    fun retry(page: ReaderPage) {
+    override fun retry(page: ReaderPage) {
         log.info { "Retrying ${page.index2}" }
         page.chapter.pageLoader?.retryPage(page)
     }
 
-    fun setMangaReaderMode(mode: String) {
+    override fun setMangaReaderMode(mode: String) {
         val label = readerModeResource(mode)?.toPlatformString()
             ?: if (mode == MangaMeta.DEFAULT_READER_MODE) MR.strings.default_reader_mode.toPlatformString() else mode
         toast(MR.strings.reader_mode_changed.toPlatformString(label))
         scope.launchDefault {
             manga.value?.let {
-                updateMangaMeta.await(it, mode, onError = { toast(it.toReaderFailure().message.toPlatformString()) })
+                updateMangaMeta.await(it, mode).onFailure { failure -> toast(failure.toReaderFailure().message.toPlatformString()) }
             }
             initManga(params.mangaId)
         }
@@ -394,9 +444,9 @@ class ReaderMenuViewModel(
         _readerSettingsMenuOpen.value = open
     }
 
-    fun prevChapter() = moveChapter(MoveTo.Previous)
+    override fun prevChapter() = moveChapter(MoveTo.Previous)
 
-    fun nextChapter() = moveChapter(MoveTo.Next)
+    override fun nextChapter() = moveChapter(MoveTo.Next)
 
     private fun moveChapter(moveTo: MoveTo) {
         scope.launchDefault {
@@ -421,13 +471,7 @@ class ReaderMenuViewModel(
     }
 
     private suspend fun initManga(mangaId: Long) {
-        getManga.asFlow(mangaId)
-            .take(1)
-            .onEach {
-                manga.value = it
-            }
-            .catch { log.warn(it) { "Error loading manga" } }
-            .collect()
+        getManga.await(mangaId).onSuccess { manga.value = it }
         mangaLoaded.complete(Unit)
     }
 
@@ -443,15 +487,7 @@ class ReaderMenuViewModel(
     ): List<Chapter>? {
         val offline = offlineChapters.store.isDownloaded(mangaId, chapterId)
         var failure: Throwable? = null
-        val fetch = suspend {
-            getChapters.asFlow(mangaId)
-                .take(1)
-                .catch {
-                    failure = it
-                    log.warn(it) { "Error getting chapters for $mangaId" }
-                }
-                .singleOrNull()
-        }
+        val fetch = suspend { getChapters.await(mangaId).onFailure { failure = it }.getOrNull() }
         val remote = if (offline) withTimeoutOrNull(OFFLINE_FALLBACK_MS) { fetch() } else fetch()
         if (remote != null) return progressSync.withPending(remote)
         if (offline) return progressSync.withPending(offlineChapters.store.chaptersOf(mangaId))
@@ -492,8 +528,11 @@ class ReaderMenuViewModel(
             pages
                 .filterIsInstance<PagesState.Success>()
                 .onEach { (pageList) ->
-                    val resumeIndex = resumePageIndex(chapter.chapter.lastPageRead, pageList.size)
-                    _currentPageOffset.value = if (resumeIndex > 0) chapter.chapter.meta.bunkoPageOffset else 0
+                    val fresh = resumePageIndex(chapter.chapter.lastPageRead, pageList.size)
+                    val restored = restorePage?.takeIf { chapterId == params.chapterId && pageList.isNotEmpty() }?.coerceIn(0, pageList.lastIndex)
+                    restorePage = null
+                    val resumeIndex = restored ?: fresh
+                    _currentPageOffset.value = if (resumeIndex > 0 && resumeIndex == fresh) chapter.chapter.meta.bunkoPageOffset else 0
                     _currentPage.value = pageList[resumeIndex]
                         .also { chapter.pageLoader?.loadPage(it) }
                     _readerSession.update { it + 1 }
@@ -502,7 +541,7 @@ class ReaderMenuViewModel(
         }
     }
 
-    fun requestPreloadChapter(chapter: ReaderChapter) {
+    override fun requestPreloadChapter(chapter: ReaderChapter) {
         if (chapter.isRecycled) return
         if (chapter.state != ReaderChapter.State.Wait && chapter.state !is ReaderChapter.State.Error) {
             return
@@ -544,12 +583,16 @@ class ReaderMenuViewModel(
     }
 
     private suspend fun saveToServer(page: ReaderPage): StringResource? {
-        var failed = false
-        queueChapterDownload.await(page.chapter.chapter.id, onError = { failed = true; toast(it.toReaderFailure().message.toPlatformString()) })
-        return if (failed) null else MR.strings.reader_chapter_queued
+        return queueChapterDownload.await(page.chapter.chapter.id).fold(
+            onSuccess = { MR.strings.reader_chapter_queued },
+            onFailure = {
+                toast(it.toReaderFailure().message.toPlatformString())
+                null
+            },
+        )
     }
 
-    fun updateLastPageReadOffset(offset: Int) {
+    override fun updateLastPageReadOffset(offset: Int) {
         val page = currentPage.value as? ReaderPage ?: return
         progressSync.pageOffset(page.chapter.chapter, offset)
     }
@@ -559,8 +602,13 @@ class ReaderMenuViewModel(
         autoDeleteDownloads.readerClosed(recreating)
     }
 
-    override fun onDispose() {
+    fun saveProgress() {
         sendProgress()
+        progressSync.flush()
+    }
+
+    override fun onDispose() {
+        saveProgress()
         discordPresence.setReading(null)
         viewerChapters.value.recycle()
         scope.cancel()
@@ -569,6 +617,7 @@ class ReaderMenuViewModel(
     data class Params(
         val chapterId: Long,
         val mangaId: Long,
+        val startPage: Int? = null,
     )
 
     private companion object {
@@ -582,3 +631,11 @@ class ReaderMenuViewModel(
 
 private fun ReaderChapter?.loadedPages(): Flow<List<ReaderPage>> =
     this?.pages?.map { (it as? PagesState.Success)?.pages.orEmpty() } ?: flowOf(emptyList())
+
+private fun ReaderChapter?.loadedPageList(): List<ReaderPage> = (this?.pages?.value as? PagesState.Success)?.pages.orEmpty()
+
+internal fun ReaderItem.pageToLoad(): ReaderPage? =
+    when (this) {
+        is ReaderPage -> this
+        is ReaderPageSeparator -> previousChapter.loadedPageList().lastOrNull() ?: nextChapter.loadedPageList().firstOrNull()
+    }

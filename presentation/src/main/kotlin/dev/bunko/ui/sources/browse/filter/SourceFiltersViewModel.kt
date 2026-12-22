@@ -6,11 +6,11 @@
 
 package dev.bunko.ui.sources.browse.filter
 
-import dev.bunko.ui.base.userMessage
 import dev.bunko.domain.source.interactor.GetFilterList
 import dev.bunko.domain.source.model.sourcefilters.SourceFilter
 import androidx.lifecycle.SavedStateHandle
 import dev.bunko.ui.base.state.getStateFlow
+import dev.bunko.ui.base.toastFailure
 import dev.bunko.ui.sources.browse.filter.model.SourceFiltersView
 import dev.bunko.uicore.vm.ContextWrapper
 import dev.bunko.uicore.vm.ViewModel
@@ -21,11 +21,9 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import me.tatarka.inject.annotations.Assisted
 import me.tatarka.inject.annotations.Inject
 
@@ -51,6 +49,7 @@ class SourceFiltersViewModel(
     private val _loading = MutableStateFlow(true)
     val loading = _loading.asStateFlow()
 
+    private var loaded = emptyList<SourceFilter>()
     private val _filters = MutableStateFlow<ImmutableList<SourceFiltersView<*, *>>>(persistentListOf())
     val filters = _filters.asStateFlow()
 
@@ -58,7 +57,7 @@ class SourceFiltersViewModel(
     val showingFilters = _showingFilters.asStateFlow()
 
     val filterButtonEnabled = filters.map { it.isNotEmpty() }
-        .stateIn(scope, SharingStarted.Eagerly, false)
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), false)
 
     init {
         getFilters()
@@ -69,20 +68,21 @@ class SourceFiltersViewModel(
     }
 
     private fun getFilters() {
-        getFilterList.asFlow(sourceId)
-            .onEach {
-                _filters.value = it.toView()
-                _loading.value = false
-            }
-            .catch {
-                toast(it.userMessage.toPlatformString())
-                log.warn(it) { "Error getting filters" }
-                _loading.value = false
-            }
-            .launchIn(scope)
+        scope.launch {
+            getFilterList.await(sourceId)
+                .onSuccess { if (it != loaded) show(it) }
+                .onFailure { toastFailure(it) }
+            _loading.value = false
+        }
+    }
+
+    private fun show(filters: List<SourceFilter>) {
+        loaded = filters
+        _filters.value = filters.toView()
     }
 
     fun resetFilters() {
+        show(loaded)
         getFilters()
     }
 

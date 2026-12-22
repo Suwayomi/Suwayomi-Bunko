@@ -6,55 +6,77 @@
 
 package dev.bunko.domain.download.service
 
-import dev.bunko.domain.base.WebsocketService
+import dev.bunko.domain.base.ServerSubscription
+import dev.bunko.domain.base.ServiceStatus
 import dev.bunko.domain.download.model.DownloadQueueItem
 import dev.bunko.domain.download.model.DownloadState
 import dev.bunko.domain.download.model.DownloadUpdateType
 import dev.bunko.domain.download.model.DownloaderState
 import com.diamondedge.logging.logging
+import dev.bunko.core.di.AppScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import me.tatarka.inject.annotations.Inject
 
+@AppScope
 @Inject
 class DownloadService(
     private val downloadRepository: DownloadRepository,
-) {
-    private val log = logging()
+) : ServerSubscription {
+    private val _status = MutableStateFlow(ServiceStatus.STARTING)
+    val status: StateFlow<ServiceStatus> = _status.asStateFlow()
 
-    fun getSubscription(): Flow<Unit> {
+    private val _subscriptionError = MutableStateFlow<Throwable?>(null)
+    val subscriptionError: StateFlow<Throwable?> = _subscriptionError.asStateFlow()
+
+    private val _downloadQueue = MutableStateFlow(emptyList<DownloadQueueItem>())
+    val downloadQueue: StateFlow<List<DownloadQueueItem>> = _downloadQueue.asStateFlow()
+
+    private val _downloaderStatus = MutableStateFlow(DownloaderState.STOPPED)
+    val downloaderStatus: StateFlow<DownloaderState> = _downloaderStatus.asStateFlow()
+
+    val isDownloading: Flow<Boolean> = combine(_downloaderStatus, _downloadQueue) { downloader, queue ->
+        downloader == DownloaderState.STARTED &&
+            queue.any { it.state == DownloadState.QUEUED || it.state == DownloadState.DOWNLOADING }
+    }.distinctUntilChanged()
+
+    fun registerWatch(mangaId: Long): Flow<List<DownloadQueueItem>> = _downloadQueue.map { queue -> queue.filter { it.manga.id == mangaId } }
+
+    override val name = "Download subscription"
+
+    override fun connecting(
+        stalled: Boolean,
+        failure: Throwable?,
+    ) {
+        if (failure != null) _subscriptionError.value = failure
+        _status.value = if (stalled) ServiceStatus.STOPPED else ServiceStatus.STARTING
+    }
+
+    override fun subscription(): Flow<Unit> {
         return downloadRepository.downloadSubscription()
-            .onStart {
-                log.info { "Starting download status subscription" }
-                status.value = WebsocketService.Status.STARTING
-            }
-            .catch { error ->
-                log.error(error) { "Error in download status subscription" }
-                status.value = WebsocketService.Status.STOPPED
-            }
             .map { updates ->
-                status.value = WebsocketService.Status.RUNNING
+                _status.value = ServiceStatus.RUNNING
+                _subscriptionError.value = null
                 if (updates.omittedUpdates) {
                     log.info { "Omitted updates detected, fetching fresh download status" }
                     fetchDownloadStatus()
                     return@map
                 }
                 if (updates.initial != null) {
-                    downloadQueue.value = updates.initial
+                    _downloadQueue.value = updates.initial
                 }
-                downloaderStatus.value = updates.state
+                _downloaderStatus.value = updates.state
                 updates.updates?.forEach { update ->
                     when (update.type) {
                         DownloadUpdateType.QUEUED -> {
                             update.download?.let { download ->
-                                downloadQueue.update {
+                                _downloadQueue.update {
                                     it.filter { it.chapter.id != download.chapter.id }.toMutableList().apply {
                                         add(download.position.coerceIn(0, size), download)
                                     }
@@ -62,19 +84,19 @@ class DownloadService(
                             }
                         }
                         DownloadUpdateType.DEQUEUED -> {
-                            downloadQueue.update {
+                            _downloadQueue.update {
                                 it.filter { it.chapter.id != update.download?.chapter?.id }
                             }
                         }
                         DownloadUpdateType.PAUSED -> {
-                            downloaderStatus.value = DownloaderState.STOPPED
+                            _downloaderStatus.value = DownloaderState.STOPPED
                         }
                         DownloadUpdateType.STOPPED -> {
-                            downloaderStatus.value = DownloaderState.STOPPED
+                            _downloaderStatus.value = DownloaderState.STOPPED
                         }
                         DownloadUpdateType.ERROR -> {
                             update.download?.let { download ->
-                                downloadQueue.update {
+                                _downloadQueue.update {
                                     it.map { chapter ->
                                         if (chapter.chapter.id == download.chapter.id) {
                                             chapter.copy(state = download.state)
@@ -87,7 +109,7 @@ class DownloadService(
                         }
                         DownloadUpdateType.PROGRESS -> {
                             update.download?.let { download ->
-                                downloadQueue.update {
+                                _downloadQueue.update {
                                     it.map { chapter ->
                                         if (chapter.chapter.id == download.chapter.id) {
                                             chapter.copy(progress = download.progress, state = download.state, chapter = download.chapter)
@@ -99,13 +121,13 @@ class DownloadService(
                             }
                         }
                         DownloadUpdateType.FINISHED -> {
-                            downloadQueue.update {
+                            _downloadQueue.update {
                                 it.filter { it.chapter.id != update.download?.chapter?.id }
                             }
                         }
                         DownloadUpdateType.POSITION -> {
                             update.download?.let { download ->
-                                downloadQueue.update {
+                                _downloadQueue.update {
                                     val index = it.indexOfFirst { it.chapter.id == download.chapter.id }
                                     if (index != -1) {
                                         it.toMutableList().apply {
@@ -125,27 +147,12 @@ class DownloadService(
     }
 
     private suspend fun fetchDownloadStatus() {
-        val status = downloadRepository.downloadStatus().firstOrNull()
-        if (status != null) {
-            downloadQueue.value = status.queue
-            downloaderStatus.value = status.status
-        }
+        val status = downloadRepository.downloadStatus()
+        _downloadQueue.value = status.queue
+        _downloaderStatus.value = status.status
     }
 
     companion object {
-        val status = MutableStateFlow(WebsocketService.Status.STARTING)
-        val downloadQueue = MutableStateFlow(emptyList<DownloadQueueItem>())
-        val downloaderStatus = MutableStateFlow(DownloaderState.STOPPED)
-
-        val isDownloading = combine(downloaderStatus, downloadQueue) { downloader, queue ->
-            downloader == DownloaderState.STARTED &&
-                queue.any { it.state == DownloadState.QUEUED || it.state == DownloadState.DOWNLOADING }
-        }.distinctUntilChanged()
-
-        fun registerWatch(mangaId: Long) =
-            downloadQueue
-                .map {
-                    it.filter { it.manga.id == mangaId }
-                }
+        private val log = logging()
     }
 }

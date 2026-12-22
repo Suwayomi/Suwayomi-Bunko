@@ -7,7 +7,7 @@
 package dev.bunko.ui.sources.globalsearch
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.bunko.ui.base.screen.BaseScreen
 import dev.bunko.ui.manga.MangaScreen
 import dev.bunko.ui.sources.browse.SourceScreen
@@ -27,7 +27,7 @@ class GlobalSearchScreen(
         }
         val navigator = LocalNavigator.currentOrThrow
         val onMangaLongClick = rememberLibraryToggle(
-            categories = vm.categories.collectAsState().value,
+            categories = vm.categories.collectAsStateWithLifecycle().value,
             findDuplicates = vm::findDuplicates,
             onAdd = vm::addToLibrary,
             onCreateCategory = vm::createCategory,
@@ -35,11 +35,11 @@ class GlobalSearchScreen(
         )
 
         GlobalSearchScreenContent(
-            sources = vm.sources.collectAsState().value,
-            isLoading = vm.isLoading.collectAsState().value,
-            results = vm.results,
-            query = vm.query.collectAsState().value,
-            pinnedOnly = vm.pinnedOnly.collectAsState().value,
+            sources = vm.sources.collectAsStateWithLifecycle().value,
+            isLoading = vm.isLoading.collectAsStateWithLifecycle().value,
+            results = vm.results.collectAsStateWithLifecycle().value,
+            query = vm.query.collectAsStateWithLifecycle().value,
+            pinnedOnly = vm.pinnedOnly.collectAsStateWithLifecycle().value,
             setPinnedOnly = vm::setPinnedOnly,
             setQuery = vm::setQuery,
             submitSearch = vm::startSearch,
