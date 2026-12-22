@@ -139,7 +139,7 @@ mod tests {
         let here = std::panic::Location::caller();
         let line = crash_record(&"boom", Some(here));
         assert!(line.contains("CRASH bunko"), "{line}");
-        assert!(line.contains("panicked at src/core/logfile.rs:"), "{line}");
+        assert!(line.contains(&format!("panicked at {}:", file!())), "{line}");
         assert!(line.ends_with(": boom\n"), "{line}");
         let owned: String = "owned".to_owned();
         assert!(crash_record(&owned, None).contains("unknown place: owned"));

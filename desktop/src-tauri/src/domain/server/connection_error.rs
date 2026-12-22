@@ -101,7 +101,7 @@ mod tests {
     }
 
     async fn failure(url: &str) -> reqwest::Error {
-        let response = client(Duration::from_millis(300), Duration::from_secs(2)).get(url).send().await;
+        let response = client(Duration::from_secs(5), Duration::from_secs(10)).get(url).send().await;
         match response {
             Ok(response) => response.error_for_status().unwrap_err(),
             Err(err) => err,
